@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T02:18:05Z",
+  "generatedAt": "2026-12-01T19:34:48Z",
   "auditGraph": {
     "nodes": [
       {
@@ -51,7 +51,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.36",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rainlang",
@@ -119,7 +119,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.37",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
@@ -153,7 +153,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.38",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
@@ -163,7 +163,7 @@
           {
             "repo": "rain.factory",
             "pinned": "0.2.19",
-            "latest": "0.2.21"
+            "latest": "0.2.23"
           }
         ]
       },
@@ -293,7 +293,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.37",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           }
         ]
       },
@@ -320,7 +320,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.37",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rainlang",
@@ -366,7 +366,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.37",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           }
         ]
       },
@@ -486,7 +486,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.38",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
@@ -523,7 +523,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.37",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
@@ -533,7 +533,7 @@
           {
             "repo": "rain.factory",
             "pinned": "0.2.18",
-            "latest": "0.2.21"
+            "latest": "0.2.23"
           }
         ]
       },
@@ -599,12 +599,12 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.36",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.factory",
             "pinned": "0.2.17",
-            "latest": "0.2.21"
+            "latest": "0.2.23"
           },
           {
             "repo": "rainlang",
@@ -670,7 +670,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.38",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rainlang",
@@ -750,7 +750,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.37",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
@@ -783,7 +783,7 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.38",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
@@ -807,10 +807,10 @@
         "lastAudit": null,
         "openAuditIssues": 3,
         "lastMutation": {
-          "timestamp": "2026-10-26T11:06:53Z",
-          "commit": "f203e9cdda54a9079a29d27f0508252736cd5564",
+          "timestamp": "2026-11-30T21:27:10Z",
+          "commit": "124d5cd94e780558e077c27ba15b42afe7c5aeea",
           "skillVersion": "0.35.0",
-          "scope": "pr:496 (branch 2026-10-22-migration-applied-asserts-to-dashboard): LibOrchestratorInvariants.assertInstance and every script call site whose orchestrator role check moved out of it (orchestrator admin move, V3 backfill, grant orchestrator emergency including its preflight and post-state assertInstance() calls, retire direct signer roles). Suite: forge test over LibOrchestratorInvariantsTest, OrchestratorAdminToTimelockTest, BackfillMigrationRegistryV3Test and RetireDirectSignerRoles*, forked from public RPCs, plus the fork-free GrantOrchestratorEmergencyTest and OrchestratorAdminToTimelockLocalTest, with failing tests re-run up to twice to absorb RPC flakes. BEFORE pass at commit over M01-M15 and at 78f8cb7f358e2f6e3c8810a54d8b03441f1f2052 over M16-M17; AFTER pass over the 7 BEFORE survivors (see notes for the commit each was scored at)."
+          "scope": "pr:658 (issue #665): script/20261130-bind-authoriser-initial-admin.s.sol (declaration, bundle name, artifact path, Safe, preflight, binding, bundle, post-state), LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN and the run-script.yaml dispatch choice. Suite: forge test --fuzz-seed 665 over test/script/{20261130-bind-authoriser-initial-admin*,BuildMigrations*,WorkflowChoices}.t.sol forked from public archive RPCs, then forge script BuildMigrations.sol with migrations.json required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M25, then a second pass over M26-M30 from re-surveying the unit; no test was written at any point, so every kill credits a pre-existing test."
         },
         "blockedBy": [
           "rain.deploy",
@@ -833,12 +833,17 @@
           {
             "repo": "rain.deploy",
             "pinned": "0.1.43",
-            "latest": "0.1.44"
+            "latest": "0.1.45"
           },
           {
             "repo": "rain.extrospection",
             "pinned": "0.1.31",
             "latest": "0.1.33"
+          },
+          {
+            "repo": "rain.factory",
+            "pinned": "0.2.21",
+            "latest": "0.2.23"
           },
           {
             "repo": "rainlang",
@@ -1088,13 +1093,7 @@
           "rain.extrospection",
           "rain.string"
         ],
-        "staleDeps": [
-          {
-            "repo": "rain.deploy",
-            "pinned": "0.1.43",
-            "latest": "0.1.44"
-          }
-        ]
+        "staleDeps": []
       },
       {
         "repo": "rain.extrospection",
@@ -1194,7 +1193,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.36",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.dia",
@@ -1306,7 +1305,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.37",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.extrospection.deploy",
@@ -1318,9 +1317,9 @@
       {
         "from": "rain.factory",
         "to": "rain.deploy",
-        "stale": true,
-        "pinned": "0.1.43",
-        "latest": "0.1.44"
+        "stale": false,
+        "pinned": "0.1.45",
+        "latest": "0.1.45"
       },
       {
         "from": "rain.factory",
@@ -1334,7 +1333,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.38",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.factory.deploy",
@@ -1348,7 +1347,7 @@
         "to": "rain.factory",
         "stale": true,
         "pinned": "0.2.19",
-        "latest": "0.2.21"
+        "latest": "0.2.23"
       },
       {
         "from": "rain.flare",
@@ -1460,7 +1459,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.37",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.math.float.deploy",
@@ -1474,7 +1473,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.37",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.merkle.deploy",
@@ -1509,7 +1508,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.37",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.metadata.deploy",
@@ -1572,7 +1571,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.38",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.tofu.erc20-decimals.deploy",
@@ -1593,7 +1592,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.37",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.vats",
@@ -1607,7 +1606,7 @@
         "to": "rain.factory",
         "stale": true,
         "pinned": "0.2.18",
-        "latest": "0.2.21"
+        "latest": "0.2.23"
       },
       {
         "from": "rain.vats",
@@ -1670,14 +1669,14 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.36",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rain.verify",
         "to": "rain.factory",
         "stale": true,
         "pinned": "0.2.17",
-        "latest": "0.2.21"
+        "latest": "0.2.23"
       },
       {
         "from": "rain.verify",
@@ -1705,7 +1704,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.38",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "raindex.deploy",
@@ -1817,7 +1816,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.37",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rainlang",
@@ -1908,7 +1907,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.38",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "rainlang.deploy",
@@ -1971,7 +1970,7 @@
         "to": "rain.deploy",
         "stale": true,
         "pinned": "0.1.43",
-        "latest": "0.1.44"
+        "latest": "0.1.45"
       },
       {
         "from": "st0x.deploy",
@@ -1990,9 +1989,9 @@
       {
         "from": "st0x.deploy",
         "to": "rain.factory",
-        "stale": false,
+        "stale": true,
         "pinned": "0.2.21",
-        "latest": "0.2.21"
+        "latest": "0.2.23"
       },
       {
         "from": "st0x.deploy",
@@ -2140,11 +2139,11 @@
         "target": "0x66566cc91dEAf818859bD4b09B7903ac48998157",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
         "rpcHost": "ethereum-rpc.publicnode.com",
-        "granted": 4,
+        "granted": 6,
         "missing": 0,
-        "unknown": 2,
+        "unknown": 0,
         "total": 6,
-        "state": "partial",
+        "state": "live",
         "safeKept": []
       },
       {
@@ -2216,7 +2215,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               },
               {
@@ -2302,7 +2301,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               },
               {
@@ -2506,9 +2505,9 @@
         "target": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
         "rpcHost": "ethereum-rpc.publicnode.com",
-        "granted": 3,
+        "granted": 2,
         "missing": 1,
-        "unknown": 0,
+        "unknown": 1,
         "total": 4,
         "state": "partial",
         "safeKept": [
@@ -2640,7 +2639,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "granted",
+                "status": "unknown",
                 "safeHolds": null
               },
               {
@@ -3940,7 +3939,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 144,
-        "discoveredAtBlock": 64505771
+        "discoveredAtBlock": 64816886
       },
       {
         "network": "ethereum",
@@ -4497,7 +4496,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 67,
-        "discoveredAtBlock": 26532230
+        "discoveredAtBlock": 26537391
       },
       {
         "network": "bsc",
@@ -5366,7 +5365,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 106,
-        "discoveredAtBlock": 136724994
+        "discoveredAtBlock": 136863241
       },
       {
         "network": "hyperevm",
@@ -5600,8 +5599,8 @@
           },
           {
             "vault": "0xed0c085d92c262fb46937cb0b3c9763af7fccf30",
-            "owner": null,
-            "label": "unknown",
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
             "certificationExpired": false,
             "pinned": true,
             "onChain": true
@@ -5897,9 +5896,9 @@
         ],
         "counts": {
           "safe": 0,
-          "timelock": 64,
+          "timelock": 65,
           "other": 0,
-          "unknown": 1,
+          "unknown": 0,
           "unpinned": 0,
           "certificationExpired": 0,
           "certificationUnknown": 0,
@@ -5907,7 +5906,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 52698397
+        "discoveredAtBlock": 52761669
       },
       {
         "network": "robinhood",
@@ -6448,7 +6447,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 126998140
+        "discoveredAtBlock": 127588577
       },
       {
         "network": "zerog",
@@ -31984,7 +31983,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 26532230,
+            "headBlock": 26537391,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -32383,7 +32382,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 136724960,
+            "headBlock": 136863149,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -32782,7 +32781,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 52698374,
+            "headBlock": 52761628,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33181,7 +33180,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 126997909,
+            "headBlock": 127588151,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33191,7 +33190,7 @@
         "network": "base",
         "registry": "0xd708186f68D527B64c001398550627508205EE31",
         "rpcHost": "mainnet.base.org",
-        "unread": 0,
+        "unread": 5,
         "lineOrder": true,
         "lineOrderReason": null,
         "migrations": [
@@ -33340,8 +33339,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xca7a81997f3128d0e751bd68bb27ad05b583be109e6814115a2abf0a62a032f5",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "applied",
-            "appliedAt": 1795193372,
+            "state": "unknown",
+            "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33360,8 +33359,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x5870a2bb2eb234a432c205e098d54a99b4f4f7592752e4345c60b0ad95e8873f",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "applied",
-            "appliedAt": 1795454214,
+            "state": "unknown",
+            "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33369,8 +33368,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xca7a81997f3128d0e751bd68bb27ad05b583be109e6814115a2abf0a62a032f5",
                 "script": "script/20261030-backfill-migration-registry-v5.s.sol",
-                "state": "applied",
-                "appliedAt": 1795193372,
+                "state": "unknown",
+                "appliedAt": null,
                 "executedAt": null
               }
             ]
@@ -33389,8 +33388,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x5870a2bb2eb234a432c205e098d54a99b4f4f7592752e4345c60b0ad95e8873f",
                 "script": "script/20261119-create-zerog-tokens.s.sol",
-                "state": "applied",
-                "appliedAt": 1795454214,
+                "state": "unknown",
+                "appliedAt": null,
                 "executedAt": null
               }
             ]
@@ -33460,7 +33459,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "notApplied",
+            "state": "unknown",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33480,7 +33479,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "notApplied",
+            "state": "unknown",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33489,7 +33488,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad",
                 "script": "script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol",
-                "state": "notApplied",
+                "state": "unknown",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33500,7 +33499,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "notApplied",
+            "state": "unknown",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33509,7 +33508,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
                 "script": "script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol",
-                "state": "notApplied",
+                "state": "unknown",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33529,7 +33528,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df",
                 "script": "script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol",
-                "state": "notApplied",
+                "state": "unknown",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33580,7 +33579,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 64505818,
+            "headBlock": 64816901,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -34266,9 +34265,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 11,
-      "verified": 8,
+      "verified": 6,
       "unverified": 2,
-      "unknown": 1,
+      "unknown": 3,
       "rows": [
         {
           "address": "0xbAB0E6b7B5dDA86FB8ba81c00aEA0Ceb8b73686b",
@@ -34303,8 +34302,8 @@
             "zoltu StoxUnifiedDeployer"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x846a468e6fDA529D282D60df7D1EE785EB954600",
@@ -34331,26 +34330,26 @@
             "zoltu StoxWrappedTokenVaultBeaconSetDeployer"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x667d2Ab75908c7d7983008aDbF558332F381a5f5",
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultAuthorizerV1"
           ],
-          "contractName": "OffchainAssetReceiptVaultAuthorizerV1",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x72b2a394E129ede556b4024aCe939a964bA0a876",
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1"
           ],
-          "contractName": "OffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7EFeCb081f3A14Bc86cFA45373a23121a5D90Ec1",
@@ -35320,10 +35319,10 @@
       "lastAudit": null,
       "openAuditIssues": 3,
       "lastMutation": {
-        "timestamp": "2026-10-26T11:06:53Z",
-        "commit": "f203e9cdda54a9079a29d27f0508252736cd5564",
+        "timestamp": "2026-11-30T21:27:10Z",
+        "commit": "124d5cd94e780558e077c27ba15b42afe7c5aeea",
         "skillVersion": "0.35.0",
-        "scope": "pr:496 (branch 2026-10-22-migration-applied-asserts-to-dashboard): LibOrchestratorInvariants.assertInstance and every script call site whose orchestrator role check moved out of it (orchestrator admin move, V3 backfill, grant orchestrator emergency including its preflight and post-state assertInstance() calls, retire direct signer roles). Suite: forge test over LibOrchestratorInvariantsTest, OrchestratorAdminToTimelockTest, BackfillMigrationRegistryV3Test and RetireDirectSignerRoles*, forked from public RPCs, plus the fork-free GrantOrchestratorEmergencyTest and OrchestratorAdminToTimelockLocalTest, with failing tests re-run up to twice to absorb RPC flakes. BEFORE pass at commit over M01-M15 and at 78f8cb7f358e2f6e3c8810a54d8b03441f1f2052 over M16-M17; AFTER pass over the 7 BEFORE survivors (see notes for the commit each was scored at)."
+        "scope": "pr:658 (issue #665): script/20261130-bind-authoriser-initial-admin.s.sol (declaration, bundle name, artifact path, Safe, preflight, binding, bundle, post-state), LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN and the run-script.yaml dispatch choice. Suite: forge test --fuzz-seed 665 over test/script/{20261130-bind-authoriser-initial-admin*,BuildMigrations*,WorkflowChoices}.t.sol forked from public archive RPCs, then forge script BuildMigrations.sol with migrations.json required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M25, then a second pass over M26-M30 from re-surveying the unit; no test was written at any point, so every kill credits a pre-existing test."
       }
     },
     {
@@ -36203,16 +36202,16 @@
       "latestTag": "sol-v0.1.30",
       "latestTagIso": "2026-08-19T10:32:06Z",
       "isStale": true,
-      "sourceLocChangedSinceAudit": 25647,
+      "sourceLocChangedSinceAudit": 25684,
       "fullSourceLoc": null,
-      "sourceLocAddedSinceAudit": 17291,
-      "sourceLocRemovedSinceAudit": 8356,
+      "sourceLocAddedSinceAudit": 17327,
+      "sourceLocRemovedSinceAudit": 8357,
       "filesChangedSinceAudit": 208,
-      "commitsSinceAudit": 2365,
+      "commitsSinceAudit": 2395,
       "sourceDriftTruncated": false,
-      "commentLocAddedSinceAudit": 4494,
-      "commentLocRemovedSinceAudit": 3811,
-      "codeLocAddedSinceAudit": 11480,
+      "commentLocAddedSinceAudit": 4508,
+      "commentLocRemovedSinceAudit": 3812,
+      "codeLocAddedSinceAudit": 11495,
       "codeLocRemovedSinceAudit": 3830,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/S01-Issuer/st0x.deploy/compare/3d6f480c57e81ce9fd730c33e2d93429c3ab4a6a...main",
@@ -36242,20 +36241,20 @@
       "anchorKind": "tag",
       "tagConventionAbsent": false,
       "auditedDate": "2026-10-07T16:17:36Z",
-      "latestTag": "sol-v0.1.44",
-      "latestTagIso": "2026-11-30T17:51:39Z",
+      "latestTag": "sol-v0.1.45",
+      "latestTagIso": "2026-12-01T10:48:06Z",
       "isStale": true,
-      "sourceLocChangedSinceAudit": 20718,
+      "sourceLocChangedSinceAudit": 20846,
       "fullSourceLoc": null,
-      "sourceLocAddedSinceAudit": 17444,
-      "sourceLocRemovedSinceAudit": 3274,
-      "filesChangedSinceAudit": 151,
-      "commitsSinceAudit": 1306,
+      "sourceLocAddedSinceAudit": 17565,
+      "sourceLocRemovedSinceAudit": 3281,
+      "filesChangedSinceAudit": 154,
+      "commitsSinceAudit": 1313,
       "sourceDriftTruncated": false,
-      "commentLocAddedSinceAudit": 8692,
-      "commentLocRemovedSinceAudit": 2454,
-      "codeLocAddedSinceAudit": 7449,
-      "codeLocRemovedSinceAudit": 678,
+      "commentLocAddedSinceAudit": 8724,
+      "commentLocRemovedSinceAudit": 2455,
+      "codeLocAddedSinceAudit": 7515,
+      "codeLocRemovedSinceAudit": 679,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.deploy/compare/sol-v0.1.15...main",
       "daysSinceAudit": 55
@@ -36338,19 +36337,19 @@
       "anchorKind": "tag",
       "tagConventionAbsent": false,
       "auditedDate": "2026-10-21T18:16:13Z",
-      "latestTag": "sol-v0.2.21",
-      "latestTagIso": "2026-11-27T17:24:13Z",
+      "latestTag": "sol-v0.2.23",
+      "latestTagIso": "2026-12-01T11:52:14Z",
       "isStale": true,
-      "sourceLocChangedSinceAudit": 3816,
+      "sourceLocChangedSinceAudit": 4049,
       "fullSourceLoc": null,
-      "sourceLocAddedSinceAudit": 3812,
+      "sourceLocAddedSinceAudit": 4045,
       "sourceLocRemovedSinceAudit": 4,
       "filesChangedSinceAudit": 20,
-      "commitsSinceAudit": 383,
+      "commitsSinceAudit": 443,
       "sourceDriftTruncated": false,
-      "commentLocAddedSinceAudit": 1028,
+      "commentLocAddedSinceAudit": 1086,
       "commentLocRemovedSinceAudit": 1,
-      "codeLocAddedSinceAudit": 2499,
+      "codeLocAddedSinceAudit": 2656,
       "codeLocRemovedSinceAudit": 3,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.factory/compare/sol-v0.2.4...main",
@@ -37404,7 +37403,7 @@
       "org": "rainlanguage",
       "state": "analyzed",
       "externalFunctions": 0,
-      "testFiles": 148,
+      "testFiles": 153,
       "sourcesUnparsed": 0,
       "untested": []
     },
@@ -37691,8 +37690,8 @@
       "name": "st0x.deploy",
       "org": "S01-Issuer",
       "state": "analyzed",
-      "externalFunctions": 46,
-      "testFiles": 318,
+      "externalFunctions": 49,
+      "testFiles": 319,
       "sourcesUnparsed": 1,
       "untested": []
     }
