@@ -68,9 +68,31 @@ pub fn build(lines: &[(String, String)], chains: &[ExpectedChain], call: Calls) 
     Value::Object(out)
 }
 
-/// The approvals map when expected-state.json could not be parsed; the page shows `unavailable` as the "not checked" reason.
+/// The approvals map from the fetched expected state: per-network reads when it parsed, else its `unavailable` reason.
+pub fn from_expected(
+    lines: &[(String, String)],
+    expected: Result<&[ExpectedChain], &ExpectedError>,
+    call: Calls,
+) -> Value {
+    match expected {
+        Ok(chains) => build(lines, chains, call),
+        Err(e) => unavailable(e),
+    }
+}
+
+/// The approvals map when expected-state.json is unusable; the page shows `unavailable` as the "not checked" reason.
 pub fn unavailable(e: &ExpectedError) -> Value {
-    json!({ "unavailable": format!("st0x {EXPECTED_STATE_PATH} could not be parsed: {e}") })
+    let why = match e {
+        ExpectedError::Empty => format!("st0x {EXPECTED_STATE_PATH} could not be fetched"),
+        ExpectedError::NotJson
+        | ExpectedError::UnsupportedVersion(_)
+        | ExpectedError::NoChains
+        | ExpectedError::Malformed { .. }
+        | ExpectedError::PartialRename { .. } => {
+            format!("st0x {EXPECTED_STATE_PATH} could not be parsed: {e}")
+        }
+    };
+    json!({ "unavailable": why })
 }
 
 #[cfg(test)]
