@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 
-use crate::expected::ExpectedChain;
+use crate::expected::{ExpectedChain, ExpectedError, EXPECTED_STATE_PATH};
 use crate::rpc;
 
 pub const CONFIG_REGISTRY: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
@@ -66,6 +66,11 @@ pub fn build(lines: &[(String, String)], chains: &[ExpectedChain], call: Calls) 
         out.insert(network.clone(), Value::from(rows));
     }
     Value::Object(out)
+}
+
+/// The approvals map when expected-state.json could not be parsed; the page shows `unavailable` as the "not checked" reason.
+pub fn unavailable(e: &ExpectedError) -> Value {
+    json!({ "unavailable": format!("st0x {EXPECTED_STATE_PATH} could not be parsed: {e}") })
 }
 
 #[cfg(test)]
