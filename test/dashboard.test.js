@@ -41,6 +41,7 @@ function makeEl(tag) {
     children: [],
     style: {},
     dataset: {},
+    hidden: false,
     classList: {
       _s: new Set(),
       add(c) {
@@ -61,29 +62,69 @@ function makeEl(tag) {
         return on;
       },
     },
-    // Adopt one node, spreading a document fragment's children (like the real DOM).
+    // Adopt one node, spreading a document fragment's children and moving a node
+    // out of its old parent (like the real DOM).
     _adopt(n) {
       if (n && typeof n === "object" && n._isFragment) {
-        for (const c of n.children) {
+        const cs = n.children;
+        n.children = [];
+        for (const c of cs) {
           el.children.push(c);
           if (c && typeof c === "object") c.parent = el;
         }
-        n.children = [];
       } else {
+        if (n && typeof n === "object") {
+          detach(n);
+          n.parent = el;
+        }
         el.children.push(n);
-        if (n && typeof n === "object") n.parent = el;
       }
+      mutated(el);
+    },
+    _clear() {
+      for (const c of el.children) {
+        if (c && typeof c === "object" && c.parent === el) c.parent = null;
+      }
+      el.children = [];
+      mutated(el);
     },
     append(...ns) {
       for (const n of ns) el._adopt(n);
+    },
+    prepend(...ns) {
+      for (const n of ns) detach(n);
+      const rest = el.children;
+      el.children = [];
+      for (const n of ns) el._adopt(n);
+      el.children.push(...rest);
     },
     appendChild(n) {
       el._adopt(n);
       return n;
     },
     replaceChildren(...ns) {
-      el.children = [];
+      for (const n of ns) detach(n);
+      el._clear();
       for (const n of ns) el._adopt(n);
+    },
+    remove() {
+      detach(el);
+    },
+    get parentNode() {
+      return el.parent;
+    },
+    // Text set on the node is its first child, as the DOM's text node is.
+    get firstChild() {
+      if (el.children.length) return el.children[0];
+      return el._text === undefined || el._text === ""
+        ? null
+        : String(el._text);
+    },
+    // In the document when its topmost ancestor is a page's root.
+    get isConnected() {
+      let n = el;
+      while (n.parent) n = n.parent;
+      return n._documentRoot === true;
     },
     querySelectorAll(sel) {
       const out = [];
@@ -123,6 +164,10 @@ function makeEl(tag) {
     getBoundingClientRect() {
       return el._rect;
     },
+    _scrolled: 0,
+    scrollIntoView() {
+      el._scrolled++;
+    },
     addEventListener(type, fn) {
       (el._ev[type] = el._ev[type] || []).push(fn);
     },
@@ -141,18 +186,57 @@ function makeEl(tag) {
     },
     set(v) {
       el._text = v;
-      el.children = [];
+      el._clear();
     },
   });
   return el;
 }
+
+// Take a node out of its parent, as the DOM does before moving or removing it.
+function detach(n) {
+  const p = n && typeof n === "object" ? n.parent : null;
+  if (!p) return;
+  const i = p.children.indexOf(n);
+  if (i >= 0) p.children.splice(i, 1);
+  n.parent = null;
+  mutated(p);
+}
+
+// MutationObserver for the stub: observing a node (a page document observes its
+// root) queues the callback once per microtask for every change in its subtree,
+// as the DOM delivers mutation records.
+function mutated(node) {
+  for (let n = node; n; n = n.parent) {
+    for (const o of n._observers || []) o._queue();
+  }
+}
+class StubMutationObserver {
+  constructor(callback) {
+    this._callback = callback;
+    this._pending = false;
+  }
+  observe(target) {
+    const n = target.documentElement || target;
+    (n._observers = n._observers || []).push(this);
+  }
+  _queue() {
+    if (this._pending) return;
+    this._pending = true;
+    queueMicrotask(() => {
+      this._pending = false;
+      this._callback([], this);
+    });
+  }
+}
+// Let queued mutation callbacks run.
+const mutationsDelivered = () => new Promise((r) => setTimeout(r, 0));
 
 // Pull a top-level `function NAME(...) { ... }` out of a page's inline script by
 // column-0 brace matching (nested braces are indented, so the first `^}$` after
 // the header is the function's own close).
 function extractFn(script, name) {
   const re = new RegExp(
-    "^function " + name + "\\([^)]*\\)[\\s\\S]*?^\\}$",
+    "^(?:async )?function " + name + "\\([^)]*\\)[\\s\\S]*?^\\}$",
     "m",
   );
   const m = re.exec(script);
@@ -182,14 +266,13 @@ function collect(root, cls, out = []) {
   return out;
 }
 
-// Flattened text of a stub subtree (leaf textContent + interleaved string nodes).
+// Flattened text of a stub subtree (textContent + interleaved string nodes). Text
+// set on a node stays ahead of whatever is appended after it, as in the DOM.
 function textOf(node) {
-  let s = "";
+  let s = node._text !== undefined ? String(node._text) : "";
   for (const c of node.children || []) {
     if (typeof c === "string") s += c;
-    else if (c && typeof c === "object") {
-      s += c._text !== undefined ? c._text : textOf(c);
-    }
+    else if (c && typeof c === "object") s += textOf(c);
   }
   return s;
 }
@@ -219,22 +302,86 @@ function stubDocument() {
   };
 }
 
+// A whole page: <head>, and a <body> holding `nodes`, searched by id the way the
+// real document is.
+function pageDocument(...nodes) {
+  const root = makeEl("html");
+  root._documentRoot = true;
+  const head = makeEl("head");
+  const body = makeEl("body");
+  root.append(head, body);
+  body.append(...nodes);
+  return {
+    ...stubDocument(),
+    createTextNode: (t) => t,
+    documentElement: root,
+    head,
+    body,
+    getElementById: (id) => body.querySelector("#" + id),
+    querySelector: (sel) => body.querySelector(sel),
+  };
+}
+
+// Every page loads site/section-alert.js as a classic script ahead of its module,
+// which installs `sectionFailed` on the page's global. Run the shipped file
+// against `document` and return the global it installed into.
+const SECTION_ALERT_JS = Deno.readTextFileSync(
+  new URL("../site/section-alert.js", import.meta.url),
+);
+function sectionAlert(document) {
+  const global = { MutationObserver: StubMutationObserver };
+  new Function("document", "globalThis", "MutationObserver", SECTION_ALERT_JS)(
+    document,
+    global,
+    StubMutationObserver,
+  );
+  return global;
+}
+
+// The page's #section-alert under `root`, and the links it lists.
+function alertBox(root) {
+  return root.querySelector("#section-alert");
+}
+function alertLinks(root) {
+  const box = alertBox(root);
+  return box ? collect(box, "section-alert-link") : [];
+}
+// A page raising nothing: no alert, or one still hidden and empty.
+function assertNoAlert(root, what) {
+  const box = alertBox(root);
+  assert(
+    !box || (box.hidden === true && alertLinks(root).length === 0),
+    what + ": no section alert, got " +
+      alertLinks(root).map((a) => a.textContent).join(" | "),
+  );
+}
+
 // Instantiate one extracted render function bound to a stub document/$ (+ data).
 function bind(file, name, params, values) {
   const src = extractFn(pageScript(file), name);
   return new Function(...params, src + "\nreturn " + name + ";")(...values);
 }
 
-function auditBox(data) {
+function auditPage(data) {
   const box = makeEl("div");
-  const document = { createElement: (t) => makeEl(t) };
+  box.id = "audit";
+  const document = pageDocument(box);
   const $ = (id) => (id === "audit" ? box : makeEl("div"));
-  bind("audit.html", "renderAudit", ["document", "$", "data"], [
-    document,
-    $,
-    data,
-  ])();
-  return box;
+  bind(
+    "audit.html",
+    "renderAudit",
+    ["document", "$", "data", "sectionFailed"],
+    [
+      document,
+      $,
+      data,
+      sectionAlert(document).sectionFailed,
+    ],
+  )();
+  return { box, document };
+}
+function auditBox(data) {
+  return auditPage(data).box;
 }
 
 function kpiBox(hq, history) {
@@ -363,25 +510,31 @@ Deno.test("graph trace: consumers are NOT traced, only dependencies", () => {
 
 // The node's name is the graph's handle on a repo, so it links there. The scan is
 // multi-org, so the org is per-node and only falls back to the scan's own.
-function graphNode(n, data) {
+// The node is placed in a page of its own, so the section alert it may raise is
+// on that page.
+function graphNodePage(n, p, data) {
   const el = (tag, cls, text) => {
     const node = makeEl(tag);
     if (cls) node.className = cls;
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  return bind("audit.html", "nodeEl", ["el", "data"], [el, data])(n, null);
+  const document = pageDocument();
+  const node = bind("audit.html", "nodeEl", ["el", "data", "sectionFailed"], [
+    el,
+    data,
+    sectionAlert(document).sectionFailed,
+  ])(n, p);
+  document.body.append(node);
+  return { node, document };
+}
+function graphNode(n, data) {
+  return graphNodePage(n, null, data).node;
 }
 
 // A node with its protofire record attached, so the drift figures render.
 function graphNodeP(n, p, data) {
-  const el = (tag, cls, text) => {
-    const node = makeEl(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-  return bind("audit.html", "nodeEl", ["el", "data"], [el, data])(n, p);
+  return graphNodePage(n, p, data).node;
 }
 
 Deno.test("graph node: leads with code drift, not the undifferentiated total", () => {
@@ -1252,25 +1405,6 @@ Deno.test("audit never-audited: headline count + one enumerated row per uncovere
   );
 });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // The retired states NO surviving state absorbed. `ai:blocked-deploy`
 // (issue-pr-cron#225) is DELETED from the machine — no label, no classifier arm, no counts
 // emission, no parking transition — and `ai:reject` is not its successor (a reject is a
@@ -1288,28 +1422,10 @@ const NO_SUCCESSOR = [
   { state: "ai:blocked-infra", legacy: "blockedInfra" },
 ];
 
-
-
-
-
-
-
 // ---- pipeline.html: the history rollup ----
 
 const parseHistory = bind("pipeline.html", "parseHistory", [], []);
 const DAY = 864e5;
-
-
-
-
-
-
-
-
-
-
-
-
 
 Deno.test("fsm history: parseHistory keeps well-formed {ts,counts} lines, sorts oldest→newest, drops junk", () => {
   const text = [
@@ -1806,10 +1922,6 @@ Deno.test("issue KPIs: a refresh that carried no ages contributes no point — a
   );
 });
 
-
-
-
-
 // ---- #141: a fromCounts state's click-to-expand ----------------------------
 //
 // A state is either a LANE state (count and items both from `lanes.<lane>.<state>`) or a
@@ -1832,12 +1944,6 @@ function fcItems(tag, n) {
     title: tag + " " + (i + 1),
   }));
 }
-
-
-
-
-
-
 
 // ---- rain-org-health#164: the machine rendered from emitted stateDescriptors ----------
 //
@@ -1929,36 +2035,6 @@ function descHq() {
   };
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // descHq() with the design cell carrying the /ndd split (issue-pr-cron#240): six
 // labelled PRs, zero presentable, six withheld with no trusted question — the measured
 // 2026-08-09 shape that motivated the change — plus the counts keys the tool emits
@@ -1984,15 +2060,6 @@ function splitHq() {
   return hq;
 }
 
-
-
-
-
-
-
-
-
-
 // ---- deployments.html: known owners ----
 
 // The default `io` has no network: a test that renders a role-change section
@@ -2010,19 +2077,20 @@ function deploymentsBox(data, io = NO_NETWORK) {
 // Returns the rendered box and the promise the live role-change read settles
 // with.
 function deploymentsRender(data, io = NO_NETWORK) {
+  return deploymentsPage()(data, io);
+}
+// One page, rendered into as often as the test calls it.
+function deploymentsPage() {
   const box = makeEl("div");
-  const document = {
-    createElement: (t) => makeEl(t),
-    createTextNode: (t) => t,
-  };
+  const document = pageDocument(box);
   const $ = (id) => (id === "deployments" ? box : makeEl("div"));
-  const done = bind("deployments.html", "renderDeployments", [], [])(
-    document,
-    $,
-    data,
-    io,
-  );
-  return { box, done };
+  const render = bind("deployments.html", "renderDeployments", [
+    "globalThis",
+  ], [sectionAlert(document)]);
+  return (data, io = NO_NETWORK) => ({
+    box,
+    done: render(document, $, data, io),
+  });
 }
 
 const OWNERS = {
@@ -3780,13 +3848,25 @@ Deno.test("deployments: a migration writer is named from the scan's pins for its
   const data = migData([migNetwork({ migrations: [migRow({})] })]);
   data.deploymentRbac = {
     addressNames: {
-      ethereum: { [MIG_WRITER.toLowerCase()]: [{ name: "registryRootAuthority", contract: "", path: "privileged-addresses.json" }] },
+      ethereum: {
+        [MIG_WRITER.toLowerCase()]: [{
+          name: "registryRootAuthority",
+          contract: "",
+          path: "privileged-addresses.json",
+        }],
+      },
     },
   };
   const row = migRows(migPanel(deploymentsBox(data)))[0];
   const names = collect(row, "rbac-name").map((n) => n.textContent);
-  assert(names.length === 1 && names[0] === "registryRootAuthority", "writer named from pins: " + names.join());
-  assert(collect(row, "own-addr").length === 1, "the address and its link stay");
+  assert(
+    names.length === 1 && names[0] === "registryRootAuthority",
+    "writer named from pins: " + names.join(),
+  );
+  assert(
+    collect(row, "own-addr").length === 1,
+    "the address and its link stay",
+  );
 });
 
 Deno.test("deployments: an unrecognised migration state is named, not coloured as a known one", () => {
@@ -4831,10 +4911,10 @@ Deno.test("deployments: an unreadable registry list or expected-state shows its 
     );
     const banners = collect(panels.contracts, "own-verify");
     assert(
-      banners.map((b) => b.textContent).join("|") ===
+      banners.map(textOf).join("|") ===
         "Registry reconciliation unavailable — no readable registry list at token-lists/robinhood.json.|Registry reconciliation unavailable — expected-state.json could not be fetched.",
       "each reason is stated and no counts are claimed: " +
-        banners.map((b) => b.textContent).join("|"),
+        banners.map(textOf).join("|"),
     );
     assert(
       banners.every((b) => b.className === "own-verify own-verify-drift"),
@@ -7727,7 +7807,6 @@ Deno.test("hostile input: hovering a hostile forced run lands it in the tip as t
   );
 });
 
-
 // A page may not so much as NAME a markup sink in its code. Matching the
 // assignment (`.innerHTML =`) instead would have to enumerate the ways one can
 // be written — `+=`, `||=`, `??=`, `el["innerHTML"] = x`, `Object.assign(el, {
@@ -7978,7 +8057,6 @@ Deno.test("nothing but selectors sits between stylesheet rules", () => {
       offenders.join("\n"),
   );
 });
-
 
 // The tab row is hand-declared on each page (the duplication rain-org-health#150
 // catalogues), so nothing structural keeps one page's nav from drifting away from
@@ -13855,11 +13933,21 @@ Deno.test("root registry: an absent, unreadable or empty registry location says 
     ),
     why,
   );
+  for (
+    const networks of [undefined, null, "base", 5, { base: regUrl("base") }]
+  ) {
+    const t = await off(regDoc(networks), true);
+    assert(
+      t.includes(
+        "Registry history unavailable — the scan's subgraph location carries no network list.",
+      ),
+      String(networks) + ": " + t,
+    );
+  }
   const empty = await off(regDoc([]), true);
   assert(
-    empty.includes(
-      "Registry history unavailable — the subgraph declares no networks.",
-    ),
+    empty.includes("The subgraph declares no networks.") &&
+      !empty.includes("Registry history unavailable"),
     empty,
   );
 });
@@ -14715,7 +14803,13 @@ Deno.test("root registry: an unrecognised status renders as text, never markup",
 });
 
 Deno.test("deployments: listing facts list only inconsistent rows and count unavailable apart from consistent", () => {
-  const row = (field, source, status) => ({ token: "tNVDA", field, value: "NVDA", source, status });
+  const row = (field, source, status) => ({
+    token: "tNVDA",
+    field,
+    value: "NVDA",
+    source,
+    status,
+  });
   const box = deploymentsBox({
     deploymentListings: [
       {
@@ -14727,25 +14821,45 @@ Deno.test("deployments: listing facts list only inconsistent rows and count unav
         ],
       },
       { network: "ethereum", rows: [row("assetId", "GLEIF", "unavailable")] },
-      { expectedState: "expected-state.json", unavailable: true, reason: "bad json" },
+      {
+        expectedState: "expected-state.json",
+        unavailable: true,
+        reason: "bad json",
+      },
     ],
   });
   const panels = panelsOf(box);
   const h = headings(panels.contracts);
   assert(h.includes("Listing facts — base"), h.join(" | "));
   assert(h.includes("Listing facts — all chains"), h.join(" | "));
-  const banners = collect(panels.contracts, "own-verify").map((b) => [b.className, b.textContent]);
+  const banners = collect(panels.contracts, "own-verify").map((
+    b,
+  ) => [b.className, textOf(b)]);
   const base = banners.find(([, t]) => t?.startsWith("1 inconsistent"));
   assert(base?.[0] === "own-verify own-verify-drift", JSON.stringify(banners));
-  assert(base[1].startsWith("1 inconsistent · 1 unavailable · 1 consistent"), base[1]);
-  const eth = banners.find(([, t]) => t?.startsWith("0 inconsistent · 1 unavailable · 0 consistent"));
-  assert(eth?.[0] === "own-verify own-verify-drift", "an all-unavailable chain is not shown as ok");
   assert(
-    banners.some(([c, t]) => c === "own-verify own-verify-drift" && t === "Listing check unavailable — bad json."),
+    base[1].startsWith("1 inconsistent · 1 unavailable · 1 consistent"),
+    base[1],
+  );
+  const eth = banners.find(([, t]) =>
+    t?.startsWith("0 inconsistent · 1 unavailable · 0 consistent")
+  );
+  assert(
+    eth?.[0] === "own-verify own-verify-drift",
+    "an all-unavailable chain is not shown as ok",
+  );
+  assert(
+    banners.some(([c, t]) =>
+      c === "own-verify own-verify-drift" &&
+      t === "Listing check unavailable — bad json."
+    ),
     JSON.stringify(banners),
   );
   const rows = collect(panels.contracts, "own-row");
-  assert(rows.length === 1, `only the inconsistent row is listed, got ${rows.length}`);
+  assert(
+    rows.length === 1,
+    `only the inconsistent row is listed, got ${rows.length}`,
+  );
   assert(textOf(rows[0]).includes("tNVDA listingTicker"), textOf(rows[0]));
   assert(textOf(rows[0]).includes("ours: NVDA"), textOf(rows[0]));
   assert(textOf(rows[0]).includes("st0x.registry"), textOf(rows[0]));
@@ -14757,32 +14871,57 @@ Deno.test("deployments: an inconsistent registry row shows the registry's value 
       {
         network: "base",
         rows: [
-          { token: "tNVDA", field: "listingName", value: "NVIDIA", source: "st0x.registry", status: "inconsistent", theirs: "NVIDIA Corporation" },
-          { token: "tNVDA", field: "listingTicker", value: "NVDX", source: "Nasdaq", status: "inconsistent" },
+          {
+            token: "tNVDA",
+            field: "listingName",
+            value: "NVIDIA",
+            source: "st0x.registry",
+            status: "inconsistent",
+            theirs: "NVIDIA Corporation",
+          },
+          {
+            token: "tNVDA",
+            field: "listingTicker",
+            value: "NVDX",
+            source: "Nasdaq",
+            status: "inconsistent",
+          },
         ],
       },
     ],
   });
   const rows = collect(panelsOf(box).contracts, "own-row");
-  assert(rows.length === 2, `both inconsistent rows are listed, got ${rows.length}`);
+  assert(
+    rows.length === 2,
+    `both inconsistent rows are listed, got ${rows.length}`,
+  );
   const notes = (r) => collect(r, "own-note").map((n) => n.textContent);
   const registry = notes(rows.find((r) => textOf(r).includes("listingName")));
-  assert(registry.includes("st0x.registry: NVIDIA Corporation"), registry.join(" | "));
+  assert(
+    registry.includes("st0x.registry: NVIDIA Corporation"),
+    registry.join(" | "),
+  );
   const nasdaq = notes(rows.find((r) => textOf(r).includes("listingTicker")));
   assert(nasdaq.length === 1 && nasdaq[0] === "ours: NVDX", nasdaq.join(" | "));
 });
 
 // ---- pipeline.html: issue worklist (issue-pr-cron#348 `issueWorklist`) ----
 
-function worklistBox(hq) {
+function worklistPage(hq) {
   const box = makeEl("div");
+  box.id = "worklist";
+  const document = pageDocument(box);
   const $ = (id) => (id === "worklist" ? box : makeEl("div"));
   bind("pipeline.html", "renderWorklist", [
     "document",
     "$",
+    "sectionFailed",
     "WORKLIST_SIZE",
-  ], [stubDocument(), $, 20])(hq, WL_NOW);
-  return box;
+  ], [document, $, sectionAlert(document).sectionFailed, 20])(hq, WL_NOW);
+  return { box, document };
+}
+function worklistBox(hq) {
+  return worklistPage(hq).box;
 }
 
 const wlText = (n) => (n._text !== undefined ? n._text : textOf(n));
@@ -14795,7 +14934,9 @@ function wlRow(n, ageDays, prs = []) {
     url: "https://github.com/o/r/issues/" + n,
     title: "issue " + n,
     prs,
-    ...(ageDays === undefined ? {} : { createdAtMs: WL_NOW - ageDays * 86_400_000 }),
+    ...(ageDays === undefined
+      ? {}
+      : { createdAtMs: WL_NOW - ageDays * 86_400_000 }),
   };
 }
 
@@ -14805,15 +14946,22 @@ Deno.test("worklist: keeps the tool's order and cuts at 20", () => {
   const box = worklistBox({ issueWorklist: rows });
   const refs = collect(box, "wl-ref").map(wlText);
   assert(refs.length === 20, "20 rows, got " + refs.length);
-  assert(refs[0] === "o/r#1" && refs[19] === "o/r#20", "tool order kept: " + refs);
+  assert(
+    refs[0] === "o/r#1" && refs[19] === "o/r#20",
+    "tool order kept: " + refs,
+  );
 });
 
 Deno.test("worklist: the summary counts every row and every claimed row, not just the shown 20", () => {
   const rows = [];
   for (let i = 1; i <= 22; i++) {
-    rows.push(wlRow(i, 10, i <= 21 ? ["https://github.com/o/r/pull/" + i] : []));
+    rows.push(
+      wlRow(i, 10, i <= 21 ? ["https://github.com/o/r/pull/" + i] : []),
+    );
   }
-  const sum = wlText(collect(worklistBox({ issueWorklist: rows }), "wl-sum")[0]);
+  const sum = wlText(
+    collect(worklistBox({ issueWorklist: rows }), "wl-sum")[0],
+  );
   assert(sum.includes("Top 20 of 22"), sum);
   assert(sum.includes("21 have an open PR"), sum);
 });
@@ -14821,7 +14969,10 @@ Deno.test("worklist: the summary counts every row and every claimed row, not jus
 Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () => {
   const box = worklistBox({
     issueWorklist: [
-      wlRow(1, 12.6, ["https://github.com/o/r/pull/7", "https://github.com/o/r/pull/9"]),
+      wlRow(1, 12.6, [
+        "https://github.com/o/r/pull/7",
+        "https://github.com/o/r/pull/9",
+      ]),
       wlRow(2, undefined),
     ],
   });
@@ -14829,16 +14980,44 @@ Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () =>
   assert(ages[0] === "13d" && ages[1] === "age ?", "ages: " + ages);
   const prs = collect(box, "wl-pr");
   assert(prs.length === 2 && prs[0].tagName === "a", "two PR links");
-  assert(wlText(prs[0]) === "PR #7" && prs[1].href === "https://github.com/o/r/pull/9", "PR text/href");
+  assert(
+    wlText(prs[0]) === "PR #7" &&
+      prs[1].href === "https://github.com/o/r/pull/9",
+    "PR text/href",
+  );
   assert(collect(box, "wl-none").length === 1, "the unclaimed row says no PR");
 });
 
 Deno.test("worklist: an absent issueWorklist says so instead of rendering an empty list", () => {
-  for (const hq of [null, {}, { issueWorklist: "x" }]) {
-    const box = worklistBox(hq);
+  for (const hq of [{}, { issueWorklist: "x" }]) {
+    const { box, document } = worklistPage(hq);
     assert(collect(box, "wl-row").length === 0, "no rows");
     assert(textOf(box).includes("no issueWorklist"), textOf(box));
+    assert(failedSections(box).length === 0, "an empty state, not a failure");
+    assertNoAlert(document.body, JSON.stringify(hq));
   }
+});
+
+Deno.test("worklist: a human-queue.json that could not be fetched is a failed section that raises the alert", () => {
+  const { box, document } = worklistPage(null);
+  assert(collect(box, "wl-row").length === 0, "no rows");
+  assert(
+    !textOf(box).includes("No worklist"),
+    "not shown as an empty worklist: " + textOf(box),
+  );
+  const [section] = failedSections(box);
+  assert(
+    failedSections(box).length === 1 &&
+      section._text ===
+        "Worklist unavailable — could not load human-queue.json.",
+    "the worklist says it could not be loaded: " + textOf(box),
+  );
+  assertRaisedAt(
+    document,
+    section,
+    "Worklist — could not load human-queue.json",
+    "failed fetch",
+  );
 });
 
 Deno.test("worklist: untrusted strings land as text and a non-GitHub url is not linked", () => {
@@ -14853,8 +15032,13 @@ Deno.test("worklist: untrusted strings land as text and a non-GitHub url is not 
     }],
   });
   assert(tags(box, "a").length === 0, "no link for a non-github url");
-  assert(textOf(box).includes(XSS_IMG) && textOf(box).includes(XSS_SCRIPT), "payload as text");
-  for (const tag of MARKUP_TAGS) assert(tags(box, tag).length === 0, "no " + tag);
+  assert(
+    textOf(box).includes(XSS_IMG) && textOf(box).includes(XSS_SCRIPT),
+    "payload as text",
+  );
+  for (const tag of MARKUP_TAGS) {
+    assert(tags(box, tag).length === 0, "no " + tag);
+  }
 });
 
 Deno.test("worklist: an empty issueWorklist says there are no open issues", () => {
@@ -14865,6 +15049,1518 @@ Deno.test("worklist: an empty issueWorklist says there are no open issues", () =
 
 Deno.test("worklist: the page bootstrap renders the worklist from the fetched snapshot", () => {
   const boot = pageScript("pipeline.html").split("Promise.all([")[1] || "";
-  assert(/renderKpis\(hq, parseHistory\(histText\)\);/.test(boot), "bootstrap calls renderKpis with the parsed rollup");
-  assert(/renderWorklist\(hq, Date\.now\(\)\);/.test(boot), "bootstrap calls renderWorklist(hq, Date.now())");
+  assert(
+    /renderKpis\(hq, parseHistory\(histText\)\);/.test(boot),
+    "bootstrap calls renderKpis with the parsed rollup",
+  );
+  assert(
+    /renderWorklist\(hq, Date\.now\(\)\);/.test(boot),
+    "bootstrap calls renderWorklist(hq, Date.now())",
+  );
+});
+
+// ---- section alert: a section a page cannot build is raised page-wide ----
+
+// Every node a page marked as a section it could not build.
+function failedSections(root, out = []) {
+  for (const c of root.children || []) {
+    if (c && typeof c === "object") {
+      if (c.classList && c.classList.contains("section-failed")) out.push(c);
+      failedSections(c, out);
+    }
+  }
+  return out;
+}
+// What a failed section says: an own-verify banner's message span, else its text.
+function failedReason(n) {
+  const [msg] = collect(n, "own-verify-msg");
+  return msg ? textOf(msg) : n._text;
+}
+// The deployments tab a node sits in, and each tab's label on the page's sub-nav.
+const tabOfNode = (node) => {
+  for (let n = node; n; n = n.parent) {
+    if (collect({ children: [n] }, "tabpanel").includes(n)) {
+      return n.dataset.tab;
+    }
+  }
+  return null;
+};
+const tabLabels = (box) =>
+  Object.fromEntries(
+    collect(box, "subnav-btn").map((b) => [b.dataset.tab, b.textContent]),
+  );
+
+// Every section that has an unavailable form, each with its own reason.
+function brokenDeployments() {
+  const d = grantsData();
+  d.deploymentGrants.chains[1] = {
+    network: "hyperevm",
+    target: null,
+    safe: null,
+    rpcHost: null,
+    granted: 0,
+    missing: 0,
+    unknown: 5,
+    total: 5,
+    state: "unknown",
+  };
+  for (const gr of d.deploymentGrants.grantees) {
+    for (const r of gr.roles) {
+      r.chains[1] = { network: "hyperevm", address: null, status: "unknown" };
+    }
+  }
+  const off = (reason) => ({ network: "base", unavailable: true, reason });
+  return {
+    ...d,
+    deploymentOwners: {
+      repo: "st0x.deploy",
+      org: "S01-Issuer",
+      unavailable: true,
+      reason: "owners-why",
+    },
+    deploymentSafes: off("safe-why"),
+    deploymentVaultOwners: { error: "vaults-why" },
+    deploymentBeacons: off("beacons-why"),
+    deploymentTokens: off("tokens-why"),
+    deploymentListings: off("listings-why"),
+    deploymentInfra: off("infra-why"),
+    deploymentCodeTokens: off("zoltu-why"),
+    deploymentV2: off("v2-why"),
+    deploymentVerification: off("verification-why"),
+    deploymentMigrations: { unavailable: "migrations-why" },
+    deploymentRbac: { unavailable: "rbac-why" },
+    deploymentRegistry: { unavailable: "registry-why" },
+  };
+}
+const BROKEN_DEPLOYMENTS_RAISED = [
+  ["safe", "owners-why"],
+  ["historical", "owners-why"],
+  ["safe", "safe-why"],
+  ["safe", "vaults-why"],
+  ["contracts", "hyperevm — pinned grants could not be read"],
+  ["contracts", "beacons-why"],
+  ["contracts", "tokens-why"],
+  ["contracts", "listings-why"],
+  ["contracts", "infra-why"],
+  ["contracts", "zoltu-why"],
+  ["contracts", "v2-why"],
+  ["contracts", "verification-why"],
+  ["migrations", "migrations-why"],
+  ["rbac", "rbac-why"],
+  ["held", "rbac-why"],
+  ["registry", "registry-why"],
+];
+
+// Every section builds: owners, receipt vaults, grants, migrations, and the live
+// role-change, roles-held and registry reads against stand-in indexes.
+function healthyDeployments() {
+  const f = regFake();
+  f.ideal = { version: 1, chains: {} };
+  return {
+    data: {
+      ...regData(),
+      ...OWNERS,
+      ...vaultsDoc([
+        vaultChainRow("base", BASE_SAFE, BASE_TL, [
+          vrow("0xaaa", BASE_TL, "timelock", false),
+        ]),
+      ]),
+    },
+    io: f.io,
+  };
+}
+
+Deno.test("deployments: every section that cannot be built raises one alert row naming its tab and reason", () => {
+  const { box } = deploymentsRender(brokenDeployments());
+  const alert = alertBox(box);
+  assert(alert && alert.hidden === false, "the alert is shown");
+  assert(
+    box.children[0] === alert && tabOfNode(alert) === null,
+    "the alert sits above the sub-nav, outside every tab",
+  );
+  const labels = tabLabels(box);
+  const failed = failedSections(box);
+  assert(
+    failed.every((n) => tabOfNode(n) !== null),
+    "every failed section is in a tab",
+  );
+  const want = failed
+    .map((n) =>
+      `${labels[tabOfNode(n)]} — ${failedReason(n)} -> #${tabOfNode(n)}`
+    )
+    .sort();
+  const got = alertLinks(box).map((a) => `${a.textContent} -> ${a.href}`)
+    .sort();
+  assert(
+    got.join("\n") === want.join("\n"),
+    "one row per failed section, its tab, reason and link:\n" +
+      got.join("\n") + "\nwant:\n" + want.join("\n"),
+  );
+  for (const [tab, why] of BROKEN_DEPLOYMENTS_RAISED) {
+    assert(
+      alertLinks(box).some((a) =>
+        a.textContent.startsWith(labels[tab] + " — ") &&
+        a.textContent.includes(why) && a.href === "#" + tab
+      ),
+      `${why} is raised on ${labels[tab]}: ` +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+  }
+  assert(
+    alertLinks(box).length === BROKEN_DEPLOYMENTS_RAISED.length,
+    "and nothing else: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+});
+
+Deno.test("deployments: a failed section keeps its reason in place", () => {
+  const panels = panelsByTab(deploymentsRender(brokenDeployments()).box);
+  for (const [tab, why] of BROKEN_DEPLOYMENTS_RAISED) {
+    assert(
+      failedSections(panels[tab]).some((n) => failedReason(n).includes(why)),
+      `${tab}: the section itself says ${why}`,
+    );
+  }
+});
+
+Deno.test("deployments: an alert row opens the failed section's tab and scrolls to it", () => {
+  const { box } = deploymentsRender(brokenDeployments());
+  const panels = panelsByTab(box);
+  const labels = tabLabels(box);
+  const row = alertLinks(box).find((a) =>
+    a.textContent ===
+      `${labels.historical} — Owner data unavailable — owners-why.`
+  );
+  assert(row, "the Historical owners row is listed");
+  assert(
+    panels.historical.classList.contains("tab-hidden"),
+    "Historical starts closed",
+  );
+  row.click();
+  for (const [tab, p] of Object.entries(panels)) {
+    assert(
+      p.classList.contains("tab-hidden") === (tab !== "historical"),
+      tab + ": only Historical is open",
+    );
+  }
+  const [section] = failedSections(panels.historical);
+  assert(section._scrolled === 1, "the section is scrolled into view");
+});
+
+Deno.test("deployments: unread ideal roles raise the alert from Role changes and Roles held", async () => {
+  const f = fakeSubgraph();
+  const { box, done } = deploymentsRender(rbacData([rbacNet()]), f.io);
+  await done;
+  const labels = tabLabels(box);
+  const failed = failedSections(box);
+  for (const tab of ["rbac", "held"]) {
+    assert(
+      failed.some((n) =>
+        tabOfNode(n) === tab &&
+        failedReason(n).includes("ideal-roles.json could not be read")
+      ),
+      tab + ": the section says ideal-roles.json could not be read",
+    );
+    assert(
+      alertLinks(box).some((a) =>
+        a.textContent.startsWith(labels[tab] + " — ") &&
+        a.textContent.includes("ideal-roles.json could not be read") &&
+        a.href === "#" + tab
+      ),
+      `raised on ${labels[tab]}: ` +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+  }
+});
+
+// The note on each network row of Roles held.
+const heldNotes = (held) =>
+  collect(collect(held, "rbac-held-nets")[0], "own-row").map((r) =>
+    collect(r, "own-note")[0]
+  );
+// The one alert row naming `node` from Roles held: it opens the tab and scrolls there.
+function assertRaisedFromHeld(box, node, reason, what) {
+  const row = `${tabLabels(box).held} — ${reason}`;
+  const links = alertLinks(box).filter((a) => a.textContent === row);
+  assert(
+    links.length === 1 && links[0].href === "#held",
+    what + ": one row " + row + ", got " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+  const held = panelsByTab(box).held;
+  links[0].click();
+  assert(
+    !held.classList.contains("tab-hidden") && node._scrolled === 1,
+    what + ": the row opens Roles held at the section",
+  );
+}
+
+Deno.test("deployments: a network Roles held could not read is a failed section raised from Roles held", async () => {
+  const f = fakeSubgraph();
+  const io = {
+    now: f.io.now,
+    fetch: (url, init) =>
+      url.includes("down")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : f.io.fetch(url, init),
+  };
+  const { box, done } = deploymentsRender(
+    rbacData(
+      [
+        rbacNet({
+          network: "base",
+          chain: "base",
+          endpoint: "https://down/gn",
+        }),
+        rbacNet(),
+      ],
+      { addressNames: RBAC_PINS },
+    ),
+    io,
+  );
+  const held = panelsByTab(box).held;
+  assert(
+    heldNotes(held).length === 2 &&
+      heldNotes(held).every((n) => !n.classList.contains("section-failed")),
+    "a network still being read is not failed",
+  );
+  await done;
+  await mutationsDelivered();
+  const [base, eth] = heldNotes(held);
+  const reason = "base: no holdings shown for it; Role changes says why";
+  assert(
+    base.classList.contains("section-failed") && base._text === reason,
+    "the unread network's row is failed and says why: " + base._text,
+  );
+  assert(
+    !eth.classList.contains("section-failed"),
+    "the network read is not failed: " + eth._text,
+  );
+  assert(
+    !textOf(held).includes("No index could be read"),
+    "one network was read: " + textOf(held),
+  );
+  assertRaisedFromHeld(box, base, reason, "unread network");
+});
+
+Deno.test("deployments: Roles held with no index read is a failed section raised from Roles held; still reading is not", async () => {
+  const { box, done } = deploymentsRender(
+    rbacData([rbacNet()], { addressNames: RBAC_PINS }),
+    NO_NETWORK,
+  );
+  const held = panelsByTab(box).held;
+  const [reading] = collect(held, "rbac-empty");
+  assert(
+    reading._text === "Reading the indexes…" &&
+      !reading.classList.contains("section-failed"),
+    "reading: not failed: " + textOf(held),
+  );
+  await done;
+  await mutationsDelivered();
+  const reason =
+    "No index could be read. No holdings are shown, which is not the same as none held.";
+  const none = collect(held, "rbac-empty");
+  assert(
+    none.length === 1 && none[0]._text === reason &&
+      none[0].classList.contains("section-failed"),
+    "no index read: a failed section: " + textOf(held),
+  );
+  assert(collect(held, "rbac-held").length === 0, "no holdings claimed");
+  assertRaisedFromHeld(box, none[0], reason, "no index read");
+});
+
+Deno.test("deployments: a page whose every section builds raises no alert", async () => {
+  const { data, io } = healthyDeployments();
+  const { box, done } = deploymentsRender(data, io);
+  await done;
+  assert(
+    failedSections(box).length === 0,
+    "no section failed: " + failedSections(box).map(failedReason).join(" | "),
+  );
+  assertNoAlert(box, "healthy deployments");
+});
+
+Deno.test("deployments: re-rendering once the sections build clears the alert", async () => {
+  const render = deploymentsPage();
+  const broken = render(brokenDeployments());
+  await broken.done;
+  assert(alertLinks(broken.box).length > 0, "the broken render raises it");
+  const { data, io } = healthyDeployments();
+  const fixed = render(data, io);
+  await fixed.done;
+  assert(fixed.box === broken.box, "the same page");
+  assert(failedSections(fixed.box).length === 0, "no section failed");
+  assertNoAlert(fixed.box, "after the sections build");
+});
+
+// The pages without tabs raise the alert at the top of the page, on the first
+// section they cannot build.
+function metaPage(...more) {
+  const meta = makeEl("span");
+  meta.className = "meta";
+  meta.id = "meta";
+  meta.textContent = "loading…";
+  const document = pageDocument(meta, ...more);
+  const $ = (id) => document.getElementById(id) || makeEl("div");
+  return {
+    document,
+    meta,
+    $,
+    sectionFailed: sectionAlert(document).sectionFailed,
+  };
+}
+const answers = (body) => () =>
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve(structuredClone(body)),
+    text: () => Promise.resolve(body),
+  });
+const LOAD_FAILURES = [
+  [
+    "an unreachable host",
+    () => Promise.reject(new TypeError("Failed to fetch")),
+  ],
+  ["an HTTP error", () => Promise.resolve({ ok: false, status: 404 })],
+];
+// One alert row, at the top of the page, linking to and scrolling to `node`.
+function assertRaisedAt(document, node, text, what) {
+  const alert = alertBox(document.body);
+  assert(
+    alert && alert.hidden === false && document.body.children[0] === alert,
+    what + ": the alert is shown at the top of the page",
+  );
+  const links = alertLinks(document.body);
+  assert(
+    links.length === 1 && links[0].textContent === text,
+    what + ": one row, " + text + ", got " +
+      links.map((a) => a.textContent).join(" | "),
+  );
+  assert(
+    node.classList.contains("section-failed") && node.id &&
+      links[0].href === "#" + node.id &&
+      document.getElementById(node.id) === node,
+    what + ": the row links to the failed section, got " + links[0].href,
+  );
+  links[0].click();
+  assert(node._scrolled === 1, what + ": the row scrolls to the section");
+}
+
+// audit.html: load() bound to a page holding #audit and #graph. The graph's own
+// layout needs ELK and a browser, so its stand-in only builds each node with the
+// real nodeEl, which is where a node's alert is raised.
+const AUDIT_OK = {
+  ...auditData([
+    auditRow({
+      name: "ok",
+      externalAudit: "current",
+      sourceLocAddedSinceAudit: 0,
+      sourceLocRemovedSinceAudit: 0,
+    }),
+  ]),
+  generatedAt: "2026-12-01T00:00:00Z",
+  auditGraph: {
+    nodes: [{
+      repo: "ok",
+      org: "testorg",
+      audit: "current",
+      depsKnown: true,
+      packageKnown: true,
+      staleDeps: [],
+    }],
+    edges: [],
+  },
+};
+const AUDIT_BROKEN = {
+  ...AUDIT_OK,
+  protofireAudits: [auditRow({ name: "nodrift" })],
+  auditGraph: {
+    nodes: [{ ...AUDIT_OK.auditGraph.nodes[0], packageKnown: false }],
+    edges: [],
+  },
+};
+async function auditLoadPage(fetch, data) {
+  const audit = makeEl("div");
+  audit.id = "audit";
+  const graph = makeEl("div");
+  graph.id = "graph";
+  const page = metaPage(audit, graph);
+  const el = (tag, cls, text) => {
+    const n = makeEl(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const renderAudit = bind("audit.html", "renderAudit", [
+    "document",
+    "$",
+    "data",
+    "sectionFailed",
+  ], [page.document, page.$, data, page.sectionFailed]);
+  const nodeEl = bind("audit.html", "nodeEl", ["el", "data", "sectionFailed"], [
+    el,
+    data,
+    page.sectionFailed,
+  ]);
+  const renderGraph = () => {
+    for (const n of data.auditGraph.nodes) graph.append(nodeEl(n, null));
+  };
+  await bind("audit.html", "load", [
+    "fetch",
+    "$",
+    "sectionFailed",
+    "renderAudit",
+    "renderGraph",
+    "data",
+  ], [fetch, page.$, page.sectionFailed, renderAudit, renderGraph, null])();
+  return { ...page, audit, graph };
+}
+
+Deno.test("audit: a health.json that will not load raises the alert on the meta line", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await auditLoadPage(fetch, AUDIT_OK);
+    assert(
+      p.meta.textContent === "could not load health.json",
+      what + ": the meta line keeps its reason",
+    );
+    assertRaisedAt(p.document, p.meta, "could not load health.json", what);
+  }
+});
+
+Deno.test("audit: unavailable drift and release metadata each raise a row linked to the section", async () => {
+  const p = await auditLoadPage(answers(AUDIT_BROKEN), AUDIT_BROKEN);
+  const failed = failedSections(p.document.body);
+  const want = [
+    ["nodrift — drift unavailable", "drift unavailable"],
+    [
+      "ok — release metadata unavailable",
+      "package unknown — release metadata unavailable",
+    ],
+  ];
+  const links = alertLinks(p.document.body);
+  assert(
+    links.length === want.length && failed.length === want.length,
+    "a row per failed section: " + links.map((a) => a.textContent).join(" | "),
+  );
+  for (const [row, reason] of want) {
+    const node = failed.find((n) => n._text.startsWith(reason));
+    const link = links.find((a) => a.textContent === row);
+    assert(node && link, row + ": raised, and the section keeps its reason");
+    assert(
+      link.href === "#" + node.id &&
+        p.document.getElementById(node.id) === node,
+      row + ": links to the section, got " + link.href,
+    );
+    link.click();
+    assert(node._scrolled === 1, row + ": scrolls to the section");
+  }
+  assert(alertBox(p.document.body).hidden === false, "the alert is shown");
+});
+
+Deno.test("audit: a page whose every section builds raises no alert", async () => {
+  const p = await auditLoadPage(answers(AUDIT_OK), AUDIT_OK);
+  assert(
+    collect(p.audit, "au-row").length === 1 &&
+      collect(p.graph, "gnode").length === 1,
+    "the report and the graph rendered",
+  );
+  assert(failedSections(p.document.body).length === 0, "no section failed");
+  assertNoAlert(p.document.body, "healthy audit page");
+});
+
+Deno.test("audit: reloading once the sections build clears the alert", async () => {
+  const broken = await auditLoadPage(answers(AUDIT_BROKEN), AUDIT_BROKEN);
+  assert(
+    alertLinks(broken.document.body).length === 2,
+    "the broken load raises",
+  );
+  const fixed = await auditLoadPage(answers(AUDIT_OK), AUDIT_OK);
+  assertNoAlert(fixed.document.body, "the reload");
+});
+
+// repositories.html: load(), with the summary and list renderers standing in.
+async function reposLoadPage(fetch) {
+  const page = metaPage();
+  const drawn = [];
+  await bind("repositories.html", "load", [
+    "fetch",
+    "$",
+    "sectionFailed",
+    "renderSummary",
+    "render",
+    "data",
+  ], [
+    fetch,
+    page.$,
+    page.sectionFailed,
+    () => drawn.push("summary"),
+    () => drawn.push("list"),
+    null,
+  ])();
+  return { ...page, drawn };
+}
+const REPOS_OK = { org: "testorg", generatedAt: "2026-12-01T00:00:00Z" };
+
+Deno.test("repositories: a health.json that will not load raises the alert on the meta line", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await reposLoadPage(fetch);
+    assert(
+      p.meta.textContent === "could not load health.json" &&
+        p.drawn.length === 0,
+      what + ": the meta line keeps its reason and nothing renders",
+    );
+    assertRaisedAt(p.document, p.meta, "could not load health.json", what);
+  }
+});
+
+Deno.test("repositories: a page that loads raises no alert", async () => {
+  const p = await reposLoadPage(answers(REPOS_OK));
+  assert(
+    p.drawn.join() === "summary,list" &&
+      p.meta.textContent.startsWith("testorg · scanned"),
+    "the page rendered: " + p.meta.textContent,
+  );
+  assert(!p.meta.classList.contains("section-failed"), "meta is not failed");
+  assertNoAlert(p.document.body, "loaded repositories page");
+});
+
+Deno.test("repositories: reloading once health.json loads clears the alert", async () => {
+  const broken = await reposLoadPage(LOAD_FAILURES[0][1]);
+  assert(
+    alertLinks(broken.document.body).length === 1,
+    "the failed load raises",
+  );
+  const fixed = await reposLoadPage(answers(REPOS_OK));
+  assertNoAlert(fixed.document.body, "the reload");
+});
+
+// metrics.html: loadMetrics() over the real runs.jsonl parse, with the chart,
+// tiles, controls and note renderers standing in.
+async function metricsLoadPage(
+  fetch,
+  { withEmpty = true, wrap = (f) => f } = {},
+) {
+  const empty = makeEl("div");
+  empty.className = "pm-empty";
+  empty.id = "pmempty";
+  empty.textContent = "loading run metrics…";
+  const page = withEmpty ? metaPage(empty) : metaPage();
+  const $ = (id) => page.document.getElementById(id);
+  const drawn = [];
+  const draw = (what) => () => drawn.push(what);
+  await bind("metrics.html", "loadMetrics", [
+    "fetch",
+    "$",
+    "document",
+    "sectionFailed",
+    "PM_URL",
+    "pmRecords",
+    "pmPartition",
+    "renderPmControls",
+    "renderPmTiles",
+    "renderPmNote",
+    "renderPmChart",
+    "pmRuns",
+    "pmSkips",
+  ], [
+    fetch,
+    $,
+    page.document,
+    wrap(page.sectionFailed),
+    "metrics/runs.jsonl",
+    pmRecordsReal,
+    pmPartitionReal,
+    draw("controls"),
+    draw("tiles"),
+    draw("note"),
+    draw("chart"),
+    null,
+    null,
+  ])();
+  return { ...page, empty, drawn };
+}
+const PM_FAILED = "could not load run metrics (metrics/runs.jsonl)";
+
+Deno.test("metrics: run metrics that will not load raise the alert on the chart", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await metricsLoadPage(fetch);
+    assert(
+      p.empty.textContent === PM_FAILED && p.drawn.length === 0,
+      what + ": the chart keeps its reason and nothing renders",
+    );
+    assertRaisedAt(p.document, p.empty, PM_FAILED, what);
+  }
+});
+
+Deno.test("metrics: run metrics that load raise no alert", async () => {
+  const p = await metricsLoadPage(answers(jsonl(RUN_SPLIT, RUN_SPLIT2)));
+  assert(p.drawn.includes("chart"), "the chart rendered: " + p.drawn.join());
+  assert(failedSections(p.document.body).length === 0, "no section failed");
+  assertNoAlert(p.document.body, "loaded metrics page");
+});
+
+Deno.test("metrics: reloading once run metrics load clears the alert", async () => {
+  const broken = await metricsLoadPage(LOAD_FAILURES[1][1]);
+  assert(
+    alertLinks(broken.document.body).length === 1,
+    "the failed load raises",
+  );
+  const fixed = await metricsLoadPage(answers(jsonl(RUN_SPLIT)));
+  assertNoAlert(fixed.document.body, "the reload");
+});
+
+Deno.test("metrics: a failed load raises on the page's own #pmempty, never on a node off the page", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await metricsLoadPage(fetch);
+    p.document.body.append(makeEl("div"));
+    await mutationsDelivered();
+    const links = alertLinks(p.document.body);
+    assert(
+      links.length === 1 && links[0].textContent === PM_FAILED &&
+        links[0].href === "#" + p.empty.id && p.empty.isConnected,
+      what + ": the row stays on #pmempty as the page changes, got " +
+        links.map((a) => `${a.textContent} -> ${a.href}`).join(" | "),
+    );
+  }
+  const raised = [];
+  const record = (f) => (node, ...rest) => {
+    const out = f(node, ...rest);
+    raised.push(node);
+    return out;
+  };
+  // With no #pmempty the load may throw; it must not raise a row for a node off the page.
+  await metricsLoadPage(LOAD_FAILURES[0][1], { withEmpty: false, wrap: record })
+    .catch(() => {});
+  assert(
+    raised.every((n) => n.isConnected),
+    "no section raised off the page: " + raised.map((n) => n.id).join(", "),
+  );
+});
+
+// pipeline.html's whole module over a page holding its sections, `fetch`
+// answering both of its reads.
+async function pipelinePage(fetch) {
+  const nodes = {};
+  for (const id of ["theme", "meta", "kpis", "worklist"]) {
+    nodes[id] = makeEl("div");
+    nodes[id].id = id;
+  }
+  const document = pageDocument(...Object.values(nodes));
+  new Function(
+    "document",
+    "fetch",
+    "sectionFailed",
+    pageScript("pipeline.html"),
+  )(
+    document,
+    fetch,
+    sectionAlert(document).sectionFailed,
+  );
+  await mutationsDelivered();
+  return { document, ...nodes };
+}
+const HQ_FAILURES = [
+  ...LOAD_FAILURES,
+  [
+    "a body that is not JSON",
+    () =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.reject(new SyntaxError("Unexpected token '<'")),
+        text: () => Promise.resolve("<html>"),
+      }),
+  ],
+];
+
+Deno.test("pipeline: a human-queue.json that will not load raises the alert from the issue KPIs and the worklist, never their empty states", async () => {
+  for (const [what, fetch] of HQ_FAILURES) {
+    const p = await pipelinePage(fetch);
+    assert(
+      !textOf(p.kpis).includes("No issue KPIs") &&
+        !textOf(p.worklist).includes("No worklist"),
+      what + ": not an empty state: " + textOf(p.kpis) + " | " +
+        textOf(p.worklist),
+    );
+    const kpis = failedSections(p.kpis);
+    const wl = failedSections(p.worklist);
+    assert(
+      kpis.length === 1 &&
+        kpis[0]._text ===
+          "Issue KPIs unavailable — could not load human-queue.json.",
+      what + ": the KPIs say they could not load: " + textOf(p.kpis),
+    );
+    assert(
+      wl.length === 1 &&
+        wl[0]._text ===
+          "Worklist unavailable — could not load human-queue.json.",
+      what + ": the worklist says it could not load: " + textOf(p.worklist),
+    );
+    const alert = alertBox(p.document.body);
+    assert(
+      alert && alert.hidden === false && p.document.body.children[0] === alert,
+      what + ": the alert is shown at the top of the page",
+    );
+    const rows = alertLinks(p.document.body).map((a) =>
+      `${a.textContent} -> ${a.href}`
+    );
+    const want = [
+      `Issue KPIs — could not load human-queue.json -> #${kpis[0].id}`,
+      `Worklist — could not load human-queue.json -> #${wl[0].id}`,
+    ];
+    assert(
+      rows.join(" | ") === want.join(" | ") &&
+        [kpis[0], wl[0]].every((n) => p.document.getElementById(n.id) === n),
+      what + ": a row per section, linking to it: " + rows.join(" | "),
+    );
+  }
+});
+
+Deno.test("pipeline: a human-queue.json that loads with neither KPIs nor a worklist shows the empty states and raises nothing", async () => {
+  const p = await pipelinePage(answers({ counts: {}, lanes: {} }));
+  assert(
+    textOf(p.kpis) ===
+      "No issue KPIs: human-queue.json carries neither the open-issue count nor ages.",
+    textOf(p.kpis),
+  );
+  assert(
+    textOf(p.worklist) ===
+      "No worklist: human-queue.json carries no issueWorklist yet.",
+    textOf(p.worklist),
+  );
+  assert(
+    failedSections(p.document.body).length === 0,
+    "an empty state, not a failure",
+  );
+  assertNoAlert(p.document.body, "loaded human-queue.json");
+});
+
+// ---- section alert: rows follow their sections ----
+
+Deno.test("section alert: a section's row follows its node — one row however often it is redrawn, none once it builds", async () => {
+  const a = makeEl("div");
+  const b = makeEl("div");
+  const document = pageDocument(a, b);
+  const { sectionFailed } = sectionAlert(document);
+  const fail = (slot, text) => {
+    const n = makeEl("div");
+    n.textContent = text;
+    slot.replaceChildren(sectionFailed(n, text));
+    return n;
+  };
+  for (let i = 0; i < 3; i++) fail(a, "a failed");
+  fail(b, "b failed");
+  await mutationsDelivered();
+  const texts = () => alertLinks(document.body).map((l) => l.textContent);
+  assert(
+    texts().join("|") === "a failed|b failed",
+    "one row per failed section after redraws: " + texts().join("|"),
+  );
+  a.replaceChildren(makeEl("div"));
+  await mutationsDelivered();
+  assert(
+    texts().join("|") === "b failed" &&
+      alertBox(document.body).hidden === false,
+    "a built: only b is raised: " + texts().join("|"),
+  );
+  b.textContent = "b built";
+  await mutationsDelivered();
+  assertNoAlert(document.body, "every section built");
+  const again = fail(a, "a failed again");
+  assertRaisedAt(document, again, "a failed again", "a failure after recovery");
+});
+
+Deno.test("deployments: sections redrawn as each network's read lands keep one alert row each", async () => {
+  const f = fakeSubgraph();
+  const { box, done } = deploymentsRender(
+    rbacData([
+      rbacNet(),
+      rbacNet({
+        network: "base",
+        chain: "base",
+        endpoint: "https://q.example/subgraphs/st0x-rbac-base/prod/gn",
+      }),
+    ]),
+    f.io,
+  );
+  await done;
+  await mutationsDelivered();
+  const labels = tabLabels(box);
+  const failed = failedSections(box);
+  const want = failed.map((n) =>
+    `${labels[tabOfNode(n)]} — ${failedReason(n)} -> #${tabOfNode(n)}`
+  ).sort();
+  const got = alertLinks(box).map((a) => `${a.textContent} -> ${a.href}`)
+    .sort();
+  assert(
+    got.join("\n") === want.join("\n"),
+    "one row per failed section on the page:\n" + got.join("\n") +
+      "\nwant:\n" + want.join("\n"),
+  );
+  for (const tab of ["rbac", "held"]) {
+    assert(
+      failed.filter((n) =>
+        tabOfNode(n) === tab &&
+        failedReason(n).startsWith(
+          "Ideal roles: not checked — ideal-roles.json could not be read",
+        )
+      ).length >= 2,
+      tab + ": each network's ideal-roles line is a failed section",
+    );
+  }
+});
+
+// ---- section alert: every path the page cannot build is routed ----
+
+async function deploymentsLoadPage(fetch) {
+  const deployments = makeEl("div");
+  deployments.id = "deployments";
+  deployments.textContent = "loading…";
+  const page = metaPage(deployments);
+  const drawn = [];
+  await bind("deployments.html", "load", [
+    "fetch",
+    "$",
+    "globalThis",
+    "document",
+    "renderDeployments",
+    "data",
+  ], [
+    fetch,
+    page.$,
+    { sectionFailed: page.sectionFailed },
+    page.document,
+    (_document, _$, data) => drawn.push(data),
+    null,
+  ])();
+  return { ...page, deployments, drawn };
+}
+
+Deno.test("deployments: a health.json that will not load raises the alert on the meta line", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await deploymentsLoadPage(fetch);
+    assert(
+      p.meta.textContent === "could not load health.json" &&
+        p.drawn.length === 0 && textOf(p.deployments) === "",
+      what + ": the meta line keeps its reason and nothing renders",
+    );
+    assertRaisedAt(p.document, p.meta, "could not load health.json", what);
+  }
+});
+
+Deno.test("deployments: a health.json that loads raises no alert from the meta line", async () => {
+  const p = await deploymentsLoadPage(answers(REPOS_OK));
+  assert(
+    p.drawn.length === 1 && p.meta.textContent.startsWith("testorg · scanned"),
+    "the page rendered: " + p.meta.textContent,
+  );
+  assert(!p.meta.classList.contains("section-failed"), "meta is not failed");
+  assertNoAlert(p.document.body, "loaded deployments page");
+});
+
+// The Role changes tab's network banner for one index answer, its message, and
+// whether the alert names it from Role changes.
+async function rbacBannerAlert(over) {
+  const f = fakeSubgraph(over);
+  const { box, done } = deploymentsRender(rbacData([rbacNet()]), f.io);
+  await done;
+  await mutationsDelivered();
+  const [banner] = rbacBanners(panelsByTab(box).rbac);
+  const msg = collect(banner, "own-verify-msg").map(textOf).join("");
+  const row = `${tabLabels(box).rbac} — ${msg}`;
+  return {
+    banner,
+    msg,
+    failed: banner.classList.contains("section-failed"),
+    raised:
+      alertLinks(box).filter((a) => a.textContent === row && a.href === "#rbac")
+        .length,
+  };
+}
+
+Deno.test("deployments: a missing, unreachable or erroring index raises the alert from its banner", async () => {
+  const cases = [
+    [
+      "missing",
+      { meta: { error: "subgraph name/version error" } },
+      "No subgraph",
+    ],
+    ["unreachable", { meta: null }, "No readable answer"],
+    ["error", { meta: "<html>", status: 502 }, "answered HTTP 502"],
+    [
+      "error mid-read",
+      { raw: { roleHolders: { errors: [{ message: "boom" }] } } },
+      "roleHolders: boom",
+    ],
+  ];
+  for (const [what, over, phrase] of cases) {
+    const r = await rbacBannerAlert(over);
+    assert(r.msg.includes(phrase), what + ": says " + r.msg);
+    assert(r.failed, what + ": the banner is a failed section");
+    assert(
+      r.raised === 1,
+      what + ": one row from Role changes, got " + r.raised,
+    );
+  }
+});
+
+Deno.test("deployments: a synced, syncing or indexing-errors index shows its data and raises nothing", async () => {
+  const cases = [
+    ["synced", {}, "current"],
+    ["syncing", { now: (RBAC_TS + 7200) * 1000 }, "Still syncing"],
+    [
+      "indexing-errors",
+      {
+        meta: {
+          data: {
+            _meta: {
+              block: { number: 900, timestamp: RBAC_TS },
+              hasIndexingErrors: true,
+            },
+          },
+        },
+      },
+      "Indexing errors",
+    ],
+  ];
+  for (const [what, over, phrase] of cases) {
+    const r = await rbacBannerAlert(over);
+    assert(r.msg.includes(phrase), what + ": says " + r.msg);
+    assert(!r.failed && r.raised === 0, what + ": not a failed section");
+  }
+  const f = fakeSubgraph();
+  const { box, done } = deploymentsRender(rbacData([rbacNet()]), f.io);
+  const [loading] = rbacBanners(panelsByTab(box).rbac);
+  assert(
+    textOf(loading).includes("Reading the index") &&
+      !loading.classList.contains("section-failed"),
+    "loading: not a failed section",
+  );
+  await done;
+});
+
+// rbacBanner as renderDeployments defines it, for index states no answer the
+// page reads can produce. Its sectionFailed records each routed banner.
+function rbacBannerFn() {
+  const m = /^ {2}const rbacBanner = [\s\S]*?^ {2}\};$/m.exec(
+    pageScript("deployments.html"),
+  );
+  assert(m, "rbacBanner found in deployments.html");
+  const document = stubDocument();
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const routed = [];
+  const sectionFailed = (cls, text, panel) => {
+    routed.push({ cls, text, panel });
+    const n = el("div", cls);
+    n.append(el("span", "own-verify-msg", text));
+    return n;
+  };
+  const fn = new Function(
+    "el",
+    "utc",
+    "ago",
+    "sectionFailed",
+    m[0] + "\nreturn rbacBanner;",
+  )(el, () => "utc", () => "ago", sectionFailed);
+  return { fn, routed };
+}
+
+Deno.test("deployments: every index state but loading, synced, syncing and indexing-errors is a failed section", () => {
+  const panel = makeEl("div");
+  const shown = ["loading", "synced", "syncing", "indexing-errors"];
+  const failing = ["missing", "unreachable", "error", "paused", undefined];
+  for (const state of [...shown, ...failing]) {
+    const { fn, routed } = rbacBannerFn();
+    const b = fn(
+      { state, indexedBlock: 900, indexedTimestamp: 1, ageSeconds: 1 },
+      RBAC_URL,
+      "st0x-rbac-mainnet/prod",
+      panel,
+    );
+    const msgs = collect(b, "own-verify-msg");
+    assert(msgs.length === 1, state + ": one message span");
+    if (shown.includes(state)) {
+      assert(routed.length === 0, state + ": not routed");
+      continue;
+    }
+    assert(
+      routed.length === 1 && routed[0].panel === panel &&
+        routed[0].text === textOf(msgs[0]),
+      state + ": routed once from its panel with its message",
+    );
+  }
+  const { fn, routed } = rbacBannerFn();
+  fn({ state: "paused" }, RBAC_URL, "p", panel);
+  assert(
+    routed[0].text ===
+      'Unrecognised index state "paused" — nothing is shown for it.',
+    routed[0].text,
+  );
+});
+
+Deno.test("deployments: the registry tab's index banner raises the alert from Root registry", async () => {
+  const f = regFake({ meta: { error: "subgraph name/version error" } });
+  const { box, done } = deploymentsRender(regData(), f.io);
+  await done;
+  await mutationsDelivered();
+  const [banner] = collect(collect(regTab(box), "rbac-net")[0], "own-verify");
+  const msg = textOf(collect(banner, "own-verify-msg")[0]);
+  assert(msg.startsWith("No subgraph"), msg);
+  assert(banner.classList.contains("section-failed"), "a failed section");
+  const row = `${tabLabels(box).registry} — ${msg}`;
+  assert(
+    alertLinks(box).filter((a) =>
+      a.textContent === row && a.href === "#registry"
+    )
+      .length === 1,
+    "raised from Root registry: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+});
+
+Deno.test("deployments: unreadable timelock operations raise the alert from Role changes; an unindexed version does not", async () => {
+  const { box, done } = deploymentsRender(
+    rbacData([rbacNet()]),
+    tlFake({ schema: null }).io,
+  );
+  await done;
+  await mutationsDelivered();
+  const [err] = collect(panelsByTab(box).rbac, "tl-error");
+  const msg = textOf(collect(err, "own-verify-msg")[0]);
+  assert(
+    msg.startsWith(
+      "Timelock operations unreadable — no readable answer to the schema probe.",
+    ),
+    msg,
+  );
+  assert(err.classList.contains("section-failed"), "a failed section");
+  assert(
+    alertLinks(box).filter((a) =>
+      a.textContent === `${tabLabels(box).rbac} — ${msg}` && a.href === "#rbac"
+    ).length === 1,
+    "raised from Role changes: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+  const absent = deploymentsRender(rbacData([rbacNet()]), fakeSubgraph().io);
+  await absent.done;
+  await mutationsDelivered();
+  assert(
+    collect(absent.box, "tl-absent").length === 1 &&
+      !collect(absent.box, "tl-absent")[0].classList.contains("section-failed"),
+    "an unindexed version is not a failed section",
+  );
+  assert(
+    !alertLinks(absent.box).some((a) => a.textContent.includes("Timelock")),
+    "and raises nothing",
+  );
+});
+
+Deno.test("deployments: a failed own-verify banner keeps one message span, ahead of what follows it", () => {
+  const box = deploymentsBox(brokenDeployments());
+  const banners = failedSections(box).filter((n) =>
+    n.className.split(" ").includes("own-verify")
+  );
+  for (
+    const want of [
+      "Receipt vaults unavailable — vaults-why.",
+      "hyperevm — pinned grants could not be read",
+    ]
+  ) {
+    assert(
+      banners.some((n) => failedReason(n).startsWith(want)),
+      want + ": a failed own-verify banner: " +
+        banners.map(failedReason).join(" | "),
+    );
+  }
+  for (const b of banners) {
+    const msgs = collect(b, "own-verify-msg");
+    assert(
+      msgs.length === 1 && b.children[0] === msgs[0] &&
+        b.firstChild === msgs[0] && textOf(msgs[0]) !== "",
+      failedReason(b) + ": its message is its one leading span",
+    );
+  }
+});
+
+Deno.test("graph node: unknown deps raise the alert, linked to the node's warning", () => {
+  const { node, document } = graphNodePage({
+    repo: "unread",
+    org: "o",
+    audit: "never",
+    depsKnown: false,
+    packageKnown: true,
+  }, null);
+  const [warn] = failedSections(node);
+  assert(
+    failedSections(node).length === 1 &&
+      warn._text === "deps unknown — manifest or tree unreadable",
+    "the node's warning is the failed section: " + textOf(node),
+  );
+  assertRaisedAt(
+    document,
+    warn,
+    "unread — dependencies unknown",
+    "deps unknown",
+  );
+  const known = graphNodePage({
+    repo: "read",
+    org: "o",
+    audit: "never",
+    depsKnown: true,
+    packageKnown: true,
+  }, null);
+  assert(failedSections(known.node).length === 0, "known deps: no failure");
+  assertNoAlert(known.document.body, "known deps");
+});
+
+// ---- section alert: failed sections are styled on every page ----
+
+Deno.test("section alert: every page with a script loads the shared helper first, which styles failed sections on it", () => {
+  const pages = [...Deno.readDirSync(new URL("../site/", import.meta.url))]
+    .map((e) => e.name)
+    .filter((n) => n.endsWith(".html"))
+    .filter((n) =>
+      Deno.readTextFileSync(new URL("../site/" + n, import.meta.url))
+        .includes('<script type="module">')
+    );
+  assert(pages.length >= 5, "the dashboard pages: " + pages.join());
+  for (const page of pages) {
+    const html = Deno.readTextFileSync(
+      new URL("../site/" + page, import.meta.url),
+    );
+    const helper = html.indexOf('<script src="section-alert.js"></script>');
+    assert(
+      helper >= 0 && helper < html.indexOf('<script type="module">'),
+      page + ": loads section-alert.js ahead of its module",
+    );
+    assert(
+      /\bsectionFailed\(/.test(pageScript(page)),
+      page + ": routes its failures through sectionFailed",
+    );
+  }
+  const document = pageDocument();
+  sectionAlert(document);
+  const css = document.head.children.filter((c) => c.tagName === "style")
+    .map(textOf).join("");
+  for (const rule of [".section-failed {", ".section-alert {"]) {
+    assert(css.includes(rule), rule + " is styled: " + css);
+  }
+});
+
+// ---- section alert: failed reads that showed as notes or empty states ----
+
+Deno.test("deployments: an executor a failed role read leaves unknown is a failed section raised from Role changes; a read one is not", async () => {
+  const why =
+    "executor unknown — the role read failed, so who can execute it is not known";
+  const { box, done } = deploymentsRender(
+    rbacData([rbacNet()]),
+    tlReadyFake({ raw: { roleHolders: { errors: [{ message: "boom" }] } } })
+      .io,
+  );
+  await done;
+  await mutationsDelivered();
+  const rbac = panelsByTab(box).rbac;
+  const lines = execLine(readyCard(rbac));
+  assert(
+    lines.length === 1 && textOf(lines[0]) === why &&
+      lines[0].classList.contains("section-failed"),
+    "the executor line is the failed section: " + lines.map(textOf).join(" | "),
+  );
+  const row = `${tabLabels(box).rbac} — ${why}`;
+  const links = alertLinks(box).filter((a) => a.textContent === row);
+  assert(
+    links.length === 1 && links[0].href === "#rbac",
+    "raised once from Role changes: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+  assert(rbac.classList.contains("tab-hidden"), "Role changes starts closed");
+  links[0].click();
+  assert(
+    !rbac.classList.contains("tab-hidden") && lines[0]._scrolled === 1,
+    "the row opens Role changes at the executor line",
+  );
+  const read = deploymentsRender(rbacData([rbacNet()]), tlReadyFake().io);
+  await read.done;
+  await mutationsDelivered();
+  const [ok] = execLine(readyCard(panelsByTab(read.box).rbac));
+  assert(
+    textOf(ok).includes("anyone can execute it") &&
+      !ok.classList.contains("section-failed"),
+    "a read executor is not failed: " + textOf(ok),
+  );
+  assert(
+    !alertLinks(read.box).some((a) => a.textContent.includes("execut")),
+    "and raises nothing: " +
+      alertLinks(read.box).map((a) => a.textContent).join(" | "),
+  );
+});
+
+// The whole deployments page over regFake's indexes, with `setup` applied.
+async function regPage(setup) {
+  const f = regFake();
+  const data = regData();
+  setup(f, data);
+  const { box, done } = deploymentsRender(data, f.io);
+  await done;
+  await mutationsDelivered();
+  return {
+    box,
+    notes: collect(collect(regTab(box), "rbac-net")[0], "rbac-ideal-gap"),
+  };
+}
+
+Deno.test("root registry: delegate recognition that was not checked is a failed section raised from Root registry", async () => {
+  for (
+    const [why, setup] of [
+      [
+        "this scan carries no RBAC subgraph location",
+        (_f, data) => delete data.deploymentRbac,
+      ],
+      [
+        "the RBAC subgraph does not index this network",
+        (_f, data) => data.deploymentRbac.networks = [],
+      ],
+      [
+        "the RBAC index read failed: indexer down",
+        (f) => f.rbac.meta = { errors: [{ message: "indexer down" }] },
+      ],
+    ]
+  ) {
+    const { box, notes } = await regPage(setup);
+    const text =
+      `Delegate recognition was not checked on this network — ${why}.`;
+    assert(
+      notes.length === 1 && textOf(notes[0]) === text &&
+        notes[0].classList.contains("section-failed"),
+      why + ": the note is the failed section: " +
+        notes.map(textOf).join(" | "),
+    );
+    const row = `${tabLabels(box).registry} — ${text}`;
+    const links = alertLinks(box).filter((a) => a.textContent === row);
+    assert(
+      links.length === 1 && links[0].href === "#registry",
+      why + ": raised once from Root registry: " +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+    const reg = regTab(box);
+    assert(reg.classList.contains("tab-hidden"), why + ": starts closed");
+    links[0].click();
+    assert(
+      !reg.classList.contains("tab-hidden") && notes[0]._scrolled === 1,
+      why + ": the row opens Root registry at the note",
+    );
+  }
+});
+
+Deno.test("root registry: checked delegate recognition raises nothing, even when it recognises no delegate", async () => {
+  for (
+    const [what, setup, want] of [
+      ["recognised", () => {}, []],
+      ["none recognised", (f) => f.rbac.rows.contracts = [], [
+        "The RBAC index holds no token-owner Safe or governance timelock on this network, so no delegate is recognised.",
+      ]],
+    ]
+  ) {
+    const { box, notes } = await regPage(setup);
+    assert(
+      notes.map(textOf).join(" | ") === want.join(" | "),
+      what + ": " + notes.map(textOf).join(" | "),
+    );
+    assert(
+      failedSections(regTab(box)).length === 0,
+      what + ": nothing on Root registry failed",
+    );
+    assert(
+      !alertLinks(box).some((a) =>
+        a.textContent.startsWith(tabLabels(box).registry + " — ")
+      ),
+      what + ": nothing raised from Root registry: " +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+  }
+});
+
+// Role changes, Roles held and Root registry, with both subgraph locations
+// carrying `networks`.
+async function subgraphTabs(networks) {
+  const f = regFake();
+  const data = regData();
+  data.deploymentRbac = { ...data.deploymentRbac, networks };
+  data.deploymentRegistry = { ...data.deploymentRegistry, networks };
+  const { box, done } = deploymentsRender(data, f.io);
+  await done;
+  await mutationsDelivered();
+  return { f, box, panels: panelsByTab(box), labels: tabLabels(box) };
+}
+const SUBGRAPH_TABS = [
+  ["rbac", "Role history unavailable"],
+  ["held", "Roles held unavailable"],
+  ["registry", "Registry history unavailable"],
+];
+
+Deno.test("deployments: a subgraph declaring no networks is the same empty state on Role changes, Roles held and Root registry, and raises nothing", async () => {
+  const { f, box, panels, labels } = await subgraphTabs([]);
+  const shown = SUBGRAPH_TABS.map(([tab]) => {
+    const empties = collect(panels[tab], "rbac-empty");
+    assert(
+      empties.length === 1,
+      tab + ": one empty state: " + empties.map(textOf).join(" | "),
+    );
+    assert(
+      failedSections(panels[tab]).length === 0,
+      tab + ": not a failed section",
+    );
+    assert(
+      !alertLinks(box).some((a) =>
+        a.textContent.startsWith(labels[tab] + " — ")
+      ),
+      tab + ": nothing raised: " +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+    return `${empties[0].className}: ${textOf(empties[0])}`;
+  });
+  assert(
+    shown.every((s) => s === "rbac-empty: The subgraph declares no networks."),
+    "the same empty state on every tab: " + shown.join(" | "),
+  );
+  assert(
+    f.seen.length === 0 && f.rbac.seen.length === 0,
+    "no index read: " + (f.seen.length + f.rbac.seen.length),
+  );
+});
+
+Deno.test("deployments: a subgraph location with no network list is a failed section raised from Role changes, Roles held and Root registry", async () => {
+  for (
+    const networks of [undefined, null, "mainnet", 5, { mainnet: RBAC_URL }]
+  ) {
+    const { f, box, panels, labels } = await subgraphTabs(networks);
+    for (const [tab, head] of SUBGRAPH_TABS) {
+      const why =
+        `${head} — the scan's subgraph location carries no network list.`;
+      const failed = failedSections(panels[tab]);
+      assert(
+        failed.length === 1 && failedReason(failed[0]) === why,
+        `${String(networks)} on ${tab}: ` +
+          failed.map(failedReason).join(" | "),
+      );
+      assert(
+        alertLinks(box).filter((a) =>
+          a.textContent === `${labels[tab]} — ${why}` && a.href === "#" + tab
+        ).length === 1,
+        `${String(networks)}: raised from ${tab}: ` +
+          alertLinks(box).map((a) => a.textContent).join(" | "),
+      );
+      assert(
+        !textOf(panels[tab]).includes("declares no networks"),
+        `${String(networks)} on ${tab}: never the empty state`,
+      );
+    }
+    assert(
+      f.seen.length === 0 && f.rbac.seen.length === 0,
+      String(networks) + ": no index read",
+    );
+  }
+});
+
+Deno.test("metrics: a runs.jsonl with no readable line is a failed load raised on the chart, never 'none yet'", async () => {
+  for (
+    const [what, body] of [
+      ["an HTML page", "<!doctype html>\n<html><body>busy</body></html>\n"],
+      ["one truncated line", '{"role":"producer","start'],
+      ["lines of garbage", "not json\n\nnor this\n"],
+    ]
+  ) {
+    const p = await metricsLoadPage(answers(body));
+    assert(
+      p.empty.textContent === PM_FAILED && p.drawn.length === 0,
+      what + ": the chart says it could not load and nothing renders: " +
+        p.empty.textContent,
+    );
+    assertRaisedAt(p.document, p.empty, PM_FAILED, what);
+  }
+});
+
+Deno.test("metrics: a runs.jsonl that reads with no producer run is 'none yet' and raises nothing", async () => {
+  for (
+    const [what, body] of [
+      ["an empty file", ""],
+      ["blank lines", "\n  \n\n"],
+      ["readable lines, none a producer run", jsonl({ role: "vetter" })],
+    ]
+  ) {
+    const p = await metricsLoadPage(answers(body));
+    assert(
+      String(p.empty.textContent).startsWith("No producer runs recorded yet"),
+      what + ": " + p.empty.textContent,
+    );
+    assert(
+      failedSections(p.document.body).length === 0,
+      what + ": not a failure",
+    );
+    assertNoAlert(p.document.body, what);
+  }
+  const p = await metricsLoadPage(answers(jsonl(RUN_SPLIT) + "not json\n"));
+  assert(
+    p.drawn.includes("chart"),
+    "an unreadable line beside a readable one still charts: " + p.drawn.join(),
+  );
+  assertNoAlert(p.document.body, "one unreadable line among readable ones");
+});
+
+// audit.html's renderGraph over a page holding #graph and its #graphempty.
+async function auditGraphPage(data) {
+  const graphempty = makeEl("div");
+  graphempty.className = "empty";
+  graphempty.id = "graphempty";
+  graphempty.textContent = "loading dependency graph…";
+  const graph = makeEl("div");
+  graph.id = "graph";
+  graph.append(graphempty);
+  const page = metaPage(graph);
+  await bind("audit.html", "renderGraph", ["data", "$", "sectionFailed"], [
+    data,
+    page.$,
+    page.sectionFailed,
+  ])();
+  await mutationsDelivered();
+  return { ...page, graph, graphempty };
+}
+
+Deno.test("audit: a graph the scan left out raises the alert with the scan's reason", async () => {
+  for (
+    const why of [
+      "a partial scan drops edges to unscanned repos, which would report falsely clear ground",
+      'package "dup-pkg" is published by alpha and beta — every edge for it would target an arbitrary one',
+      XSS_IMG,
+    ]
+  ) {
+    const p = await auditGraphPage({
+      ...AUDIT_OK,
+      auditGraph: null,
+      auditGraphOmitted: why,
+    });
+    const msg = `No dependency graph — the scan left it out: ${why}.`;
+    assert(p.graphempty.textContent === msg, why + ": " + textOf(p.graph));
+    assert(tags(p.graph, "img").length === 0, why + ": the reason is text");
+    assertRaisedAt(p.document, p.graphempty, msg, why);
+  }
+});
+
+Deno.test("audit: a scan that carries no graph and no omission says none yet and raises nothing", async () => {
+  for (const [what, omitted] of [["null", null], ["absent", undefined]]) {
+    const data = { ...AUDIT_OK, auditGraph: null, auditGraphOmitted: omitted };
+    if (omitted === undefined) delete data.auditGraphOmitted;
+    const p = await auditGraphPage(data);
+    assert(
+      p.graphempty.textContent === "No dependency graph in health.json yet.",
+      what + ": " + textOf(p.graph),
+    );
+    assert(failedSections(p.document.body).length === 0, what + ": not failed");
+    assertNoAlert(p.document.body, what);
+  }
 });

@@ -2815,10 +2815,11 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
 
         // A graph that looks complete and is not is worse than no graph, so each
         // way of being untrustworthy omits it and says why.
+        let mut audit_graph_omitted = serde_json::Value::Null;
         let audit_graph = if partial_scan {
-            eprintln!(
-                "auditGraph omitted: a partial scan drops edges to unscanned repos, which would report falsely clear ground"
-            );
+            let why = "a partial scan drops edges to unscanned repos, which would report falsely clear ground";
+            eprintln!("auditGraph omitted: {why}");
+            audit_graph_omitted = serde_json::Value::from(why);
             serde_json::Value::Null
         } else {
             match (
@@ -2869,11 +2870,13 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
                 // Two repos publishing one package makes every edge for it point
                 // at whichever landed last.
                 (Err(d), _) | (_, Err(d)) => {
-                    eprintln!(
-                        "::error::auditGraph omitted: package {:?} is published by {} — every edge for it would target an arbitrary one",
+                    let why = format!(
+                        "package {:?} is published by {} — every edge for it would target an arbitrary one",
                         d.package,
                         d.repos.join(" and ")
                     );
+                    eprintln!("::error::auditGraph omitted: {why}");
+                    audit_graph_omitted = serde_json::Value::from(why);
                     serde_json::Value::Null
                 }
             }
@@ -3624,6 +3627,7 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         let doc = json!({
             "generatedAt": now,
             "auditGraph": audit_graph,
+            "auditGraphOmitted": audit_graph_omitted,
             "deploymentOwners": deployment_owners,
             "deploymentGrants": deployment_grants,
             "deploymentOrchestratorGrants": deployment_orchestrator_grants,

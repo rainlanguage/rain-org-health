@@ -258,6 +258,7 @@
     <a href="https://github.com/rainlanguage/rain-org-health" rel="noopener noreferrer" target="_blank">source</a>.
   </footer>
 </div>
+<script src="section-alert.js"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 // Theme toggle: default follows the OS; the button stamps data-theme to override.
@@ -355,7 +356,7 @@ async function load() {
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
   } catch (e) {
-    $("meta").textContent = "could not load health.json";
+    sectionFailed($("meta"), "could not load health.json").textContent = "could not load health.json";
     return;
   }
   const ago = Math.round((Date.now() - new Date(data.generatedAt).getTime()) / 3.6e6);

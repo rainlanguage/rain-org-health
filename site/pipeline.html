@@ -248,6 +248,7 @@
     <a href="https://github.com/rainlanguage/rain-org-health" rel="noopener noreferrer" target="_blank">source</a>.
   </footer>
 </div>
+<script src="section-alert.js"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 // Theme toggle: default follows the OS; the button stamps data-theme to override.
@@ -281,7 +282,11 @@ function renderKpis(hq, history) {
     return n;
   };
   box.textContent = "";
-  const counts = hq && hq.counts && typeof hq.counts === "object" ? hq.counts : {};
+  if (!hq) {
+    box.append(sectionFailed(el("div", "empty", "Issue KPIs unavailable — could not load human-queue.json."), "Issue KPIs — could not load human-queue.json"));
+    return;
+  }
+  const counts = hq.counts && typeof hq.counts === "object" ? hq.counts : {};
   // `history` = the parsed rollup ([{t:ms, counts[, ages]}]). OPTIONAL: an older or
   // unfetched rollup means no trend charts, never a broken band.
   const hist = Array.isArray(history) ? history : [];
@@ -470,6 +475,10 @@ function renderWorklist(hq, nowMs) {
   };
   box.textContent = "";
   const rows = hq && Array.isArray(hq.issueWorklist) ? hq.issueWorklist : null;
+  if (!hq) {
+    box.append(sectionFailed(el("div", "empty", "Worklist unavailable — could not load human-queue.json."), "Worklist — could not load human-queue.json"));
+    return;
+  }
   if (!rows) {
     box.append(el("div", "empty", "No worklist: human-queue.json carries no issueWorklist yet."));
     return;
