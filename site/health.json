@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-01T19:34:48Z",
+  "generatedAt": "2026-12-02T11:18:23Z",
   "auditGraph": {
     "nodes": [
       {
@@ -807,10 +807,10 @@
         "lastAudit": null,
         "openAuditIssues": 3,
         "lastMutation": {
-          "timestamp": "2026-11-30T21:27:10Z",
-          "commit": "124d5cd94e780558e077c27ba15b42afe7c5aeea",
+          "timestamp": "2026-12-01T15:03:08Z",
+          "commit": "89733bc0a36cfe629ed61d524c13d2f29e1fdf1f",
           "skillVersion": "0.35.0",
-          "scope": "pr:658 (issue #665): script/20261130-bind-authoriser-initial-admin.s.sol (declaration, bundle name, artifact path, Safe, preflight, binding, bundle, post-state), LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN and the run-script.yaml dispatch choice. Suite: forge test --fuzz-seed 665 over test/script/{20261130-bind-authoriser-initial-admin*,BuildMigrations*,WorkflowChoices}.t.sol forked from public archive RPCs, then forge script BuildMigrations.sol with migrations.json required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M25, then a second pass over M26-M30 from re-surveying the unit; no test was written at any point, so every kill credits a pre-existing test."
+          "scope": "pr:604 (issue #662): the StoxDeploySuites authoriser clone declaration and external deployments, LibAuthoriserClone (implementation, cloneData, cloneDeployedAddress), LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME and BuildExpectedState.releasedSuites. Suite: forge test over test/{src/abstract/StoxDeploy*,src/lib/LibAuthoriserClone*,src/lib/LibStoxConfig*,script/BuildExpectedState*,script/Deploy.*}.t.sol forked from public archive RPCs, then forge script BuildExpectedState.sol with the expected state required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M26 with no test written; the two survivors were re-probed with the new test."
         },
         "blockedBy": [
           "rain.deploy",
@@ -2186,12 +2186,12 @@
         "network": "zerog",
         "target": "0x6173C9ac3cCb2f6a2F175b0d1fb5DA86fDD5F221",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-        "rpcHost": null,
-        "granted": 0,
+        "rpcHost": "evmrpc.0g.ai",
+        "granted": 6,
         "missing": 0,
-        "unknown": 6,
+        "unknown": 0,
         "total": 6,
-        "state": "unknown",
+        "state": "live",
         "safeKept": []
       }
     ],
@@ -2239,7 +2239,7 @@
               {
                 "network": "zerog",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2282,7 +2282,7 @@
               {
                 "network": "zerog",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2325,7 +2325,7 @@
               {
                 "network": "zerog",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2375,7 +2375,7 @@
               {
                 "network": "zerog",
                 "address": "0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2425,7 +2425,7 @@
               {
                 "network": "zerog",
                 "address": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2468,7 +2468,7 @@
               {
                 "network": "zerog",
                 "address": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2505,9 +2505,9 @@
         "target": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
         "rpcHost": "ethereum-rpc.publicnode.com",
-        "granted": 2,
+        "granted": 3,
         "missing": 1,
-        "unknown": 1,
+        "unknown": 0,
         "total": 4,
         "state": "partial",
         "safeKept": [
@@ -2560,12 +2560,12 @@
         "network": "zerog",
         "target": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-        "rpcHost": null,
-        "granted": 0,
+        "rpcHost": "evmrpc.0g.ai",
+        "granted": 4,
         "missing": 0,
-        "unknown": 4,
+        "unknown": 0,
         "total": 4,
-        "state": "unknown",
+        "state": "live",
         "safeKept": []
       }
     ],
@@ -2613,8 +2613,8 @@
               {
                 "network": "zerog",
                 "address": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-                "status": "unknown",
-                "safeHolds": null
+                "status": "granted",
+                "safeHolds": false
               }
             ]
           }
@@ -2639,7 +2639,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               },
               {
@@ -2663,7 +2663,7 @@
               {
                 "network": "zerog",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2713,7 +2713,7 @@
               {
                 "network": "zerog",
                 "address": "0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -2756,7 +2756,7 @@
               {
                 "network": "zerog",
                 "address": "0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               }
             ]
@@ -3939,7 +3939,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 144,
-        "discoveredAtBlock": 64816886
+        "discoveredAtBlock": 65099881
       },
       {
         "network": "ethereum",
@@ -4496,7 +4496,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 67,
-        "discoveredAtBlock": 26537391
+        "discoveredAtBlock": 26542137
       },
       {
         "network": "bsc",
@@ -5365,7 +5365,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 106,
-        "discoveredAtBlock": 136863241
+        "discoveredAtBlock": 136990123
       },
       {
         "network": "hyperevm",
@@ -5906,7 +5906,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 52761669
+        "discoveredAtBlock": 52819756
       },
       {
         "network": "robinhood",
@@ -6447,7 +6447,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 127588577
+        "discoveredAtBlock": 128120413
       },
       {
         "network": "zerog",
@@ -6457,533 +6457,533 @@
         "vaults": [
           {
             "vault": "0x8500189061e2206bc33bf04dc10ffb1fe7ded637",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xb41fd00d0ba60d9ae8dce405cb6aad5710e5f84d",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x5100ed387ab3ed37667199ad8f9f6d963157d28e",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x484aaa9e6542774026b24aed4ec3058400ed2439",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xc6100518997004efb0701da3c56000b3d093470a",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xef63edb9f39dcd03c103a11e2e7e1878308b9586",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xf6a89b0c9ff897000e37bbd06397992278ffc50d",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xb9a1d1822f57f52959b8c5097a8322d534bcedee",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x47c2e6644efdf58e86da45dc60e0f67a65043b99",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x6615f3d82989949fa7d167b40fec0ef30cdba476",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x00472aa0d0611f933c22b8148f02b0cdd1ae5fbc",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x36b30f5b5d1acd3d8135afe7a5516a300021f139",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x344147366f648640076d363faf659c214788e99d",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x5aa65dff455c7f18c21370086eafaee4f2b63608",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x2cc8dcfc649f9633c482c81473cc251226375fe3",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xdf406836d5a092894ee5d5bdc7f58e5bdc8d196a",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x659ea9dd1c833fc76e5328e0e616d8b9d9836dc3",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x6240e93f1a08d43002e52b210cd49c54c813d780",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x5f5a1bdc00ade7702ea5944b1374dc598da3759f",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x7ac659f601bea2d9f490e0d0d8a68c4282fd9b21",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xa3a7becf428b250ec1b88dbc65f579a9570670c7",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x77ee94c8b85cf48a426f84b0f2d796ec77e41c7b",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x2c845ed32c5fde012eb14508d0d24bd3300b1d71",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xe2de878d8ca6ba544bfe80a10fab0395df32cff0",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x503a69b2918dfa152eb0e0803174ed90ba5be756",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x26139195f7a82a52c62c4047f843c99c61ed9a5e",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xe68a46547cdbbb181587b32ccd1a505bedf0a994",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xb62e913f0cc881862527fa7e41e1c98eef09cedd",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xed0c085d92c262fb46937cb0b3c9763af7fccf30",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xda52106fc0d44096fd500e096b9045fdac1d27b9",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xc982730643321f3643436eb4a6e910219caa55f0",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x3b3936b5ec170cdb5823012dbf4df1d56cfa1ba5",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x15d415952a36d4ce80671e918b2531bdb25274e5",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xf3875383506677bcda6b9f12c48ff7fe300970d7",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xb526bf49dab7f72b772fef4b6d572c254a454ef7",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x50de74136b67911799fc39b726bfc2707ccec769",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x06ae3f6cfae124039902a79da44ad2a4a4489250",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x1ee2ce9654ffa008029e8e328a95f45ebfb3bc63",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xb3f9a61b0e97c7f7bb85ea5e9dad0da8f3496b57",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xdf4f0897ec6f0c37bfc974a815ca440a3c2c2e8b",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x334ccad2e7d774f5e6a13437977dd0878926def8",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x75e0d127794b9c26ee35c55fbabcc41c53ccb37c",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x4da175a70020eeefa71c36d710307ed0803aed60",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x6872cee8e1a07dd8c1154755f7e215f2973cae52",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xae7115d434c84f2f4a1196bad67415d479804af1",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x269ca594b6463f0d94086fb2d77dfaad32d1c6c4",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xa1768bae756058fe00dd281c405dde1c48b00f3b",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x8790337c4ce51b66cba179129d830a3683780ff6",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xc04160f3e18e120c2259f3fe33864823bf3b9015",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x5e6e803242e52451ffda82fd7b5ce4967b95c76e",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xdca06fddf5320870c8e9d0534aa102677c36bcc4",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x4a88c84aa04a5151997e8e503bee7fd92e0918a9",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x4a18036dce22168d8891919a1c75ac2caf9a08ab",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xf88e511a3c762ee7e9ddd348a417f8e8db45bdee",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x6c6f1cbe2fa860b1a15a02922d97a2d614db4923",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xfea217600e2b00bbb2172a99345016a0ceb7d29f",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x2e04c503ebd584c3c0bb1d57e0c51e7b7eae28e1",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x76d34283ec6d29b1b07e0e6077f5c436ad163b9c",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xf8bf43d61e4cd2a5b5dfad01bac84693d7b95e51",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xfae9afe275e57759f8fbae5f252c65adbf1b773f",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x4d4d633bf04abf6e4cf152c7c5c1ecd906ab3de4",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xd78025aa344e549a1d76ece1591c481cc7bc3548",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0x89857176e95973fdc8f365532cf4c162b3ee11f0",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xdab834808f67f8ac69642996a28571d4b2ad484e",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           },
           {
             "vault": "0xb4e960909a3fe9179ed7e0fbc6abf3301ce85536",
-            "owner": null,
-            "label": "unknown",
-            "certificationExpired": null,
+            "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
+            "label": "timelock",
+            "certificationExpired": true,
             "pinned": true,
             "onChain": null
           }
         ],
         "counts": {
           "safe": 0,
-          "timelock": 0,
+          "timelock": 65,
           "other": 0,
-          "unknown": 65,
+          "unknown": 0,
           "unpinned": 0,
-          "certificationExpired": 0,
-          "certificationUnknown": 65,
+          "certificationExpired": 65,
+          "certificationUnknown": 0,
           "notPinned": 0,
           "notOnChain": 0
         },
@@ -31983,7 +31983,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 26537391,
+            "headBlock": 26542090,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -32382,7 +32382,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 136863149,
+            "headBlock": 136988853,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -32781,7 +32781,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 52761628,
+            "headBlock": 52819175,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33180,7 +33180,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 127588151,
+            "headBlock": 128114885,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33190,7 +33190,7 @@
         "network": "base",
         "registry": "0xd708186f68D527B64c001398550627508205EE31",
         "rpcHost": "mainnet.base.org",
-        "unread": 5,
+        "unread": 0,
         "lineOrder": true,
         "lineOrderReason": null,
         "migrations": [
@@ -33339,8 +33339,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xca7a81997f3128d0e751bd68bb27ad05b583be109e6814115a2abf0a62a032f5",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795193372,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33359,8 +33359,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x5870a2bb2eb234a432c205e098d54a99b4f4f7592752e4345c60b0ad95e8873f",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795454214,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33368,8 +33368,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xca7a81997f3128d0e751bd68bb27ad05b583be109e6814115a2abf0a62a032f5",
                 "script": "script/20261030-backfill-migration-registry-v5.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795193372,
                 "executedAt": null
               }
             ]
@@ -33388,8 +33388,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x5870a2bb2eb234a432c205e098d54a99b4f4f7592752e4345c60b0ad95e8873f",
                 "script": "script/20261119-create-zerog-tokens.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795454214,
                 "executedAt": null
               }
             ]
@@ -33459,7 +33459,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33479,7 +33479,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33488,7 +33488,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad",
                 "script": "script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33499,7 +33499,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33508,7 +33508,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
                 "script": "script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33528,7 +33528,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df",
                 "script": "script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33579,7 +33579,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 64816901,
+            "headBlock": 65099916,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33588,8 +33588,8 @@
         "chainId": 16661,
         "network": "zerog",
         "registry": "0xd708186f68D527B64c001398550627508205EE31",
-        "rpcHost": null,
-        "unread": 19,
+        "rpcHost": "evmrpc.0g.ai",
+        "unread": 0,
         "lineOrder": true,
         "lineOrderReason": null,
         "migrations": [
@@ -33598,8 +33598,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x68847439065e76f168f14737cda7cb7f920f30021cc88a737633db6d7ca3c543",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33618,8 +33618,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xc3a838b5f075fbf855329612292400d9d728c845aa96fcbf9db3a889b1128c15",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33627,8 +33627,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x68847439065e76f168f14737cda7cb7f920f30021cc88a737633db6d7ca3c543",
                 "script": "script/20260619-migrate-multisig-threshold.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33638,8 +33638,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x30b5ffae8f33fceedd47d80a29b9acd50b9e91c452fe21f4cdf7ad7070218dc8",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33647,8 +33647,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xc3a838b5f075fbf855329612292400d9d728c845aa96fcbf9db3a889b1128c15",
                 "script": "script/20260729-migrate-governance-to-timelock.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33658,8 +33658,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xf6d09b5d9e041681bdc72dc4947c5dc15a93c4ba4fe715d383660172e1718cb0",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33667,8 +33667,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x30b5ffae8f33fceedd47d80a29b9acd50b9e91c452fe21f4cdf7ad7070218dc8",
                 "script": "script/20261006-grant-eu-authoriser-roles.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33678,8 +33678,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xdd258b61091d05f714fcc1ccba67ac55b2f0e7f6583969851d3ceeb95ef54838",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33687,8 +33687,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xf6d09b5d9e041681bdc72dc4947c5dc15a93c4ba4fe715d383660172e1718cb0",
                 "script": "script/20261006-grant-orchestrator-emergency.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33698,8 +33698,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x5d15d95cf2517d0c33b08ddf7a2f113416f9ca27461e224d4d565c9fa4bd8978",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33707,8 +33707,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xdd258b61091d05f714fcc1ccba67ac55b2f0e7f6583969851d3ceeb95ef54838",
                 "script": "script/20260813-timelock-rehearsal-schedule.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33718,8 +33718,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x78c5d1206f96fb65a53e48d63d4d21553a84165dc07dfd1b2d8178ef9d6fefc1",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33727,8 +33727,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x5d15d95cf2517d0c33b08ddf7a2f113416f9ca27461e224d4d565c9fa4bd8978",
                 "script": "script/20260813-timelock-rehearsal-cancel.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33738,8 +33738,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xca7a81997f3128d0e751bd68bb27ad05b583be109e6814115a2abf0a62a032f5",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795453881,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33747,8 +33747,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x78c5d1206f96fb65a53e48d63d4d21553a84165dc07dfd1b2d8178ef9d6fefc1",
                 "script": "script/20260813-execute-timelock-operations.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33758,8 +33758,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x5870a2bb2eb234a432c205e098d54a99b4f4f7592752e4345c60b0ad95e8873f",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795454017,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33767,8 +33767,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xca7a81997f3128d0e751bd68bb27ad05b583be109e6814115a2abf0a62a032f5",
                 "script": "script/20261030-backfill-migration-registry-v5.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795453881,
                 "executedAt": null
               }
             ]
@@ -33778,8 +33778,8 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
-            "appliedAt": null,
+            "state": "applied",
+            "appliedAt": 1795611567,
             "executedAt": null,
             "waitsOn": [
               {
@@ -33787,8 +33787,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x5870a2bb2eb234a432c205e098d54a99b4f4f7592752e4345c60b0ad95e8873f",
                 "script": "script/20261119-create-zerog-tokens.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795454017,
                 "executedAt": null
               }
             ]
@@ -33798,7 +33798,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xc0fba8f31245831dc4dfb184c901beddc595ed9eceba437c54e8e4a33e4f56c2",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33807,8 +33807,8 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f",
                 "script": "script/20261123-schedule-zerog-orchestrator-roles.s.sol",
-                "state": "unknown",
-                "appliedAt": null,
+                "state": "applied",
+                "appliedAt": 1795611567,
                 "executedAt": null
               }
             ]
@@ -33818,7 +33818,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x5fbef4067513a5c39a8d35b370b8919bbdefd2388f5fd2bfbfbf8f5b2ea2bff6",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33827,7 +33827,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xc0fba8f31245831dc4dfb184c901beddc595ed9eceba437c54e8e4a33e4f56c2",
                 "script": "script/20261123-execute-zerog-orchestrator-roles.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33838,7 +33838,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xdf1d7890b98737bae0df512744c6d6e9af57d6eafb71a5990d6dd43829b85651",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33847,7 +33847,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x5fbef4067513a5c39a8d35b370b8919bbdefd2388f5fd2bfbfbf8f5b2ea2bff6",
                 "script": "script/20261022-bind-beacon-initial-owner.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33858,7 +33858,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33867,7 +33867,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xdf1d7890b98737bae0df512744c6d6e9af57d6eafb71a5990d6dd43829b85651",
                 "script": "script/20261006-orchestrator-admin-to-timelock.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33878,7 +33878,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33887,7 +33887,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x0f02a904a527c04adbf4e86c5cc75178f1fef739875facc7df3b8c32addab3ad",
                 "script": "script/20261103-hand-safe-owned-base-vaults-to-timelock.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33898,7 +33898,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33907,7 +33907,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xfa3139c03ee72aab437e45a5c62dfb83fcdb9b467702bf96050df31f4de23070",
                 "script": "script/20261109-schedule-revoke-service-signer-deposit-withdraw.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33918,7 +33918,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xc5460b80776aaef69ac86650f14170040ae62c98bfa9f9f459b2f8c73519db8d",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33927,7 +33927,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xf4f523ac3a41a095b384301b2343639f93d5e8230168648efac9fc77fa0797df",
                 "script": "script/20261109-execute-revoke-service-signer-deposit-withdraw.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33938,7 +33938,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33947,7 +33947,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0xc5460b80776aaef69ac86650f14170040ae62c98bfa9f9f459b2f8c73519db8d",
                 "script": "script/20261111-qsep-set-fleet-authoriser.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33958,7 +33958,7 @@
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
             "id": "0xa4e66ab1769ecac68920b910ba18cd894c64d17652eef3ccad04fe7ba1e2526b",
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
-            "state": "unknown",
+            "state": "notApplied",
             "appliedAt": null,
             "executedAt": null,
             "waitsOn": [
@@ -33967,7 +33967,7 @@
                 "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
                 "id": "0x5d10a7a02021ef39866cec3eebe58b030443648637c1fee80fa23d257d682e19",
                 "script": "script/20261113-bind-orchestrator-config.s.sol",
-                "state": "unknown",
+                "state": "notApplied",
                 "appliedAt": null,
                 "executedAt": null
               }
@@ -33978,8 +33978,8 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": null,
-            "head": null
+            "headBlock": 52091938,
+            "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
       }
@@ -34265,9 +34265,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 11,
-      "verified": 6,
-      "unverified": 2,
-      "unknown": 3,
+      "verified": 5,
+      "unverified": 1,
+      "unknown": 5,
       "rows": [
         {
           "address": "0xbAB0E6b7B5dDA86FB8ba81c00aEA0Ceb8b73686b",
@@ -34311,18 +34311,18 @@
             "zoltu StoxWrappedTokenVaultBeacon",
             "Wrapped-token-vault beacon"
           ],
-          "contractName": "UpgradeableBeacon",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0C5154C4861908Bd5a6FD6fFCB063e9869ceFa41",
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultBeaconSetDeployer"
           ],
-          "contractName": "OffchainAssetReceiptVaultBeaconSetDeployer",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xBFB3D7Baece65D1f1640986CdA313177F1160C70",
@@ -34330,26 +34330,26 @@
             "zoltu StoxWrappedTokenVaultBeaconSetDeployer"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x667d2Ab75908c7d7983008aDbF558332F381a5f5",
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultAuthorizerV1"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "OffchainAssetReceiptVaultAuthorizerV1",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x72b2a394E129ede556b4024aCe939a964bA0a876",
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultPaymentMintAuthorizerV1"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "OffchainAssetReceiptVaultPaymentMintAuthorizerV1",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x7EFeCb081f3A14Bc86cFA45373a23121a5D90Ec1",
@@ -34365,9 +34365,9 @@
           "components": [
             "Receipt-vault beacon"
           ],
-          "contractName": "UpgradeableBeacon",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         }
       ]
     }
@@ -35319,10 +35319,10 @@
       "lastAudit": null,
       "openAuditIssues": 3,
       "lastMutation": {
-        "timestamp": "2026-11-30T21:27:10Z",
-        "commit": "124d5cd94e780558e077c27ba15b42afe7c5aeea",
+        "timestamp": "2026-12-01T15:03:08Z",
+        "commit": "89733bc0a36cfe629ed61d524c13d2f29e1fdf1f",
         "skillVersion": "0.35.0",
-        "scope": "pr:658 (issue #665): script/20261130-bind-authoriser-initial-admin.s.sol (declaration, bundle name, artifact path, Safe, preflight, binding, bundle, post-state), LibStoxMigrations.BIND_AUTHORISER_INITIAL_ADMIN and the run-script.yaml dispatch choice. Suite: forge test --fuzz-seed 665 over test/script/{20261130-bind-authoriser-initial-admin*,BuildMigrations*,WorkflowChoices}.t.sol forked from public archive RPCs, then forge script BuildMigrations.sol with migrations.json required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M25, then a second pass over M26-M30 from re-surveying the unit; no test was written at any point, so every kill credits a pre-existing test."
+        "scope": "pr:604 (issue #662): the StoxDeploySuites authoriser clone declaration and external deployments, LibAuthoriserClone (implementation, cloneData, cloneDeployedAddress), LibStoxConfig.AUTHORISER_INITIAL_ADMIN_NAME and BuildExpectedState.releasedSuites. Suite: forge test over test/{src/abstract/StoxDeploy*,src/lib/LibAuthoriserClone*,src/lib/LibStoxConfig*,script/BuildExpectedState*,script/Deploy.*}.t.sol forked from public archive RPCs, then forge script BuildExpectedState.sol with the expected state required git-clean. A run that hit an RPC error scores NO-RUN, never a kill. BEFORE pass over M01-M26 with no test written; the two survivors were re-probed with the new test."
       }
     },
     {
@@ -36202,20 +36202,20 @@
       "latestTag": "sol-v0.1.30",
       "latestTagIso": "2026-08-19T10:32:06Z",
       "isStale": true,
-      "sourceLocChangedSinceAudit": 25684,
+      "sourceLocChangedSinceAudit": 25938,
       "fullSourceLoc": null,
-      "sourceLocAddedSinceAudit": 17327,
-      "sourceLocRemovedSinceAudit": 8357,
-      "filesChangedSinceAudit": 208,
-      "commitsSinceAudit": 2395,
+      "sourceLocAddedSinceAudit": 17572,
+      "sourceLocRemovedSinceAudit": 8366,
+      "filesChangedSinceAudit": 209,
+      "commitsSinceAudit": 2649,
       "sourceDriftTruncated": false,
-      "commentLocAddedSinceAudit": 4508,
+      "commentLocAddedSinceAudit": 4574,
       "commentLocRemovedSinceAudit": 3812,
-      "codeLocAddedSinceAudit": 11495,
-      "codeLocRemovedSinceAudit": 3830,
+      "codeLocAddedSinceAudit": 11662,
+      "codeLocRemovedSinceAudit": 3838,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/S01-Issuer/st0x.deploy/compare/3d6f480c57e81ce9fd730c33e2d93429c3ab4a6a...main",
-      "daysSinceAudit": 96
+      "daysSinceAudit": 97
     },
     {
       "name": "rain.deploy",
@@ -36257,7 +36257,7 @@
       "codeLocRemovedSinceAudit": 679,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.deploy/compare/sol-v0.1.15...main",
-      "daysSinceAudit": 55
+      "daysSinceAudit": 56
     },
     {
       "name": "raindex.deploy",
@@ -36299,7 +36299,7 @@
       "codeLocRemovedSinceAudit": 1841,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/raindex.deploy/compare/sol-v0.1.12...main",
-      "daysSinceAudit": 169
+      "daysSinceAudit": 170
     },
     {
       "name": "rain.factory",
@@ -36353,7 +36353,7 @@
       "codeLocRemovedSinceAudit": 3,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.factory/compare/sol-v0.2.4...main",
-      "daysSinceAudit": 41
+      "daysSinceAudit": 42
     },
     {
       "name": "rain.extrospection",
@@ -36401,7 +36401,7 @@
       "codeLocRemovedSinceAudit": 147,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.extrospection/compare/v0.1.1...main",
-      "daysSinceAudit": 203
+      "daysSinceAudit": 204
     },
     {
       "name": "rain.vats",
@@ -36449,7 +36449,7 @@
       "codeLocRemovedSinceAudit": 197,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.vats/compare/v0.1.5...main",
-      "daysSinceAudit": 195
+      "daysSinceAudit": 196
     },
     {
       "name": "rain.merkle.deploy",
@@ -36485,7 +36485,7 @@
       "codeLocRemovedSinceAudit": 109,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.merkle.deploy/compare/4d89f934342367f5be6ac4e03fd86d3d765dcff7...main",
-      "daysSinceAudit": 317
+      "daysSinceAudit": 318
     },
     {
       "name": "rain.intorastring",
@@ -36521,7 +36521,7 @@
       "codeLocRemovedSinceAudit": 2,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.intorastring/compare/8e5f0db1b84fc746b736368bd12f08fc5392bcfe...main",
-      "daysSinceAudit": 300
+      "daysSinceAudit": 301
     },
     {
       "name": "rainlang",
@@ -36569,7 +36569,7 @@
       "codeLocRemovedSinceAudit": 94,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rainlang/compare/b6ee56755517b410dbe74d6f11f06db847a0b001...main",
-      "daysSinceAudit": 17
+      "daysSinceAudit": 18
     },
     {
       "name": "rain.lib.leakybucket",
@@ -36605,7 +36605,7 @@
       "codeLocRemovedSinceAudit": 70,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.leakybucket/compare/06baa59b15b0b4ad51189288e3137eee677db37d...main",
-      "daysSinceAudit": 70
+      "daysSinceAudit": 71
     },
     {
       "name": "rain.math.float",
@@ -36647,7 +36647,7 @@
       "codeLocRemovedSinceAudit": 4,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.float/compare/8d1aec3214376797ee5d4c02087cfe9a1c2ad8b7...main",
-      "daysSinceAudit": 46
+      "daysSinceAudit": 47
     },
     {
       "name": "rain.string",
@@ -36689,7 +36689,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.string/compare/79b2f4fd3fbd0e21b8e757d94abd361178cefa62...main",
-      "daysSinceAudit": 98
+      "daysSinceAudit": 99
     },
     {
       "name": "rain.math.fixedpoint",
@@ -36731,7 +36731,7 @@
       "codeLocRemovedSinceAudit": 6,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.fixedpoint/compare/sol-v0.2.2...main",
-      "daysSinceAudit": 61
+      "daysSinceAudit": 62
     },
     {
       "name": "rain.lib.typecast",
@@ -36767,7 +36767,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.typecast/compare/fe4b2a4c05632e394b0643990d6de39658fb8fb5...main",
-      "daysSinceAudit": 317
+      "daysSinceAudit": 318
     },
     {
       "name": "rain.math.saturating",
@@ -36803,7 +36803,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.saturating/compare/22e58d70a223b18d83dfc5529e3ac87aef3ff478...main",
-      "daysSinceAudit": 365
+      "daysSinceAudit": 366
     },
     {
       "name": "rain.math.binary",
@@ -36839,7 +36839,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.binary/compare/c7ebb6cb99e1648d18594f888331bd584c6a911d...main",
-      "daysSinceAudit": 316
+      "daysSinceAudit": 317
     },
     {
       "name": "rain.datacontract",
@@ -36893,7 +36893,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.datacontract/compare/sol-v0.2.0...main",
-      "daysSinceAudit": 98
+      "daysSinceAudit": 99
     },
     {
       "name": "rain.lib.hash",
@@ -36935,7 +36935,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.hash/compare/092293e9f180a6df6c4fdfae5461870c117c0fb9...main",
-      "daysSinceAudit": 76
+      "daysSinceAudit": 77
     },
     {
       "name": "rain.lib.memkv",
@@ -36977,7 +36977,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.memkv/compare/05dd78183e919872924ee061b855e29424bc43b4...main",
-      "daysSinceAudit": 74
+      "daysSinceAudit": 75
     },
     {
       "name": "rain.metadata",
@@ -37019,7 +37019,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.metadata/compare/sol-v0.1.43...main",
-      "daysSinceAudit": 89
+      "daysSinceAudit": 90
     },
     {
       "name": "rain.sol.binmaskflag",
@@ -37055,7 +37055,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.sol.binmaskflag/compare/41d8dfb2edf9695d1344e8d56ddae7c1789690c4...main",
-      "daysSinceAudit": 306
+      "daysSinceAudit": 307
     },
     {
       "name": "rain.sol.codegen",
@@ -37103,7 +37103,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.sol.codegen/compare/sol-v0.1.39...main",
-      "daysSinceAudit": 61
+      "daysSinceAudit": 62
     },
     {
       "name": "rain.solmem",
@@ -37145,7 +37145,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.solmem/compare/e75080f460876f4070c4e127c8668d778df93e94...main",
-      "daysSinceAudit": 105
+      "daysSinceAudit": 106
     },
     {
       "name": "rain.tofu.erc20-decimals",
@@ -37187,7 +37187,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.tofu.erc20-decimals/compare/sol-v0.1.4...main",
-      "daysSinceAudit": 102
+      "daysSinceAudit": 103
     },
     {
       "name": "rain.verify.interface",
@@ -37223,7 +37223,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.verify.interface/compare/f5f3bf39d6ab70cd177692a39b20eae6143899bf...main",
-      "daysSinceAudit": 302
+      "daysSinceAudit": 303
     }
   ],
   "untestedExternals": [
@@ -37690,8 +37690,8 @@
       "name": "st0x.deploy",
       "org": "S01-Issuer",
       "state": "analyzed",
-      "externalFunctions": 49,
-      "testFiles": 319,
+      "externalFunctions": 53,
+      "testFiles": 338,
       "sourcesUnparsed": 1,
       "untested": []
     }
