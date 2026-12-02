@@ -2746,6 +2746,31 @@ function renderDeployments(document, $, data, io) {
   ];
   const REG_EXPECTED = { TOKEN_OWNER_SAFE: "token-owner Safe", GOVERNANCE_TIMELOCK: "governance timelock" };
   const regLow = (v) => (typeof v === "string" ? v.toLowerCase() : "");
+  // Root must approve every expected Safe and timelock, unscoped, in both registries; a revoke reopens the gap.
+  const regMissing = (n) => {
+    if (!Array.isArray(n.expected) || !Array.isArray(n.roots)) return [];
+    const regs = [
+      ["ConfigRegistry", n.config],
+      ["MigrationRegistry", n.declared],
+    ].filter(([, a]) => typeof a === "string");
+    const out = [];
+    for (const root of n.roots) {
+      for (const [kind, registry] of regs) {
+        for (const [delegate, as] of n.expected) {
+          const ok = (n.delegates || []).some(
+            (d) =>
+              d.unscoped === true &&
+              d.approved === true &&
+              regLow(d.account) === regLow(root) &&
+              regLow(d.delegate) === regLow(delegate) &&
+              regLow(d.registry && d.registry.id) === registry,
+          );
+          if (!ok) out.push({ kind, registry, root, delegate, as });
+        }
+      }
+    }
+    return out;
+  };
   // Each record must sit at its position and be applied onto the record before
   // it, the first onto genesis, and the line's own count, head and head record
   // must agree with the last record.
@@ -2895,6 +2920,8 @@ function renderDeployments(document, $, data, io) {
         });
       const expected = recognised.expected || null;
       got.recognition = expected ? { checked: true, count: expected.size } : { checked: false, why: recognised.why };
+      got.expected = expected ? [...expected] : null;
+      got.roots = [...new Set([...heads.values()].map((h) => h.writer))];
       const ours = (d) => {
         const k = String(d && d.registry && d.registry.kind);
         const want = /^MIGRATION_REGISTRY/.test(k) ? declared : /^CONFIG_REGISTRY/.test(k) ? config : null;
@@ -3065,6 +3092,26 @@ function renderDeployments(document, $, data, io) {
         }
         if (typeof d.approvedAtTimestamp === "number") tail.append(el("span", "own-note", utc(d.approvedAtTimestamp)));
         row.append(scopeNode(d.scope, d.unscoped === true), ac, tail);
+        return row;
+      },
+    );
+    const missing = regMissing(n);
+    section(
+      `Missing root approvals — ${missing.length}`,
+      missing,
+      "Root has approved every token-owner Safe and governance timelock in both registries.",
+      (m) => {
+        const row = el("div", "own-row reg-missing rbac-off");
+        const ac = el("div", "bcn-detail");
+        ac.append(
+          line("in", el("span", "own-note", `${m.kind} ${m.registry}`)),
+          line("approver", whoNode(m.root, chain, pins)),
+          line("delegate", whoNode(m.delegate, chain, pins)),
+          line("root must send", el("span", "mig-hash", `approveUnscopedV5(${m.delegate}) to ${m.registry}`)),
+        );
+        const tail = el("div", "own-prov");
+        tail.append(el("span", "own-chip own-chip-no", "NOT APPROVED"), el("span", "own-note", REG_EXPECTED[m.as]));
+        row.append(scopeNode(null, true), ac, tail);
         return row;
       },
     );
