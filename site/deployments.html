@@ -259,6 +259,7 @@
     <span class="meta" id="meta">loading…</span>
     <button class="theme-btn" id="theme" aria-label="Toggle theme">◐ theme</button>
   </header>
+  <div id="reg-alert" class="own-verify own-verify-roll" hidden></div>
   <nav class="nav">
     <a href="deployments.html" class="active">Deployments</a>
     <a href="pipeline.html">Pipeline</a>
@@ -2771,6 +2772,28 @@ function renderDeployments(document, $, data, io) {
     }
     return out;
   };
+  // Page-wide so a missing root approval is seen from every tab.
+  const regAlerts = new Map();
+  const regAlert = (net, n) => {
+    const missing = Array.isArray(n.delegates) && Array.isArray(n.expected) ? regMissing(n) : [];
+    const why = Array.isArray(n.expected) ? null : (n.recognition && n.recognition.why) || n.detail || "the registry read failed";
+    regAlerts.set(net, { missing, why });
+    const box = document.getElementById("reg-alert");
+    if (!box) return;
+    box.replaceChildren();
+    for (const [name, a] of regAlerts) {
+      for (const m of a.missing) {
+        box.append(el("div", "own-verify-msg", `${name}: root ${m.root} has NOT approved the ${REG_EXPECTED[m.as]} ${m.delegate} in ${m.kind} ${m.registry}`));
+      }
+      if (a.why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${a.why}`));
+    }
+    if (box.childElementCount) {
+      const link = el("a", null, "See the Root registry tab");
+      link.href = "#registry";
+      box.append(link);
+    }
+    box.hidden = box.childElementCount === 0;
+  };
   // Each record must sit at its position and be applied onto the record before
   // it, the first onto genesis, and the line's own count, head and head record
   // must agree with the last record.
@@ -3095,6 +3118,9 @@ function renderDeployments(document, $, data, io) {
         return row;
       },
     );
+    if (!Array.isArray(n.expected)) {
+      slot.append(el("div", "own-verify own-verify-roll", `approvals not checked on ${chain}: ${n.recognition.why}`));
+    }
     const missing = regMissing(n);
     section(
       `Missing root approvals — ${missing.length}`,
@@ -3321,6 +3347,7 @@ function renderDeployments(document, $, data, io) {
       const published = `${r.subgraph}-${n.network}/${r.tag}`;
       if (!endpoint) {
         regBody(slot, { state: "error", detail: "the scan gave no https endpoint for this network" }, chain, null, published, pins, labels);
+        regAlert(title, { detail: "the scan gave no https endpoint for this network" });
         continue;
       }
       regBody(slot, { state: "loading" }, chain, endpoint, published, pins, labels);
@@ -3332,7 +3359,10 @@ function renderDeployments(document, $, data, io) {
           configBy.get(n.network) ?? null,
           headsBy.get(chain) ?? new Map(),
           rbacFor(n.network),
-        ).then((res) => regBody(slot, res, chain, endpoint, published, pins, labels)),
+        ).then((res) => {
+          regBody(slot, res, chain, endpoint, published, pins, labels);
+          regAlert(title, res);
+        }),
       );
     }
     return Promise.all(reads);
