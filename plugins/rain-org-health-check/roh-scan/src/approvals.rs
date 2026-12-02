@@ -106,10 +106,13 @@ mod tests {
         (network.to_string(), root.to_string())
     }
 
+    /// One batch as `(to, data)` pairs.
+    type Calls = Vec<(String, String)>;
+
     /// Answers each call from `table` by `(to, data)`; a call it does not hold gets no answer.
     struct Fake {
         table: Vec<(&'static str, &'static str, Option<&'static str>)>,
-        asked: RefCell<Vec<(String, Vec<(String, String)>)>>,
+        asked: RefCell<Vec<(String, Calls)>>,
     }
 
     impl Fake {
