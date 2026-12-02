@@ -13194,15 +13194,11 @@ Deno.test("root registry: an unscoped delegate holds every scope, in force and i
     scopes.join(),
   );
 });
-// st0x.deploy's ConfigRegistry and the Safe and timelock as roh-scan prints
-// them: expected-state.json's checksummed addresses (`cast to-check-sum-address`).
+// Checksummed, as roh-scan prints expected-state.json's addresses.
 const REG_CONFIG_DECLARED = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
 const REG_SAFE_CHECKSUM = "0x5a5A5a5a5A5a5a5a5a5A5a5A5A5a5a5A5A5A5A5A";
 const RBAC_TL_CHECKSUM = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
-// roh-scan's deploymentApprovals rows for one network: st0x's registryDelegates
-// in expected-state.json's order (root -> Safe unscoped in the MigrationRegistry,
-// root -> timelock scoped to st0x.deploy in the MigrationRegistry, root -> Safe
-// unscoped in the ConfigRegistry), each with the scan's `approved` read.
+// In expected-state.json's registryDelegates order, as roh-scan emits them.
 function regDelegations([ms, mt, cs]) {
   const row = (registry, delegate, scope, approved) => ({
     registry,
@@ -13221,8 +13217,7 @@ function regDelegations([ms, mt, cs]) {
 const REG_ALL_TRUE = [true, true, true];
 const REG_ALL_FALSE = [false, false, false];
 const REG_UNSCOPED = "every scope (unscoped)";
-// Each regDelegations row as the page prints it missing, lowercased: its
-// scope cell, registry, delegate, the banner's words and the call to send.
+// Lowercase, as the page prints regDelegations' addresses.
 const REG_MISSING = [
   {
     scope: REG_UNSCOPED,
@@ -13291,8 +13286,7 @@ const regSlots = (p, title) => {
   );
   return p.children.slice(at + 1, end < 0 ? undefined : end);
 };
-// A network's approvals: the slot after its body when a registry subgraph
-// indexes it, its only slot, under the scan-only note, when none does.
+// Last slot: a subgraph network's body precedes its approvals.
 const regApSlot = (p, title, subgraph) => {
   const s = regSlots(p, title);
   assert(
@@ -13325,9 +13319,6 @@ const regMissingWant = (i) =>
     `approver must send${REG_MISSING[i].call}`,
     "NOT APPROVED",
   ].join(" / ");
-// One network's approvals slot: exactly `why`'s not-checked boxes, then the
-// REG_MISSING rows `missing` names in order, and the all-clear only when both
-// are empty.
 function regApAssert(slot, net, { why = [], missing = [] }, label = "") {
   const at = label + net + ": ";
   const boxes = collect(slot, "own-verify-roll").map((b) => b.textContent);
@@ -13761,9 +13752,7 @@ Deno.test("root registry: a subgraph network the scan has no approvals entry for
   }
 });
 
-// Two subgraph networks, base and Ethereum (the subgraph's mainnet), each on its
-// own registry and RBAC index. `slow`'s answers wait for a timer, so the other
-// network's reads all settle first.
+// `slow` delays one network's answers so the other's reads settle first.
 function regTwoNets(base, eth, slow = null) {
   const mainnet = regNet({ network: "mainnet", chain: "ethereum" });
   const later = (g) => (url, init) =>
