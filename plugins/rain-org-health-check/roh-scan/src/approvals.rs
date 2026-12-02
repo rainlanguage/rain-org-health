@@ -355,6 +355,15 @@ mod tests {
         *renamed_null
             .pointer_mut("/chains/1/beacons/1/renamedImplementation")
             .unwrap() = Value::Null;
+        let mut partial_rename: Value =
+            serde_json::from_str(include_str!("../testdata/expected-state.json")).unwrap();
+        partial_rename
+            .pointer_mut("/chains/1")
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove("renameMigration")
+            .unwrap();
         for (body, why) in [
             (String::new(), "expected-state.json could not be fetched"),
             ("{".to_string(), "expected-state.json is not valid JSON"),
@@ -373,6 +382,10 @@ mod tests {
             (
                 renamed_null.to_string(),
                 "expected-state.json chain 1 has a missing or malformed beacons[].renamedImplementation",
+            ),
+            (
+                partial_rename.to_string(),
+                "expected-state.json chain 1 has some rename fields but no renameMigration; they are all-or-nothing",
             ),
         ] {
             let e = expected::parse(&body).unwrap_err();
