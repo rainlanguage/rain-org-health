@@ -259,6 +259,7 @@
     <span class="meta" id="meta">loading…</span>
     <button class="theme-btn" id="theme" aria-label="Toggle theme">◐ theme</button>
   </header>
+  <div id="reg-alert" class="own-verify own-verify-roll" hidden></div>
   <nav class="nav">
     <a href="deployments.html" class="active">Deployments</a>
     <a href="pipeline.html">Pipeline</a>
@@ -2746,6 +2747,96 @@ function renderDeployments(document, $, data, io) {
   ];
   const REG_EXPECTED = { TOKEN_OWNER_SAFE: "token-owner Safe", GOVERNANCE_TIMELOCK: "governance timelock" };
   const regLow = (v) => (typeof v === "string" ? v.toLowerCase() : "");
+  // Page-wide so a missing root approval is seen from every tab.
+  const regAlerts = new Map();
+  // When the scan has no approvals map at all, no network can be checked, so it shows page-wide.
+  let regApWhy = null;
+  const regAlertShow = () => {
+    const box = document.getElementById("reg-alert");
+    if (!box) return;
+    box.replaceChildren();
+    const names = [...regAlerts.keys()].sort();
+    for (const name of names) {
+      for (const m of regAlerts.get(name).missing) {
+        box.append(el("div", "own-verify-msg", `${name}: ${m.account} has NOT approved ${m.delegate} ${m.scope === null ? "unscoped" : `for scope ${m.scope}`} in registry ${m.registry}`));
+      }
+    }
+    if (regApWhy !== null) box.append(el("div", "own-verify-msg", `root approvals not checked: ${regApWhy}`));
+    for (const name of names) {
+      for (const w of regAlerts.get(name).why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${w}`));
+    }
+    if (box.childElementCount) {
+      const link = el("a", null, "See the Root registry tab");
+      link.href = "#registry";
+      box.append(link);
+    }
+    box.hidden = box.childElementCount === 0;
+  };
+  // The scan's reads of expected-state's registryDelegates; anything but true or false is not checked, never approved.
+  const regScan = (rows) => {
+    if (rows && typeof rows === "object" && typeof rows.unavailable === "string") return { missing: [], why: [rows.unavailable] };
+    if (!Array.isArray(rows)) return { missing: [], why: ["the scan did not read root's approvals on this chain"] };
+    // An empty expected set is no evidence that every approval is in place.
+    if (rows.length === 0) return { missing: [], why: ["st0x lists no registry delegations for this chain"] };
+    const missing = [];
+    const why = [];
+    for (const r of rows) {
+      const str = (v) => typeof v === "string" && v !== "";
+      const ok =
+        r && typeof r === "object" && str(r.registry) && str(r.account) && str(r.delegate) && (r.unscoped === true ? r.scope === null : r.unscoped === false && str(r.scope));
+      if (!ok) {
+        why.push("the scan returned an unrecognised approval entry");
+        continue;
+      }
+      // Lowercase like the subgraph-read networks, so one address prints one way on every network.
+      const m = { registry: regLow(r.registry), account: regLow(r.account), delegate: regLow(r.delegate), scope: r.unscoped ? null : regLow(r.scope) };
+      if (r.approved === false) missing.push(m);
+      else if (r.approved !== true) why.push(`the read of ${m.account}'s approval of ${m.delegate} in registry ${m.registry} failed`);
+    }
+    return { missing, why };
+  };
+  const regMissingRow = (m, chain, pins) => {
+    const line = (key, node) => {
+      const l = el("div", "bcn-line");
+      l.append(el("span", "bcn-key", key), node);
+      return l;
+    };
+    const row = el("div", "own-row reg-missing rbac-off");
+    const scope = el("div", "own-rc");
+    scope.append(el("div", "own-role", m.scope === null ? "every scope (unscoped)" : m.scope));
+    const ac = el("div", "bcn-detail");
+    ac.append(
+      line("in", whoNode(m.registry, chain, pins)),
+      line("approver", whoNode(m.account, chain, pins)),
+      line("delegate", whoNode(m.delegate, chain, pins)),
+      line(
+        "approver must send",
+        el("span", "mig-hash", `${m.scope === null ? `approveUnscopedV5(${m.delegate})` : `approveV5(${m.scope}, ${m.delegate})`} to ${m.registry}`),
+      ),
+    );
+    const tail = el("div", "own-prov");
+    tail.append(el("span", "own-chip own-chip-no", "NOT APPROVED"));
+    row.append(scope, ac, tail);
+    return row;
+  };
+  // One "Missing root approvals" section from the scan's rows for this network.
+  const regApprovals = (slot, chain, pins, { missing, why }) => {
+    for (const w of why) slot.append(el("div", "own-verify own-verify-roll", `approvals not checked on ${chain}: ${w}`));
+    slot.append(el("div", "own-grouphead", `Missing root approvals — ${missing.length}`));
+    if (missing.length === 0) {
+      slot.append(
+        el(
+          "div",
+          "rbac-empty",
+          why.length === 0 ? "Every registry delegation st0x expects on this network is approved." : "No all-clear: the approval check above was not completed.",
+        ),
+      );
+      return;
+    }
+    const table = el("div", "own-table");
+    for (const m of missing) table.append(regMissingRow(m, chain, pins));
+    slot.append(table);
+  };
   // Each record must sit at its position and be applied onto the record before
   // it, the first onto genesis, and the line's own count, head and head record
   // must agree with the last record.
@@ -3206,10 +3297,48 @@ function renderDeployments(document, $, data, io) {
   };
   // Builds the Root registry tab and starts one live read per network.
   // Returns a promise that settles once every network has rendered.
-  const renderRegistry = (r, migrations, rbac) => {
+  const renderRegistry = (r, migrations, rbac, approvals) => {
     sink.append(el("h2", null, "Root registry — delegations and config changes, per network"));
+    const apWhy =
+      approvals && typeof approvals === "object" && !Array.isArray(approvals)
+        ? typeof approvals.unavailable === "string"
+          ? approvals.unavailable
+          : Object.keys(approvals).length === 0
+            ? "the scan's approvals data names no network"
+            : null
+        : "the scan produced no approvals data";
+    regApWhy = apWhy;
+    if (regApWhy !== null) sink.append(el("div", "own-verify own-verify-roll", `root approvals not checked: ${regApWhy}`));
+    // The expected set is exactly expected-state's registryDelegates per network, read by the scan.
+    if (apWhy === null) for (const chain of Object.keys(approvals)) regAlerts.set(chain, regScan(approvals[chain]));
+    regAlertShow();
+    const pt = r && r.addressNames && typeof r.addressNames === "object" ? r.addressNames : null;
+    const pinsOf = (chain) => {
+      const t = pt && Object.prototype.hasOwnProperty.call(pt, chain) ? pt[chain] : null;
+      return pt ? (t && typeof t === "object" ? t : {}) : null;
+    };
+    const apSection = (slot, chain) => {
+      if (!regAlerts.has(chain)) {
+        const none = { missing: [], why: [regApWhy ?? "the scan has no approvals entry for this network"] };
+        if (regApWhy !== null) return regApprovals(slot, chain, pinsOf(chain), none);
+        regAlerts.set(chain, none);
+        regAlertShow();
+      }
+      regApprovals(slot, chain, pinsOf(chain), regAlerts.get(chain));
+    };
+    // A network st0x expects delegations on that no registry subgraph indexes.
+    const scanNets = (covered) => {
+      for (const chain of [...regAlerts.keys()].filter((x) => !covered.has(x)).sort()) {
+        sink.append(el("h3", "tok-h3", chain));
+        const slot = el("div", "rbac-net");
+        sink.append(slot);
+        slot.append(el("div", "own-sub", "No registry subgraph indexes this network; only root's expected approvals are shown, from the scan's eth_calls (health.json deploymentApprovals)."));
+        apSection(slot, chain);
+      }
+    };
     const off = (why) => {
       sink.append(el("div", "rbac-empty", `Registry history unavailable — ${why}.`));
+      scanNets(new Set());
       return Promise.resolve();
     };
     if (!r || typeof r !== "object") return off("this scan carries no subgraph location");
@@ -3268,6 +3397,11 @@ function renderDeployments(document, $, data, io) {
       sink.append(el("h3", "tok-h3", title));
       const slot = el("div", "rbac-net");
       sink.append(slot);
+      if (chain) {
+        const apSlot = el("div", "rbac-net");
+        sink.append(apSlot);
+        apSection(apSlot, chain);
+      }
       const t = pinTable && chain && Object.prototype.hasOwnProperty.call(pinTable, chain) ? pinTable[chain] : null;
       const pins = pinTable ? (t && typeof t === "object" ? t : {}) : null;
       const endpoint = typeof n.endpoint === "string" && n.endpoint.startsWith("https://") ? n.endpoint : null;
@@ -3285,9 +3419,12 @@ function renderDeployments(document, $, data, io) {
           configBy.get(n.network) ?? null,
           headsBy.get(chain) ?? new Map(),
           rbacFor(n.network),
-        ).then((res) => regBody(slot, res, chain, endpoint, published, pins, labels)),
+        ).then((res) => {
+          regBody(slot, res, chain, endpoint, published, pins, labels);
+        }),
       );
     }
+    scanNets(new Set(nets.map((n) => n && typeof n === "object" && n.chain).filter((c) => typeof c === "string")));
     return Promise.all(reads);
   };
   const MIG_STATES = {
@@ -3475,7 +3612,7 @@ function renderDeployments(document, $, data, io) {
     sink = panels.rbac;
     const rbacDone = renderRbac(data.deploymentRbac);
     sink = panels.registry;
-    const registryDone = renderRegistry(data.deploymentRegistry, data.deploymentMigrations, data.deploymentRbac);
+    const registryDone = renderRegistry(data.deploymentRegistry, data.deploymentMigrations, data.deploymentRbac, data.deploymentApprovals);
     show(hashTab() || TABS[0][0]);
     return Promise.all([rbacDone, registryDone]);
   }
@@ -3533,7 +3670,7 @@ function renderDeployments(document, $, data, io) {
   sink = panels.rbac;
   const rbacDone = renderRbac(data.deploymentRbac);
   sink = panels.registry;
-  const registryDone = renderRegistry(data.deploymentRegistry, data.deploymentMigrations, data.deploymentRbac);
+  const registryDone = renderRegistry(data.deploymentRegistry, data.deploymentMigrations, data.deploymentRbac, data.deploymentApprovals);
   show(hashTab() || TABS[0][0]);
   return Promise.all([rbacDone, registryDone]);
 }

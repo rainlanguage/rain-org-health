@@ -20,6 +20,8 @@ sol! {
     function asset() external view returns (address);
     function authorizer() external view returns (address);
     function appliedV5(address writer, bytes32 namespace, bytes32 migration) external view returns (uint256);
+    function approvedUnscopedV5(address account, address delegate) external view returns (bool);
+    function approvedV5(address account, bytes32 scope, address delegate) external view returns (bool);
     function headV5(address writer, bytes32 namespace) external view returns (bytes32);
     function isCertificationExpired() external view returns (bool);
     function getMinDelay() external view returns (uint256);
@@ -133,6 +135,25 @@ pub fn applied_v5_calldata(writer: &str, namespace: &str, migration: &str) -> Op
             writer: writer.parse().ok()?,
             namespace: namespace.parse().ok()?,
             migration: migration.parse().ok()?,
+        }
+        .abi_encode(),
+    ))
+}
+pub fn approved_unscoped_v5_calldata(account: &str, delegate: &str) -> Option<String> {
+    Some(to_hex(
+        approvedUnscopedV5Call {
+            account: account.parse().ok()?,
+            delegate: delegate.parse().ok()?,
+        }
+        .abi_encode(),
+    ))
+}
+pub fn approved_v5_calldata(account: &str, scope: &str, delegate: &str) -> Option<String> {
+    Some(to_hex(
+        approvedV5Call {
+            account: account.parse().ok()?,
+            scope: scope.parse().ok()?,
+            delegate: delegate.parse().ok()?,
         }
         .abi_encode(),
     ))
@@ -520,6 +541,54 @@ mod tests {
             head_v5_calldata("0xe70d821f3462a074e63b42d0AaC6523faAe1d611", "0x11"),
             None
         );
+    }
+
+    /// From `cast calldata "approvedUnscopedV5(address,address)" <root> <timelock>`.
+    #[test]
+    fn approved_unscoped_v5_calldata_encodes_account_then_delegate() {
+        let root = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
+        let timelock = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+        assert_eq!(
+            approved_unscoped_v5_calldata(root, timelock).unwrap(),
+            "0x879530c5\
+             0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
+             000000000000000000000000831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b"
+        );
+        assert_eq!(approved_unscoped_v5_calldata("root", timelock), None);
+        assert_eq!(approved_unscoped_v5_calldata(root, "0xdeadbeef"), None);
+        assert_eq!(approved_unscoped_v5_calldata(root, ""), None);
+    }
+
+    /// From `cast calldata "approvedV5(address,bytes32,address)" <root> <st0x.deploy namespace> <timelock>`.
+    #[test]
+    fn approved_v5_calldata_encodes_account_then_scope_then_delegate() {
+        let root = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
+        let scope = "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4";
+        let timelock = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+        assert_eq!(
+            approved_v5_calldata(root, scope, timelock).unwrap(),
+            "0xf8e54789\
+             0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
+             d9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4\
+             000000000000000000000000831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b"
+        );
+        assert_eq!(approved_v5_calldata("root", scope, timelock), None);
+        assert_eq!(approved_v5_calldata(root, "0x11", timelock), None);
+        assert_eq!(approved_v5_calldata(root, "", timelock), None);
+        assert_eq!(approved_v5_calldata(root, scope, "0xdeadbeef"), None);
+        assert_eq!(approved_v5_calldata(root, scope, ""), None);
+    }
+
+    #[test]
+    fn decode_bool_reads_true_and_false_and_nothing_empty_or_short() {
+        let word = |last: &str| format!("0x{}{last}", "00".repeat(31));
+        assert_eq!(decode_bool(&word("01")), Some(true));
+        assert_eq!(decode_bool(&word("00")), Some(false));
+        assert_eq!(decode_bool("0x"), None);
+        assert_eq!(decode_bool(""), None);
+        assert_eq!(decode_bool(&format!("0x{}", "00".repeat(31))), None);
+        assert_eq!(decode_bool("0x01"), None);
+        assert_eq!(decode_bool("0xzz"), None);
     }
 
     #[test]

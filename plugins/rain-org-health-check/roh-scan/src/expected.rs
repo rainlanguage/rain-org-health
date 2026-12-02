@@ -145,6 +145,17 @@ pub struct ExpectedChain {
     pub qsep: Option<ExpectedQsep>,
     /// In file order.
     pub tokens: Vec<ExpectedToken>,
+    /// `None` when the file carries no `registryDelegates` for this chain.
+    pub registry_delegates: Option<Vec<ExpectedRegistryDelegate>>,
+}
+
+/// One approval `account` must have given `delegate` in `registry`; `scope` is `None` when unscoped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpectedRegistryDelegate {
+    pub registry: String,
+    pub account: String,
+    pub delegate: String,
+    pub scope: Option<String>,
 }
 
 /// tQSEP: outside the production token list, on the shared reference-network beacons.
@@ -567,6 +578,32 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 authoriser: f.nonzero(&q["authoriser"], "qsep.authoriser")?,
             }),
         };
+        let registry_delegates = c
+            .get("registryDelegates")
+            .map(|r| {
+                list(r, "registryDelegates")?
+                    .iter()
+                    .map(|d| {
+                        let unscoped = d["unscoped"]
+                            .as_bool()
+                            .ok_or_else(|| f.bad("registryDelegates[].unscoped"))?;
+                        let scope = d
+                            .get("scope")
+                            .map(|s| f.codehash(s, "registryDelegates[].scope"))
+                            .transpose()?;
+                        if unscoped == scope.is_some() {
+                            return Err(f.bad("registryDelegates[].scope"));
+                        }
+                        Ok(ExpectedRegistryDelegate {
+                            registry: f.nonzero(&d["registry"], "registryDelegates[].registry")?,
+                            account: f.nonzero(&d["account"], "registryDelegates[].account")?,
+                            delegate: f.nonzero(&d["delegate"], "registryDelegates[].delegate")?,
+                            scope,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?;
         out.push(ExpectedChain {
             chain_id,
             network,
@@ -581,6 +618,7 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
             rename_migration,
             qsep,
             tokens,
+            registry_delegates,
         });
     }
     out.sort_by_key(|c| (c.network != REFERENCE_NETWORK, c.chain_id));
@@ -725,6 +763,11 @@ mod tests {
     const TIMELOCK_HASH: &str =
         "0xb6234401d5b271d66957815831adcde1e66f80a4c7a9d01881c7eecb70e96993";
     const RENAME: &str = "0xdb5ef986dc4f7bfd8e32c1ce772cfd820f03b142b96044f33c019782c97273e2";
+    const ROOT: &str = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
+    const CONFIG_REGISTRY: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
+    const MIGRATION_REGISTRY: &str = "0xd708186f68D527B64c001398550627508205EE31";
+    /// `cast keccak "st0x.deploy"`.
+    const ROOT_NS: &str = "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4";
     const RECEIPT_PROXY_HASH: &str =
         "0x3a6a276173fa980d807d8cdc6e760a76be57ee8cc0d6b8522ca651e7d6e649b6";
     const RECEIPT_VAULT_PROXY_HASH: &str =
@@ -883,6 +926,29 @@ mod tests {
         tokens: [&'static Token; 2],
     }
 
+    /// st0x.deploy's three root delegations, as `BuildExpectedState.sol` writes them.
+    fn registry_delegates_json(safe: &str, timelock: &str) -> Value {
+        json!([
+            {"account": ROOT, "delegate": safe, "registry": MIGRATION_REGISTRY, "unscoped": true},
+            {"account": ROOT, "delegate": timelock, "registry": MIGRATION_REGISTRY, "scope": ROOT_NS, "unscoped": false},
+            {"account": ROOT, "delegate": safe, "registry": CONFIG_REGISTRY, "unscoped": true},
+        ])
+    }
+
+    fn registry_delegates(safe: &str, timelock: &str) -> Vec<ExpectedRegistryDelegate> {
+        let d = |registry: &str, delegate: &str, scope: Option<&str>| ExpectedRegistryDelegate {
+            registry: registry.into(),
+            account: ROOT.into(),
+            delegate: delegate.into(),
+            scope: scope.map(Into::into),
+        };
+        vec![
+            d(MIGRATION_REGISTRY, safe, None),
+            d(MIGRATION_REGISTRY, timelock, Some(ROOT_NS)),
+            d(CONFIG_REGISTRY, safe, None),
+        ]
+    }
+
     /// One chain as `BuildExpectedState.sol` writes it, with two tokens and two
     /// Zoltu suites; the reference network also carries tQSEP.
     fn chain(c: &Chain) -> Value {
@@ -939,6 +1005,7 @@ mod tests {
                 },
             ],
             "renameMigration": RENAME,
+            "registryDelegates": registry_delegates_json(c.safe, c.timelock),
             "tokens": c.tokens.map(|t| token(t, leg_beacons, c.timelock)),
         });
         if c.network == REFERENCE_NETWORK {
@@ -1745,6 +1812,138 @@ mod tests {
         }
     }
 
+    #[test]
+    fn parses_each_chains_registry_delegates_unscoped_and_scoped_in_file_order() {
+        let got = parse(&good().to_string()).unwrap();
+        assert_eq!(
+            got[0].registry_delegates,
+            Some(registry_delegates(BASE_SAFE, BASE_TIMELOCK))
+        );
+        assert_eq!(
+            got[1].registry_delegates,
+            Some(registry_delegates(ETH_SAFE, ETH_TIMELOCK))
+        );
+        let swapped = with(
+            "/chains/8453/registryDelegates",
+            json!([
+                {"account": ROOT, "delegate": BASE_SAFE, "registry": CONFIG_REGISTRY, "unscoped": true},
+                {"account": BASE_SAFE, "delegate": BASE_TIMELOCK, "registry": MIGRATION_REGISTRY, "scope": RENAME, "unscoped": false},
+            ]),
+        );
+        assert_eq!(
+            parse(&swapped.to_string()).unwrap()[0].registry_delegates,
+            Some(vec![
+                ExpectedRegistryDelegate {
+                    registry: CONFIG_REGISTRY.into(),
+                    account: ROOT.into(),
+                    delegate: BASE_SAFE.into(),
+                    scope: None,
+                },
+                ExpectedRegistryDelegate {
+                    registry: MIGRATION_REGISTRY.into(),
+                    account: BASE_SAFE.into(),
+                    delegate: BASE_TIMELOCK.into(),
+                    scope: Some(RENAME.into()),
+                },
+            ])
+        );
+    }
+
+    /// No key is `None`, which the scan reports as not checked; an empty list is an empty expectation.
+    #[test]
+    fn a_chain_without_registry_delegates_parses_as_none_and_an_empty_list_as_empty() {
+        let got = parse(&without("/chains/8453/registryDelegates").to_string()).unwrap();
+        assert_eq!(got[0].network, "base");
+        assert_eq!(got[0].registry_delegates, None);
+        assert_eq!(
+            got[1].registry_delegates,
+            Some(registry_delegates(ETH_SAFE, ETH_TIMELOCK))
+        );
+        let got = parse(&with("/chains/8453/registryDelegates", json!([])).to_string()).unwrap();
+        assert_eq!(got[0].registry_delegates, Some(vec![]));
+    }
+
+    #[test]
+    fn an_unscoped_delegation_with_a_scope_or_a_scoped_one_without_is_malformed() {
+        let d = "/chains/8453/registryDelegates";
+        let cases = [
+            insert(good(), &format!("{d}/0/scope"), json!(ROOT_NS)),
+            insert(good(), &format!("{d}/2/scope"), json!(ROOT_NS)),
+            without(&format!("{d}/1/scope")),
+            with(&format!("{d}/1/unscoped"), json!(true)),
+            with(&format!("{d}/0/unscoped"), json!(false)),
+        ];
+        for (i, body) in cases.iter().enumerate() {
+            assert_eq!(
+                parse(&body.to_string()),
+                Err(ExpectedError::Malformed {
+                    chain: "8453".into(),
+                    field: "registryDelegates[].scope"
+                }),
+                "case {i}"
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_a_malformed_registry_delegates_field_by_name() {
+        let d = "/chains/8453/registryDelegates";
+        let zero_hash = format!("0x{}", "0".repeat(64));
+        let mut cases: Vec<(String, Value, &str)> = Vec::new();
+        for v in [Value::Null, json!({}), json!("x"), json!(1)] {
+            cases.push((d.to_string(), v, "registryDelegates"));
+        }
+        for v in [Value::Null, json!(1), json!("x"), json!([])] {
+            cases.push((format!("{d}/0"), v, "registryDelegates[].unscoped"));
+        }
+        for v in [Value::Null, json!("true"), json!(1), json!(0)] {
+            cases.push((format!("{d}/1/unscoped"), v, "registryDelegates[].unscoped"));
+        }
+        for v in [
+            Value::Null,
+            json!(zero_hash),
+            json!("0x11"),
+            json!(ROOT),
+            json!(format!("{ROOT_NS}00")),
+            json!(1),
+        ] {
+            cases.push((format!("{d}/1/scope"), v, "registryDelegates[].scope"));
+        }
+        for (key, field) in [
+            ("registry", "registryDelegates[].registry"),
+            ("account", "registryDelegates[].account"),
+            ("delegate", "registryDelegates[].delegate"),
+        ] {
+            for i in 0..3 {
+                for v in [Value::Null, json!(ZERO), json!("0x9FD7"), json!(ROOT_NS)] {
+                    cases.push((format!("{d}/{i}/{key}"), v, field));
+                }
+            }
+        }
+        for (at, v, field) in cases {
+            assert_eq!(
+                parse(&with(&at, v.clone()).to_string()),
+                Err(ExpectedError::Malformed {
+                    chain: "8453".into(),
+                    field
+                }),
+                "{at} = {v}"
+            );
+        }
+        assert_eq!(
+            malformed(&insert(good(), &format!("{d}/0/scope"), Value::Null)),
+            "registryDelegates[].scope"
+        );
+        for (at, field) in [
+            (format!("{d}/0/unscoped"), "registryDelegates[].unscoped"),
+            (format!("{d}/1/registry"), "registryDelegates[].registry"),
+            (format!("{d}/2/account"), "registryDelegates[].account"),
+            (format!("{d}/0/delegate"), "registryDelegates[].delegate"),
+        ] {
+            assert_eq!(malformed(&without(&at)), field, "{at}");
+        }
+    }
+
     fn rename_keys(d: &Value, id: &str) -> Vec<(String, &'static str)> {
         let c = format!("/chains/{id}");
         let mut out = vec![(format!("{c}/renameMigration"), "renameMigration")];
@@ -2434,6 +2633,38 @@ mod tests {
                     "{} {}",
                     c.network,
                     t.underlying
+                );
+            }
+        }
+    }
+
+    /// Root approves each chain's Safe unscoped in both registries and its timelock in the
+    /// MigrationRegistry for the root line's namespace only; nothing else.
+    #[test]
+    fn the_published_files_expect_roots_three_delegations_on_every_chain() {
+        for (file, chains) in [
+            (FIXTURE, vec![8453, 1, 56, 999, 4663]),
+            (NO_RENAME_FIXTURE, vec![8453, 1, 56, 999, 4663, 16661]),
+        ] {
+            let got = parse(file).unwrap();
+            assert_eq!(got.iter().map(|c| c.chain_id).collect::<Vec<_>>(), chains);
+            for c in &got {
+                let (safe, timelock) = if c.network == "base" {
+                    (BASE_SAFE, BASE_TIMELOCK)
+                } else {
+                    (ETH_SAFE, ETH_TIMELOCK)
+                };
+                assert_eq!(
+                    (c.safe.address.as_str(), c.timelock.code.address.as_str()),
+                    (safe, timelock),
+                    "{}",
+                    c.network
+                );
+                assert_eq!(
+                    c.registry_delegates,
+                    Some(registry_delegates(safe, timelock)),
+                    "{}",
+                    c.network
                 );
             }
         }

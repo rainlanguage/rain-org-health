@@ -11,6 +11,7 @@
 #![recursion_limit = "512"]
 
 mod addrnames;
+mod approvals;
 mod audit;
 mod blobs;
 mod cli;
@@ -3157,6 +3158,14 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
             },
         );
 
+        let deployment_approvals =
+            approvals::from_expected(expected_state.as_deref(), &|network, calls| {
+                match Chain::from_network(network) {
+                    Some(chain) => eth_call_batch(rpc_session(chain), calls),
+                    None => vec![None; calls.len()],
+                }
+            });
+
         // Ownership of the governed vaults, which the governance migration
         // moves one `transferOwnership` at a time. Nothing else here reads a
         // vault's `owner()` — only production beacons are owner-checked — so a
@@ -3631,6 +3640,7 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
             "deploymentRbac": deployment_rbac,
             "deploymentRegistry": deployment_registry,
             "deploymentMigrations": deployment_migrations,
+            "deploymentApprovals": deployment_approvals,
             "deploymentHealth": deployment_health,
             "deploymentBeacons": beacon_sets,
             "deploymentInfra": infra_sets,
