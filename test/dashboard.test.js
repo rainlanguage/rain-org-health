@@ -14339,10 +14339,14 @@ Deno.test("root registry: an unreadable expected state beside readable migration
       for (const n of nets) {
         const s = regSection(p, n);
         assert(
-          regSectionGaps(s).join(" | ") === `approvals not checked on ${n}: ${apWhy}`,
+          regSectionGaps(s).join(" | ") ===
+            `approvals not checked on ${n}: ${apWhy}`,
           at + n + ": " + regSectionGaps(s).join(" | "),
         );
-        assert(regSectionEmpty(s) === REG_NO_ALL_CLEAR, at + n + ": " + textOf(s));
+        assert(
+          regSectionEmpty(s) === REG_NO_ALL_CLEAR,
+          at + n + ": " + textOf(s),
+        );
       }
       assert(
         !textOf(p).includes(regApPageLine(apWhy)),
