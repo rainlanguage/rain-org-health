@@ -13188,6 +13188,172 @@ Deno.test("root registry: an unscoped delegate holds every scope, in force and i
     scopes.join(),
   );
 });
+// The registry subgraph after root's `events` ([approved, block], in log order)
+// on `delegate` in `registry`: one RegistryUnscopedDelegate (id registry ++
+// account ++ delegate) carrying the last event's `approved`, one change each.
+function regRootUnscoped(f, registry, delegate, events) {
+  const id = registry.id + REG_ROOT.slice(2) + delegate.slice(2);
+  const row = {
+    id,
+    registry,
+    account: REG_ROOT,
+    delegate,
+    approved: false,
+    approvedAtBlock: null,
+    approvedAtTimestamp: null,
+    revokedAtBlock: null,
+    revokedAtTimestamp: null,
+  };
+  for (const [approved, block] of events) {
+    const at = approved ? "approvedAt" : "revokedAt";
+    row.approved = approved;
+    row[at + "Block"] = String(block);
+    row[at + "Timestamp"] = String(RBAC_TS - 1000 + block);
+    f.rows.registryUnscopedDelegateChanges.push({
+      id: `${id}${block}`,
+      registryUnscopedDelegate: { registry, account: REG_ROOT, delegate },
+      approved,
+      blockNumber: String(block),
+      blockTimestamp: String(RBAC_TS - 1000 + block),
+      transactionHash: "0xtx" + block,
+      transactionFrom: REG_ROOT,
+      logIndex: "0",
+    });
+  }
+  f.rows.registryUnscopedDelegates.push(row);
+}
+const REG_KINDS = [
+  ["ConfigRegistry", REG_CONFIG],
+  ["MigrationRegistry", REG_MIGRATION],
+];
+async function regAlertRender(f, data = regData()) {
+  const { box, alert, done } = deploymentsRender(data, f.io);
+  await done;
+  return { p: regTab(box), alert };
+}
+const regMissingRows = (p) =>
+  collect(regGroup(p, "Missing root approvals"), "reg-missing");
+const regAlertLines = (alert) =>
+  collect(alert, "own-verify-msg").map((m) => m.textContent);
+
+Deno.test("root registry: root's unscoped approval of the Safe and the timelock in both registries leaves no missing row and no banner", async () => {
+  const f = regFake();
+  for (const [, registry] of REG_KINDS) {
+    regRootUnscoped(f, registry, REG_SAFE, [[true, 21]]);
+    regRootUnscoped(f, registry, RBAC_TL, [[true, 22]]);
+  }
+  const { p, alert } = await regAlertRender(f);
+  assert(
+    regHeads(p).includes("Missing root approvals — 0"),
+    regHeads(p),
+  );
+  assert(
+    regGroup(p, "Missing root approvals").textContent ===
+      "Root has approved every token-owner Safe and governance timelock in both registries.",
+    textOf(p),
+  );
+  assert(collect(p, "reg-missing").length === 0, textOf(p));
+  assert(alert.hidden === true, "banner hidden");
+  assert(alert.childElementCount === 0, regAlertLines(alert).join(" | "));
+});
+
+Deno.test("root registry: a timelock root has not approved is a missing row per registry and a banner line each", async () => {
+  const f = regFake();
+  for (const [, registry] of REG_KINDS) {
+    regRootUnscoped(f, registry, REG_SAFE, [[true, 21]]);
+  }
+  const { p, alert } = await regAlertRender(f);
+  assert(
+    regHeads(p).includes("Missing root approvals — 2"),
+    regHeads(p),
+  );
+  const rows = regMissingRows(p);
+  assert(rows.length === 2, rows.map(textOf).join(" | "));
+  for (const [i, [kind, registry]] of REG_KINDS.entries()) {
+    const t = textOf(rows[i]);
+    for (
+      const want of [
+        `${kind} ${registry.id}`,
+        REG_ROOT,
+        RBAC_TL,
+        `approveUnscopedV5(${RBAC_TL}) to ${registry.id}`,
+        "NOT APPROVED",
+        "governance timelock",
+      ]
+    ) assert(t.includes(want), kind + " names " + want + ": " + t);
+    assert(!t.includes(REG_SAFE), "the approved Safe is not missing: " + t);
+  }
+  assert(alert.hidden === false, "banner shown");
+  assert(
+    regAlertLines(alert).join(" | ") ===
+      REG_KINDS.map(([kind, registry]) =>
+        `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ${kind} ${registry.id}`
+      ).join(" | "),
+    regAlertLines(alert).join(" | "),
+  );
+  const links = tags(alert, "a");
+  assert(
+    links.length === 1 && links[0].href === "#registry" &&
+      links[0].textContent === "See the Root registry tab",
+    "the banner links the Root registry tab",
+  );
+});
+
+Deno.test("root registry: an approval root later revoked is missing again, in the tab and the banner", async () => {
+  const f = regFake();
+  for (const [, registry] of REG_KINDS) {
+    regRootUnscoped(f, registry, REG_SAFE, [[true, 21]]);
+  }
+  regRootUnscoped(f, REG_MIGRATION, RBAC_TL, [[true, 22]]);
+  regRootUnscoped(f, REG_CONFIG, RBAC_TL, [[true, 22], [false, 24]]);
+  const { p, alert } = await regAlertRender(f);
+  const rows = regMissingRows(p);
+  assert(rows.length === 1, rows.map(textOf).join(" | "));
+  const t = textOf(rows[0]);
+  assert(
+    t.includes(`approveUnscopedV5(${RBAC_TL}) to ${REG_CONFIG.id}`) &&
+      t.includes("governance timelock"),
+    t,
+  );
+  assert(
+    regAlertLines(alert).join(" | ") ===
+      `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG.id}`,
+    regAlertLines(alert).join(" | "),
+  );
+  assert(alert.hidden === false, "banner shown");
+});
+
+Deno.test("root registry: an RBAC index that cannot be read says the approvals were not checked, in the tab and the banner", async () => {
+  for (
+    const [why, setup] of [
+      [
+        "the RBAC index read failed: indexer down",
+        (g) => g.meta = { errors: [{ message: "indexer down" }] },
+      ],
+      [
+        "the RBAC index read failed: contracts: page failed",
+        (g) => g.raw.contracts = { errors: [{ message: "page failed" }] },
+      ],
+    ]
+  ) {
+    const f = regFake();
+    setup(f.rbac);
+    const { p, alert } = await regAlertRender(f);
+    const want = `approvals not checked on base: ${why}`;
+    assert(
+      collect(collect(p, "rbac-net")[0], "own-verify-roll").some((b) =>
+        b.textContent === want
+      ),
+      why + ": " + textOf(p),
+    );
+    assert(collect(p, "reg-missing").length === 0, why + ": " + textOf(p));
+    assert(
+      regAlertLines(alert).join(" | ") === want,
+      regAlertLines(alert).join(" | "),
+    );
+    assert(alert.hidden === false, why + ": banner shown");
+  }
+});
 
 Deno.test("root registry: each line's head is the scan's headV5, keyed by writer and namespace", async () => {
   const f = regFake();
