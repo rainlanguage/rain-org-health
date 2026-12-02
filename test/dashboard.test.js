@@ -13235,6 +13235,49 @@ const regMissingRows = (p) =>
   collect(regGroup(p, "Missing root approvals"), "reg-missing");
 const regAlertLines = (alert) =>
   collect(alert, "own-verify-msg").map((m) => m.textContent);
+const REG_ALL_CLEAR =
+  "Root has approved every token-owner Safe and governance timelock in both registries.";
+const regGapBoxes = (p) =>
+  collect(collect(p, "rbac-net")[0], "own-verify-roll").map((b) =>
+    b.textContent
+  );
+const regApprove = (f, delegates) => {
+  for (const [, registry] of REG_KINDS) {
+    for (const [i, d] of delegates.entries()) {
+      regRootUnscoped(f, registry, d, [[true, 21 + i]]);
+    }
+  }
+};
+// Each gap, in order, in the tab and the banner; no missing row, no
+// all-clear, and the banner shows and links the tab.
+function regAssertGaps(p, alert, gaps, label = "") {
+  const want = gaps.map((g) => `approvals not checked on base: ${g}`);
+  assert(
+    regGapBoxes(p).join(" | ") === want.join(" | "),
+    label + "tab gaps: " + regGapBoxes(p).join(" | "),
+  );
+  assert(
+    regHeads(p).includes("Missing root approvals — 0"),
+    label + regHeads(p),
+  );
+  assert(collect(p, "reg-missing").length === 0, label + textOf(p));
+  assert(
+    regGroup(p, "Missing root approvals").textContent ===
+      "No all-clear: the approval check above was not completed.",
+    label + textOf(p),
+  );
+  assert(!textOf(p).includes(REG_ALL_CLEAR), label + "no all-clear");
+  assert(
+    regAlertLines(alert).join(" | ") === want.join(" | "),
+    label + "banner: " + regAlertLines(alert).join(" | "),
+  );
+  assert(alert.hidden === false, label + "banner shown");
+  const links = tags(alert, "a");
+  assert(
+    links.length === 1 && links[0].href === "#registry",
+    label + "the banner links the Root registry tab",
+  );
+}
 
 Deno.test("root registry: root's unscoped approval of the Safe and the timelock in both registries leaves no missing row and no banner", async () => {
   const f = regFake();
@@ -13248,10 +13291,10 @@ Deno.test("root registry: root's unscoped approval of the Safe and the timelock 
     regHeads(p),
   );
   assert(
-    regGroup(p, "Missing root approvals").textContent ===
-      "Root has approved every token-owner Safe and governance timelock in both registries.",
+    regGroup(p, "Missing root approvals").textContent === REG_ALL_CLEAR,
     textOf(p),
   );
+  assert(regGapBoxes(p).length === 0, regGapBoxes(p).join(" | "));
   assert(collect(p, "reg-missing").length === 0, textOf(p));
   assert(alert.hidden === true, "banner hidden");
   assert(alert.childElementCount === 0, regAlertLines(alert).join(" | "));
@@ -13339,19 +13382,82 @@ Deno.test("root registry: an RBAC index that cannot be read says the approvals w
     const f = regFake();
     setup(f.rbac);
     const { p, alert } = await regAlertRender(f);
-    const want = `approvals not checked on base: ${why}`;
-    assert(
-      collect(collect(p, "rbac-net")[0], "own-verify-roll").some((b) =>
-        b.textContent === want
-      ),
-      why + ": " + textOf(p),
-    );
-    assert(collect(p, "reg-missing").length === 0, why + ": " + textOf(p));
-    assert(
-      regAlertLines(alert).join(" | ") === want,
-      regAlertLines(alert).join(" | "),
-    );
-    assert(alert.hidden === false, why + ": banner shown");
+    regAssertGaps(p, alert, [why], why + ": ");
+  }
+});
+
+Deno.test("root registry: an RBAC index with no Safe and no timelock names both gaps and gives no all-clear", async () => {
+  const f = regFake();
+  f.rbac.rows.contracts = [{ id: RBAC_AUTH, kind: "AUTHORIZER" }];
+  const { p, alert } = await regAlertRender(f);
+  regAssertGaps(p, alert, [
+    "the RBAC index holds no token-owner Safe",
+    "the RBAC index holds no governance timelock",
+  ]);
+});
+
+Deno.test("root registry: an RBAC index missing one of the Safe and the timelock names that gap only, though root approved the other everywhere", async () => {
+  for (
+    const [kind, held, gap] of [
+      [
+        "TOKEN_OWNER_SAFE",
+        REG_SAFE,
+        "the RBAC index holds no governance timelock",
+      ],
+      [
+        "GOVERNANCE_TIMELOCK",
+        RBAC_TL,
+        "the RBAC index holds no token-owner Safe",
+      ],
+    ]
+  ) {
+    const f = regFake();
+    f.rbac.rows.contracts = [
+      { id: held, kind },
+      { id: RBAC_AUTH, kind: "AUTHORIZER" },
+    ];
+    regApprove(f, [held]);
+    const { p, alert } = await regAlertRender(f);
+    regAssertGaps(p, alert, [gap], kind + ": ");
+  }
+});
+
+Deno.test("root registry: a chain with no migration line in the scan has no known root, so no row and no all-clear", async () => {
+  const f = regFake();
+  const scan = regScan();
+  scan.networks[0].lines = [];
+  const { p, alert } = await regAlertRender(
+    f,
+    regData(REG_NET, {}, scan),
+  );
+  regAssertGaps(p, alert, [
+    "the scan has no migration line on this chain, so no root is known",
+  ]);
+});
+
+Deno.test("root registry: an unknown registry address is named as a gap, though root approved both delegates in the other", async () => {
+  for (
+    const [registry, gap, data] of [
+      [
+        "ConfigRegistry",
+        "the ConfigRegistry address is unknown",
+        () => regData(REG_NET, { configRegistries: {} }),
+      ],
+      [
+        "MigrationRegistry",
+        "the MigrationRegistry address is unknown",
+        () => {
+          const scan = regScan();
+          scan.networks[0].registry = null;
+          return regData(REG_NET, {}, scan);
+        },
+      ],
+    ]
+  ) {
+    const f = regFake();
+    regApprove(f, [REG_SAFE, RBAC_TL]);
+    const { p, alert } = await regAlertRender(f, data());
+    regAssertGaps(p, alert, [gap], registry + ": ");
   }
 });
 
