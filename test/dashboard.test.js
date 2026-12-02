@@ -13302,7 +13302,7 @@ const regApSlot = (p, title, subgraph) => {
   );
   const slot = s[s.length - 1];
   assert(
-    (collect(slot, "own-sub").map(textOf).join(" | ") === REG_SCAN_ONLY) ===
+    (collect(slot, "own-sub").map((s) => s.textContent).join(" | ") === REG_SCAN_ONLY) ===
       !subgraph,
     title + ": scan-only note " + textOf(slot),
   );
@@ -13345,7 +13345,7 @@ function regApAssert(slot, net, { why = [], missing = [] }, label = "") {
     rows.join(" | ") === missing.map(regMissingWant).join(" | "),
     at + "rows: " + rows.join(" | "),
   );
-  const empty = collect(slot, "rbac-empty").map(textOf).join(" | ");
+  const empty = collect(slot, "rbac-empty").map((e) => e.textContent).join(" | ");
   const want = missing.length
     ? ""
     : why.length
