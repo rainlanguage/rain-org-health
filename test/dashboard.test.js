@@ -11897,7 +11897,10 @@ Deno.test("root registry: a delegate that is neither a Safe nor a timelock in th
     live("d4", REG_STRANGER),
     live("d5", RBAC_AUTH),
   );
-  const p = await regPanel(f);
+  const p = await regRender(f, {
+    ...regData(),
+    deploymentApprovals: { base: regDelegations(REG_ALL_TRUE) },
+  });
   const rows = collect(regGroup(p, "Delegations in force"), "reg-delegate");
   assert(rows.length === 4, "every live approval: " + rows.length);
   const by = (a) => rows.find((r) => textOf(r).includes(a));
@@ -13191,324 +13194,577 @@ Deno.test("root registry: an unscoped delegate holds every scope, in force and i
     scopes.join(),
   );
 });
-// The registry subgraph after root's `events` ([approved, block], in log order)
-// on `delegate` in `registry`: one RegistryUnscopedDelegate (id registry ++
-// account ++ delegate) carrying the last event's `approved`, one change each.
-function regRootUnscoped(f, registry, delegate, events) {
-  const id = registry.id + REG_ROOT.slice(2) + delegate.slice(2);
-  const row = {
+// st0x.deploy's ConfigRegistry and the Safe and timelock as roh-scan prints
+// them: expected-state.json's checksummed addresses (`cast to-check-sum-address`).
+const REG_CONFIG_DECLARED = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
+const REG_SAFE_CHECKSUM = "0x5a5A5a5a5A5a5a5a5a5A5a5A5A5a5a5A5A5A5A5A";
+const RBAC_TL_CHECKSUM = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+// roh-scan's deploymentApprovals rows for one network: st0x's registryDelegates
+// in expected-state.json's order (root -> Safe unscoped in the MigrationRegistry,
+// root -> timelock scoped to st0x.deploy in the MigrationRegistry, root -> Safe
+// unscoped in the ConfigRegistry), each with the scan's `approved` read.
+function regDelegations([ms, mt, cs]) {
+  const row = (registry, delegate, scope, approved) => ({
+    registry,
+    account: REG_ROOT_CHECKSUM,
+    delegate,
+    unscoped: scope === null,
+    scope,
+    approved,
+  });
+  return [
+    row(REG_MIGRATION_DECLARED, REG_SAFE_CHECKSUM, null, ms),
+    row(REG_MIGRATION_DECLARED, RBAC_TL_CHECKSUM, REG_NS, mt),
+    row(REG_CONFIG_DECLARED, REG_SAFE_CHECKSUM, null, cs),
+  ];
+}
+const REG_ALL_TRUE = [true, true, true];
+const REG_ALL_FALSE = [false, false, false];
+const REG_UNSCOPED = "every scope (unscoped)";
+// Each regDelegations row as the page prints it missing, lowercased: its
+// scope cell, registry, delegate, the banner's words and the call to send.
+const REG_MISSING = [
+  {
+    scope: REG_UNSCOPED,
+    registry: REG_MIGRATION.id,
+    delegate: REG_SAFE,
+    words: `${REG_SAFE} unscoped`,
+    call: `approveUnscopedV5(${REG_SAFE}) to ${REG_MIGRATION.id}`,
+  },
+  {
+    scope: REG_NS,
+    registry: REG_MIGRATION.id,
+    delegate: RBAC_TL,
+    words: `${RBAC_TL} for scope ${REG_NS}`,
+    call: `approveV5(${REG_NS}, ${RBAC_TL}) to ${REG_MIGRATION.id}`,
+  },
+  {
+    scope: REG_UNSCOPED,
+    registry: REG_CONFIG.id,
+    delegate: REG_SAFE,
+    words: `${REG_SAFE} unscoped`,
+    call: `approveUnscopedV5(${REG_SAFE}) to ${REG_CONFIG.id}`,
+  },
+];
+const regNotApproved = (net, i) =>
+  `${net}: ${REG_ROOT} has NOT approved ${REG_MISSING[i].words} in registry ${
+    REG_MISSING[i].registry
+  }`;
+const regNotChecked = (net, why) => `approvals not checked on ${net}: ${why}`;
+const regPageLine = (why) => `root approvals not checked: ${why}`;
+const REG_ALL_CLEAR =
+  "Every registry delegation st0x expects on this network is approved.";
+const REG_NO_ALL_CLEAR =
+  "No all-clear: the approval check above was not completed.";
+const REG_SCAN_ONLY =
+  "No registry subgraph indexes this network; only root's expected approvals are shown, from the scan's eth_calls (health.json deploymentApprovals).";
+const REG_READ_FAILED =
+  `the read of ${REG_ROOT}'s approval of ${RBAC_TL} in registry ${REG_MIGRATION.id} failed`;
+// roh-scan's per-chain reason when expected-state.json lists no registryDelegates (approvals.rs).
+const REG_AP_NO_DELEGATES =
+  "st0x expected-state.json lists no registryDelegates for this chain";
+const REG_AP_UNFETCHED = "st0x expected-state.json could not be fetched";
+const REG_AP_UNPARSED =
+  "st0x expected-state.json could not be parsed: expected-state.json chain 1 has a missing or malformed registryDelegates";
+
+// Base on the registry subgraph with `approvals` as the scan's deploymentApprovals.
+function regApData(approvals) {
+  const data = regData();
+  data.deploymentApprovals = approvals;
+  return data;
+}
+async function regApRender(data, f = regFake(), io = f.io) {
+  const { box, alert, done } = deploymentsRender(data, io);
+  await done;
+  return { p: regTab(box), alert };
+}
+const regTitles = (p) =>
+  collect(p, "tok-h3").map((h) => h.textContent).join(" | ");
+// Every slot under the tab's `title` heading, up to the next heading.
+const regSlots = (p, title) => {
+  const at = p.children.findIndex((k) =>
+    k && k.className === "tok-h3" && k.textContent === title
+  );
+  assert(at >= 0, title + ": " + regTitles(p));
+  const end = p.children.findIndex((k, i) =>
+    i > at && k && k.className === "tok-h3"
+  );
+  return p.children.slice(at + 1, end < 0 ? undefined : end);
+};
+// A network's approvals: the slot after its body when a registry subgraph
+// indexes it, its only slot, under the scan-only note, when none does.
+const regApSlot = (p, title, subgraph) => {
+  const s = regSlots(p, title);
+  assert(
+    s.length === (subgraph ? 2 : 1) &&
+      s.every((x) => x.className === "rbac-net"),
+    title + ": slots " + s.map((x) => x.className).join(" | "),
+  );
+  const slot = s[s.length - 1];
+  assert(
+    (collect(slot, "own-sub").map(textOf).join(" | ") === REG_SCAN_ONLY) ===
+      !subgraph,
+    title + ": scan-only note " + textOf(slot),
+  );
+  return slot;
+};
+const regAlertLines = (alert) =>
+  collect(alert, "own-verify-msg").map((m) => m.textContent);
+const regMissingLines = (row) =>
+  [
+    collect(row, "own-role").map((r) => r.textContent).join(),
+    ...collect(row, "bcn-line").map(textOf),
+    collect(row, "own-chip").map((c) => c.textContent).join(),
+  ].join(" / ");
+const regMissingWant = (i) =>
+  [
+    REG_MISSING[i].scope,
+    `in${REG_MISSING[i].registry}`,
+    `approver${REG_ROOT}`,
+    `delegate${REG_MISSING[i].delegate}`,
+    `approver must send${REG_MISSING[i].call}`,
+    "NOT APPROVED",
+  ].join(" / ");
+// One network's approvals slot: exactly `why`'s not-checked boxes, then the
+// REG_MISSING rows `missing` names in order, and the all-clear only when both
+// are empty.
+function regApAssert(slot, net, { why = [], missing = [] }, label = "") {
+  const at = label + net + ": ";
+  const boxes = collect(slot, "own-verify-roll").map((b) => b.textContent);
+  assert(
+    boxes.join(" | ") === why.map((w) => regNotChecked(net, w)).join(" | "),
+    at + "not checked: " + boxes.join(" | "),
+  );
+  const heads = collect(slot, "own-grouphead").map((h) => h.textContent);
+  assert(
+    heads.join(" | ") === `Missing root approvals — ${missing.length}`,
+    at + heads.join(" | "),
+  );
+  const rows = collect(slot, "reg-missing").map(regMissingLines);
+  assert(
+    rows.join(" | ") === missing.map(regMissingWant).join(" | "),
+    at + "rows: " + rows.join(" | "),
+  );
+  const empty = collect(slot, "rbac-empty").map(textOf).join(" | ");
+  const want = missing.length
+    ? ""
+    : why.length
+    ? REG_NO_ALL_CLEAR
+    : REG_ALL_CLEAR;
+  assert(empty === want, at + "empty: " + empty);
+}
+// The banner holds exactly `lines`, shown with the tab's link last when any.
+function regBannerAssert(alert, lines, label = "") {
+  const got = regAlertLines(alert);
+  assert(
+    got.join(" | ") === lines.join(" | "),
+    label + "banner: " + got.join(" | "),
+  );
+  assert(alert.hidden === (lines.length === 0), label + "banner hidden");
+  const links = tags(alert, "a");
+  if (lines.length === 0) {
+    assert(alert.childElementCount === 0, label + "an empty banner");
+    return;
+  }
+  assert(
+    links.length === 1 && links[0].href === "#registry" &&
+      alert.children[alert.children.length - 1] === links[0],
+    label + "the link follows every line",
+  );
+}
+
+Deno.test("root registry: every expected delegation the scan reads as approved is the all-clear, on a subgraph network and a scan-only one, with no banner", async () => {
+  const { p, alert } = await regApRender(
+    regApData({
+      zerog: regDelegations(REG_ALL_TRUE),
+      base: regDelegations(REG_ALL_TRUE),
+    }),
+  );
+  assert(regTitles(p) === "base | zerog", regTitles(p));
+  regApAssert(regApSlot(p, "base", true), "base", {});
+  regApAssert(regApSlot(p, "zerog", false), "zerog", {});
+  for (const net of ["base", "zerog"]) {
+    assert(
+      collect(regApSlot(p, net, net === "base"), "rbac-empty")[0]
+        .textContent === REG_ALL_CLEAR,
+      net + ": the all-clear",
+    );
+  }
+  assert(
+    collect(p, "own-verify-roll").length === 0,
+    "no not-checked box anywhere: " +
+      collect(p, "own-verify-roll").map(textOf).join(" | "),
+  );
+  regBannerAssert(alert, []);
+});
+
+Deno.test("root registry: a scoped delegation the scan reads as not approved is a row naming approveV5(scope, delegate) to its registry, and a banner line", async () => {
+  const { p, alert } = await regApRender(
+    regApData({
+      base: regDelegations([true, false, true]),
+      zerog: regDelegations([true, false, true]),
+    }),
+  );
+  for (const [net, subgraph] of [["base", true], ["zerog", false]]) {
+    const slot = regApSlot(p, net, subgraph);
+    regApAssert(slot, net, { missing: [1] });
+    assert(
+      collect(slot, "reg-missing").map(regMissingLines).join() ===
+        [
+          REG_NS,
+          `in${REG_MIGRATION.id}`,
+          `approver${REG_ROOT}`,
+          `delegate${RBAC_TL}`,
+          `approver must send${`approveV5(${REG_NS}, ${RBAC_TL}) to ${REG_MIGRATION.id}`}`,
+          "NOT APPROVED",
+        ].join(" / "),
+      net + ": the exact row",
+    );
+  }
+  regBannerAssert(alert, [
+    `base: ${REG_ROOT} has NOT approved ${RBAC_TL} for scope ${REG_NS} in registry ${REG_MIGRATION.id}`,
+    `zerog: ${REG_ROOT} has NOT approved ${RBAC_TL} for scope ${REG_NS} in registry ${REG_MIGRATION.id}`,
+  ]);
+  assert(
+    !textOf(p).includes("approveUnscopedV5") &&
+      !regAlertLines(alert).join().includes("unscoped"),
+    "a scoped delegation is never asked for unscoped",
+  );
+});
+
+Deno.test("root registry: an unscoped delegation the scan reads as not approved is a row naming approveUnscopedV5(delegate) to its registry, and a banner line", async () => {
+  const { p, alert } = await regApRender(
+    regApData({
+      base: regDelegations([true, true, false]),
+      zerog: regDelegations([true, true, false]),
+    }),
+  );
+  for (const [net, subgraph] of [["base", true], ["zerog", false]]) {
+    const slot = regApSlot(p, net, subgraph);
+    regApAssert(slot, net, { missing: [2] });
+    assert(
+      collect(slot, "reg-missing").map(regMissingLines).join() ===
+        [
+          REG_UNSCOPED,
+          `in${REG_CONFIG.id}`,
+          `approver${REG_ROOT}`,
+          `delegate${REG_SAFE}`,
+          `approver must send${`approveUnscopedV5(${REG_SAFE}) to ${REG_CONFIG.id}`}`,
+          "NOT APPROVED",
+        ].join(" / "),
+      net + ": the exact row",
+    );
+  }
+  regBannerAssert(alert, [
+    `base: ${REG_ROOT} has NOT approved ${REG_SAFE} unscoped in registry ${REG_CONFIG.id}`,
+    `zerog: ${REG_ROOT} has NOT approved ${REG_SAFE} unscoped in registry ${REG_CONFIG.id}`,
+  ]);
+  assert(!textOf(p).includes("approveV5("), "no scoped call is asked for");
+});
+
+Deno.test("root registry: with nothing approved each network misses exactly st0x's three delegations, never the timelock in the ConfigRegistry nor an unscoped timelock", async () => {
+  const { p, alert } = await regApRender(
+    regApData({
+      base: regDelegations(REG_ALL_FALSE),
+      zerog: regDelegations(REG_ALL_FALSE),
+    }),
+  );
+  for (const [net, subgraph] of [["base", true], ["zerog", false]]) {
+    const slot = regApSlot(p, net, subgraph);
+    regApAssert(slot, net, { missing: [0, 1, 2] });
+    for (const row of collect(slot, "reg-missing")) {
+      const t = textOf(row);
+      assert(
+        !(t.includes(REG_CONFIG.id) && t.includes(RBAC_TL)),
+        net + ": no timelock row in the ConfigRegistry: " + t,
+      );
+    }
+  }
+  regBannerAssert(
+    alert,
+    ["base", "zerog"].flatMap((net) =>
+      [0, 1, 2].map((i) => regNotApproved(net, i))
+    ),
+  );
+  for (const t of [textOf(p), regAlertLines(alert).join(" | ")]) {
+    assert(
+      !t.includes(`approveUnscopedV5(${RBAC_TL})`) &&
+        !t.includes(`${RBAC_TL} unscoped`),
+      "the timelock is never asked for unscoped: " + t,
+    );
+  }
+});
+
+Deno.test("root registry: a subgraph network's approvals come from the scan alone, never from the delegations the subgraph holds in force", async () => {
+  const unscoped = (id, registry, delegate, approved) => ({
     id,
     registry,
     account: REG_ROOT,
     delegate,
-    approved: false,
-    approvedAtBlock: null,
-    approvedAtTimestamp: null,
+    approved,
+    approvedAtBlock: "21",
+    approvedAtTimestamp: String(RBAC_TS - 100),
     revokedAtBlock: null,
     revokedAtTimestamp: null,
-  };
-  for (const [approved, block] of events) {
-    const at = approved ? "approvedAt" : "revokedAt";
-    row.approved = approved;
-    row[at + "Block"] = String(block);
-    row[at + "Timestamp"] = String(RBAC_TS - 1000 + block);
-    f.rows.registryUnscopedDelegateChanges.push({
-      id: `${id}${block}`,
-      registryUnscopedDelegate: { registry, account: REG_ROOT, delegate },
-      approved,
-      blockNumber: String(block),
-      blockTimestamp: String(RBAC_TS - 1000 + block),
-      transactionHash: "0xtx" + block,
-      transactionFrom: REG_ROOT,
-      logIndex: "0",
-    });
-  }
-  f.rows.registryUnscopedDelegates.push(row);
-}
-const REG_KINDS = [
-  ["ConfigRegistry", REG_CONFIG],
-  ["MigrationRegistry", REG_MIGRATION],
-];
-async function regAlertRender(f, data = regData()) {
-  const { box, alert, done } = deploymentsRender(data, f.io);
-  await done;
-  return { p: regTab(box), alert };
-}
-const regMissingRows = (p) =>
-  collect(regGroup(p, "Missing root approvals"), "reg-missing");
-const regAlertLines = (alert) =>
-  collect(alert, "own-verify-msg").map((m) => m.textContent);
-const REG_ALL_CLEAR =
-  "Root has approved every token-owner Safe and governance timelock in both registries.";
-const regGapBoxes = (p) =>
-  collect(collect(p, "rbac-net")[0], "own-verify-roll").map((b) =>
-    b.textContent
-  );
-const regApprove = (f, delegates) => {
-  for (const [, registry] of REG_KINDS) {
-    for (const [i, d] of delegates.entries()) {
-      regRootUnscoped(f, registry, d, [[true, 21 + i]]);
-    }
-  }
-};
-// Each gap, in order, in the tab and the banner; no missing row, no
-// all-clear, and the banner shows and links the tab.
-function regAssertGaps(p, alert, gaps, label = "") {
-  const want = gaps.map((g) => `approvals not checked on base: ${g}`);
-  assert(
-    regGapBoxes(p).join(" | ") === want.join(" | "),
-    label + "tab gaps: " + regGapBoxes(p).join(" | "),
-  );
-  assert(
-    regHeads(p).includes("Missing root approvals — 0"),
-    label + regHeads(p),
-  );
-  assert(collect(p, "reg-missing").length === 0, label + textOf(p));
-  assert(
-    regGroup(p, "Missing root approvals").textContent ===
-      "No all-clear: the approval check above was not completed.",
-    label + textOf(p),
-  );
-  assert(!textOf(p).includes(REG_ALL_CLEAR), label + "no all-clear");
-  assert(
-    regAlertLines(alert).join(" | ") === want.join(" | "),
-    label + "banner: " + regAlertLines(alert).join(" | "),
-  );
-  assert(alert.hidden === false, label + "banner shown");
-  const links = tags(alert, "a");
-  assert(
-    links.length === 1 && links[0].href === "#registry",
-    label + "the banner links the Root registry tab",
-  );
-}
-
-Deno.test("root registry: root's unscoped approval of the Safe and the timelock in both registries leaves no missing row and no banner", async () => {
-  const f = regFake();
-  for (const [, registry] of REG_KINDS) {
-    regRootUnscoped(f, registry, REG_SAFE, [[true, 21]]);
-    regRootUnscoped(f, registry, RBAC_TL, [[true, 22]]);
-  }
-  const { p, alert } = await regAlertRender(f);
-  assert(
-    regHeads(p).includes("Missing root approvals — 0"),
-    regHeads(p),
-  );
-  assert(
-    regGroup(p, "Missing root approvals").textContent === REG_ALL_CLEAR,
-    textOf(p),
-  );
-  assert(
-    collect(p, "own-verify-roll").length === 0,
-    collect(p, "own-verify-roll").map(textOf).join(" | "),
-  );
-  assert(collect(p, "reg-missing").length === 0, textOf(p));
-  assert(alert.hidden === true, "banner hidden");
-  assert(alert.childElementCount === 0, regAlertLines(alert).join(" | "));
-});
-
-Deno.test("root registry: a timelock root has not approved is a missing row per registry and a banner line each", async () => {
-  const f = regFake();
-  for (const [, registry] of REG_KINDS) {
-    regRootUnscoped(f, registry, REG_SAFE, [[true, 21]]);
-  }
-  const { p, alert } = await regAlertRender(f);
-  assert(
-    regHeads(p).includes("Missing root approvals — 2"),
-    regHeads(p),
-  );
-  const rows = regMissingRows(p);
-  assert(rows.length === 2, rows.map(textOf).join(" | "));
-  for (const [i, [kind, registry]] of REG_KINDS.entries()) {
-    const t = textOf(rows[i]);
-    for (
-      const want of [
-        `${kind} ${registry.id}`,
-        REG_ROOT,
-        RBAC_TL,
-        `approveUnscopedV5(${RBAC_TL}) to ${registry.id}`,
-        "NOT APPROVED",
-        "governance timelock",
-      ]
-    ) assert(t.includes(want), kind + " names " + want + ": " + t);
-    assert(!t.includes(REG_SAFE), "the approved Safe is not missing: " + t);
-  }
-  assert(alert.hidden === false, "banner shown");
-  assert(
-    regAlertLines(alert).join(" | ") ===
-      REG_KINDS.map(([kind, registry]) =>
-        `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ${kind} ${registry.id}`
-      ).join(" | "),
-    regAlertLines(alert).join(" | "),
-  );
-  const links = tags(alert, "a");
-  assert(
-    links.length === 1 && links[0].href === "#registry" &&
-      links[0].textContent === "See the Root registry tab",
-    "the banner links the Root registry tab",
-  );
-});
-
-Deno.test("root registry: an approval root later revoked is missing again, in the tab and the banner", async () => {
-  const f = regFake();
-  for (const [, registry] of REG_KINDS) {
-    regRootUnscoped(f, registry, REG_SAFE, [[true, 21]]);
-  }
-  regRootUnscoped(f, REG_MIGRATION, RBAC_TL, [[true, 22]]);
-  regRootUnscoped(f, REG_CONFIG, RBAC_TL, [[true, 22], [false, 24]]);
-  const { p, alert } = await regAlertRender(f);
-  const rows = regMissingRows(p);
-  assert(rows.length === 1, rows.map(textOf).join(" | "));
-  const t = textOf(rows[0]);
-  assert(
-    t.includes(`approveUnscopedV5(${RBAC_TL}) to ${REG_CONFIG.id}`) &&
-      t.includes("governance timelock"),
-    t,
-  );
-  assert(
-    regAlertLines(alert).join(" | ") ===
-      `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG.id}`,
-    regAlertLines(alert).join(" | "),
-  );
-  assert(alert.hidden === false, "banner shown");
-});
-
-Deno.test("root registry: an RBAC index that cannot be read says the approvals were not checked, in the tab and the banner", async () => {
-  for (
-    const [why, setup] of [
-      [
-        "the RBAC index read failed: indexer down",
-        (g) => g.meta = { errors: [{ message: "indexer down" }] },
-      ],
-      [
-        "the RBAC index read failed: contracts: page failed",
-        (g) => g.raw.contracts = { errors: [{ message: "page failed" }] },
-      ],
-    ]
-  ) {
+  });
+  {
+    // The subgraph holds every approval in force; the scan reads none.
     const f = regFake();
-    setup(f.rbac);
-    const { p, alert } = await regAlertRender(f);
-    regAssertGaps(p, alert, [why], why + ": ");
+    f.rows.registryDelegates.push({
+      ...f.rows.registryDelegates[0],
+      id: "d3",
+      delegate: RBAC_TL,
+    });
+    f.rows.registryUnscopedDelegates = [REG_CONFIG, REG_MIGRATION].flatMap((
+      r,
+      i,
+    ) => [
+      unscoped(`u${i}s`, r, REG_SAFE, true),
+      unscoped(`u${i}t`, r, RBAC_TL, true),
+    ]);
+    const { p, alert } = await regApRender(
+      regApData({ base: regDelegations(REG_ALL_FALSE) }),
+      f,
+    );
+    assert(
+      regHeads(p).includes("Delegations in force — 6"),
+      "the subgraph's approvals are listed: " + regHeads(p),
+    );
+    regApAssert(regApSlot(p, "base", true), "base", { missing: [0, 1, 2] });
+    regBannerAssert(alert, [0, 1, 2].map((i) => regNotApproved("base", i)));
+  }
+  {
+    // The subgraph holds no approval in force; the scan reads every one.
+    const f = regFake();
+    for (const d of f.rows.registryDelegates) d.approved = false;
+    const { p, alert } = await regApRender(
+      regApData({ base: regDelegations(REG_ALL_TRUE) }),
+      f,
+    );
+    assert(
+      regHeads(p).includes("Delegations in force — 0"),
+      "nothing in force: " + regHeads(p),
+    );
+    regApAssert(regApSlot(p, "base", true), "base", {});
+    regBannerAssert(alert, []);
   }
 });
 
-Deno.test("root registry: an RBAC index with no Safe and no timelock names both gaps and gives no all-clear", async () => {
-  const f = regFake();
-  f.rbac.rows.contracts = [{ id: RBAC_AUTH, kind: "AUTHORIZER" }];
-  const { p, alert } = await regAlertRender(f);
-  regAssertGaps(p, alert, [
-    "the RBAC index holds no token-owner Safe",
-    "the RBAC index holds no governance timelock",
+Deno.test("root registry: a scan read that is not true or false is not checked, never approved, and gives no all-clear", async () => {
+  for (const bad of [null, undefined, "true", 1, "false", 0, {}]) {
+    const rows = () => {
+      const r = regDelegations([true, bad, true]);
+      if (bad === undefined) delete r[1].approved;
+      return r;
+    };
+    const label = `approved ${JSON.stringify(bad)}: `;
+    const { p, alert } = await regApRender(
+      regApData({ base: rows(), zerog: rows() }),
+    );
+    regApAssert(regApSlot(p, "base", true), "base", {
+      why: [REG_READ_FAILED],
+    }, label);
+    regApAssert(regApSlot(p, "zerog", false), "zerog", {
+      why: [REG_READ_FAILED],
+    }, label);
+    regBannerAssert(alert, [
+      regNotChecked("base", REG_READ_FAILED),
+      regNotChecked("zerog", REG_READ_FAILED),
+    ], label);
+  }
+  const { p, alert } = await regApRender(
+    regApData({ zerog: regDelegations([false, null, true]) }),
+  );
+  regApAssert(regApSlot(p, "zerog", false), "zerog", {
+    why: [REG_READ_FAILED],
+    missing: [0],
+  });
+  regBannerAssert(alert, [
+    regNotApproved("zerog", 0),
+    regNotChecked("base", "the scan has no approvals entry for this network"),
+    regNotChecked("zerog", REG_READ_FAILED),
   ]);
 });
 
-Deno.test("root registry: an RBAC index missing one of the Safe and the timelock names that gap only, though root approved the other everywhere", async () => {
+Deno.test("root registry: a network the scan gives a reason or no row list for is not checked, with that reason, never an all-clear", async () => {
+  {
+    const { p, alert } = await regApRender(
+      regApData({
+        zerog: { unavailable: REG_AP_NO_DELEGATES },
+        base: { unavailable: REG_AP_NO_DELEGATES },
+      }),
+    );
+    assert(regTitles(p) === "base | zerog", regTitles(p));
+    regApAssert(regApSlot(p, "base", true), "base", {
+      why: [REG_AP_NO_DELEGATES],
+    });
+    regApAssert(regApSlot(p, "zerog", false), "zerog", {
+      why: [REG_AP_NO_DELEGATES],
+    });
+    regBannerAssert(alert, [
+      regNotChecked("base", REG_AP_NO_DELEGATES),
+      regNotChecked("zerog", REG_AP_NO_DELEGATES),
+    ]);
+  }
+  const why = "the scan did not read root's approvals on this chain";
   for (
-    const [kind, held, gap] of [
-      [
-        "TOKEN_OWNER_SAFE",
-        REG_SAFE,
-        "the RBAC index holds no governance timelock",
-      ],
-      [
-        "GOVERNANCE_TIMELOCK",
-        RBAC_TL,
-        "the RBAC index holds no token-owner Safe",
-      ],
-    ]
+    const odd of [null, "rows", 7, true, {}, { unavailable: 7 }, {
+      unavailable: null,
+    }]
   ) {
-    const f = regFake();
-    f.rbac.rows.contracts = [
-      { id: held, kind },
-      { id: RBAC_AUTH, kind: "AUTHORIZER" },
-    ];
-    regApprove(f, [held]);
-    const { p, alert } = await regAlertRender(f);
-    regAssertGaps(p, alert, [gap], kind + ": ");
+    const label = JSON.stringify(odd) + ": ";
+    const { p, alert } = await regApRender(
+      regApData({ base: odd, zerog: odd }),
+    );
+    assert(regTitles(p) === "base | zerog", label + regTitles(p));
+    regApAssert(regApSlot(p, "base", true), "base", { why: [why] }, label);
+    regApAssert(regApSlot(p, "zerog", false), "zerog", { why: [why] }, label);
+    regBannerAssert(alert, [
+      regNotChecked("base", why),
+      regNotChecked("zerog", why),
+    ], label);
   }
 });
 
-Deno.test("root registry: a chain with no migration line in the scan expects no approval: no row, no gap, no all-clear and no banner, though root approved nothing", async () => {
+Deno.test("root registry: a network whose expected delegation list is empty says st0x lists none, never an all-clear", async () => {
+  const why = "st0x lists no registry delegations for this chain";
+  const { p, alert } = await regApRender(regApData({ base: [], zerog: [] }));
+  assert(regTitles(p) === "base | zerog", regTitles(p));
+  regApAssert(regApSlot(p, "base", true), "base", { why: [why] });
+  regApAssert(regApSlot(p, "zerog", false), "zerog", { why: [why] });
+  assert(!textOf(p).includes(REG_ALL_CLEAR), "no all-clear");
+  regBannerAssert(alert, [
+    regNotChecked("base", why),
+    regNotChecked("zerog", why),
+  ]);
+});
+
+Deno.test("root registry: an approval row the scan returns malformed is unrecognised and not checked, never a NOT APPROVED row", async () => {
+  const [ms, mt] = regDelegations(REG_ALL_FALSE);
+  const without = (r, k) => {
+    const o = { ...r };
+    delete o[k];
+    return o;
+  };
+  const odd = [
+    null,
+    "row",
+    7,
+    without(ms, "registry"),
+    { ...ms, registry: "" },
+    { ...ms, registry: 7 },
+    without(ms, "account"),
+    { ...ms, account: "" },
+    { ...ms, delegate: null },
+    { ...ms, delegate: "" },
+    { ...ms, scope: REG_NS },
+    { ...mt, scope: null },
+    { ...mt, scope: "" },
+    without(mt, "scope"),
+    without(ms, "unscoped"),
+    { ...ms, unscoped: "true" },
+    { ...mt, unscoped: 0 },
+  ];
+  const why = odd.map(() => "the scan returned an unrecognised approval entry");
+  const rows = () => [...regDelegations(REG_ALL_TRUE), ...odd];
+  const { p, alert } = await regApRender(
+    regApData({ base: rows(), zerog: rows() }),
+  );
+  regApAssert(regApSlot(p, "base", true), "base", { why });
+  regApAssert(regApSlot(p, "zerog", false), "zerog", { why });
+  assert(collect(p, "reg-missing").length === 0, "no NOT APPROVED row");
+  regBannerAssert(alert, [
+    ...why.map((w) => regNotChecked("base", w)),
+    ...why.map((w) => regNotChecked("zerog", w)),
+  ]);
+});
+
+Deno.test("root registry: approvals data that names no network is one page-wide not-checked line in the tab and the banner, and no network gets an all-clear", async () => {
+  const NONE = "the scan produced no approvals data";
   for (
-    const [label, scan, approvals] of [
-      ["no line", () => {
-        const s = regScan();
-        s.networks[0].lines = [];
-        return s;
-      }, undefined],
-      ["not in the scan", () => {
-        const s = regScan();
-        s.networks[0] = { ...s.networks[0], chainId: 1, network: "ethereum" };
-        return s;
-      }, { ethereum: regApprovalRows(REG_ALL_TRUE) }],
+    const [label, approvals, why] of [
+      ["absent", undefined, NONE],
+      ["null", null, NONE],
+      ["a string", "approvals", NONE],
+      ["a number", 7, NONE],
+      ["an empty list", [], NONE],
+      ["a list of rows", [regDelegations(REG_ALL_TRUE)], NONE],
+      ["an empty map", {}, "the scan's approvals data names no network"],
+      ["unfetched", { unavailable: REG_AP_UNFETCHED }, REG_AP_UNFETCHED],
+      [
+        "unparsed beside rows",
+        { unavailable: REG_AP_UNPARSED, zerog: regDelegations(REG_ALL_TRUE) },
+        REG_AP_UNPARSED,
+      ],
     ]
   ) {
-    const data = regData(REG_NET, {}, scan());
-    if (approvals !== undefined) data.deploymentApprovals = approvals;
-    const { p, alert } = await regAlertRender(regFake(), data);
-    const base = collect(p, "rbac-net")[0];
-    assert(
-      collect(base, "own-grouphead").map((h) => h.textContent).includes(
-        "Missing root approvals — 0",
-      ),
-      label + ": " + regHeads(p),
-    );
-    assert(
-      regGroup(p, "Missing root approvals").textContent ===
-        "Nothing expected: there is no migration line on this network, so no root is known.",
-      label + ": " + textOf(base),
-    );
-    assert(collect(p, "reg-missing").length === 0, label + ": " + textOf(p));
-    assert(!textOf(base).includes(REG_ALL_CLEAR), label + ": no all-clear");
-    assert(
-      collect(p, "own-verify-roll").length === 0,
-      label + ": " + collect(p, "own-verify-roll").map(textOf).join(" | "),
-    );
-    assert(alert.hidden === true, label + ": banner hidden");
-    assert(
-      alert.childElementCount === 0,
-      label + ": " + regAlertLines(alert).join(" | "),
-    );
-    if (approvals !== undefined) {
-      assert(regTitles(p) === "base | ethereum", label + ": " + regTitles(p));
+    for (const subgraph of [true, false]) {
+      const at = `${label}, ${subgraph ? "subgraph" : "no subgraph"}: `;
+      const data = regApData(approvals);
+      if (approvals === undefined) delete data.deploymentApprovals;
+      if (!subgraph) data.deploymentRegistry = undefined;
+      const { p, alert } = await regApRender(data);
+      const line = regPageLine(why);
       assert(
-        regSectionEmpty(regSection(p, "ethereum")) === REG_ALL_CLEAR,
-        label + ": " + textOf(regSection(p, "ethereum")),
+        p.children[0].tagName === "h2" &&
+          p.children[1].className === "own-verify own-verify-roll" &&
+          p.children[1].textContent === line,
+        at + "the line follows the tab's heading",
       );
+      assert(
+        regTitles(p) === (subgraph ? "base" : ""),
+        at + "no scan section: " + regTitles(p),
+      );
+      const boxes = collect(p, "own-verify-roll").map((b) => b.textContent);
+      assert(
+        boxes.join(" | ") ===
+          [line, ...(subgraph ? [regNotChecked("base", why)] : [])].join(
+            " | ",
+          ),
+        at + "tab: " + boxes.join(" | "),
+      );
+      if (subgraph) {
+        regApAssert(regApSlot(p, "base", true), "base", { why: [why] }, at);
+      }
+      assert(!textOf(p).includes(REG_ALL_CLEAR), at + "no all-clear");
+      regBannerAssert(alert, [line], at);
     }
   }
 });
 
-Deno.test("root registry: an unknown registry address is named as a gap, though root approved both delegates in the other", async () => {
-  for (
-    const [registry, gap, data] of [
-      [
-        "ConfigRegistry",
-        "the ConfigRegistry address is unknown",
-        () => regData(REG_NET, { configRegistries: {} }),
-      ],
-      [
-        "MigrationRegistry",
-        "the MigrationRegistry address is unknown",
-        () => {
-          const scan = regScan();
-          scan.networks[0].registry = null;
-          return regData(REG_NET, {}, scan);
-        },
-      ],
-    ]
-  ) {
-    const f = regFake();
-    regApprove(f, [REG_SAFE, RBAC_TL]);
-    const { p, alert } = await regAlertRender(f, data());
-    regAssertGaps(p, alert, [gap], registry + ": ");
+Deno.test("root registry: a subgraph network the scan has no approvals entry for is not checked, in its section and the banner", async () => {
+  {
+    const { p, alert } = await regApRender(
+      regApData({ zerog: regDelegations(REG_ALL_TRUE) }),
+    );
+    const why = "the scan has no approvals entry for this network";
+    assert(regTitles(p) === "base | zerog", regTitles(p));
+    regApAssert(regApSlot(p, "base", true), "base", { why: [why] });
+    regApAssert(regApSlot(p, "zerog", false), "zerog", {});
+    assert(
+      !textOf(p).includes("root approvals not checked:"),
+      "no page-wide line",
+    );
+    regBannerAssert(alert, [regNotChecked("base", why)]);
+  }
+  {
+    const { io, data } = regTwoNets(regFake(), regFake());
+    data.deploymentApprovals = { base: regDelegations(REG_ALL_TRUE) };
+    const { p, alert } = await regApRender(data, undefined, io);
+    const why = "the scan has no approvals entry for this network";
+    assert(regTitles(p) === "base | ethereum (mainnet)", regTitles(p));
+    regApAssert(regApSlot(p, "base", true), "base", {});
+    regApAssert(regApSlot(p, "ethereum (mainnet)", true), "ethereum", {
+      why: [why],
+    });
+    regBannerAssert(alert, [regNotChecked("ethereum", why)]);
   }
 });
 
 // Two subgraph networks, base and Ethereum (the subgraph's mainnet), each on its
 // own registry and RBAC index. `slow`'s answers wait for a timer, so the other
 // network's reads all settle first.
-function regTwoNets(base, eth, scan, configRegistries, slow = null) {
+function regTwoNets(base, eth, slow = null) {
   const mainnet = regNet({ network: "mainnet", chain: "ethereum" });
   const later = (g) => (url, init) =>
     new Promise((r) => setTimeout(r, 5)).then(() => g.io.fetch(url, init));
@@ -13522,644 +13778,63 @@ function regTwoNets(base, eth, scan, configRegistries, slow = null) {
         : baseFetch(url, init),
   };
   const data = {
-    ...regData(REG_NET, {}, scan),
+    ...regData(),
     deploymentRbac: rbacData([regRbacNet(REG_NET), regRbacNet(mainnet)])
       .deploymentRbac,
-    deploymentRegistry: regDoc([REG_NET, mainnet], { configRegistries }),
+    deploymentRegistry: regDoc([REG_NET, mainnet], {
+      configRegistries: { base: REG_CONFIG.id, mainnet: REG_CONFIG.id },
+    }),
   };
   return { io, data };
 }
-// The scan with a line on base and on Ethereum.
-const regScanTwo = () => {
-  const scan = regScan();
-  scan.networks.push({ ...scan.networks[0], chainId: 1, network: "ethereum" });
-  return scan;
-};
+
+Deno.test("root registry: Ethereum's approvals sit in the subgraph's mainnet section, never a section of their own", async () => {
+  const f = regFake();
+  const mainnet = regNet({ network: "mainnet", chain: "ethereum" });
+  const data = regData(mainnet, {
+    configRegistries: { mainnet: REG_CONFIG.id },
+  });
+  data.deploymentApprovals = { ethereum: regDelegations([true, false, true]) };
+  const { p, alert } = await regApRender(data, f);
+  assert(regTitles(p) === "ethereum (mainnet)", regTitles(p));
+  regApAssert(regApSlot(p, "ethereum (mainnet)", true), "ethereum", {
+    missing: [1],
+  });
+  regBannerAssert(alert, [regNotApproved("ethereum", 1)]);
+});
 
 Deno.test("root registry: the banner lists every NOT APPROVED line first, by network, then every not-checked line, whichever network resolves first", async () => {
   const want = [
-    `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG.id}`,
-    `ethereum (mainnet): root ${REG_ROOT} has NOT approved the token-owner Safe ${REG_SAFE} in MigrationRegistry ${REG_MIGRATION.id}`,
-    "approvals not checked on base: the MigrationRegistry address is unknown",
-    "approvals not checked on ethereum (mainnet): the ConfigRegistry address is unknown",
+    regNotApproved("base", 0),
+    regNotApproved("ethereum", 1),
+    regNotApproved("zerog", 2),
+    regNotChecked(
+      "base",
+      `the read of ${REG_ROOT}'s approval of ${REG_SAFE} in registry ${REG_CONFIG.id} failed`,
+    ),
+    regNotChecked("bsc", REG_AP_NO_DELEGATES),
   ];
   for (const slowBase of [true, false]) {
     const base = regFake();
-    regRootUnscoped(base, REG_CONFIG, REG_SAFE, [[true, 21]]);
     const eth = regFake();
-    regRootUnscoped(eth, REG_MIGRATION, RBAC_TL, [[true, 22]]);
-    const scan = regScanTwo();
-    scan.networks[0].registry = null;
-    const { io, data } = regTwoNets(
-      base,
-      eth,
-      scan,
-      { base: REG_CONFIG.id },
-      slowBase ? base : eth,
-    );
-    const { box, alert, done } = deploymentsRender(data, io);
-    await done;
-    const label = slowBase ? "base last: " : "ethereum last: ";
-    assert(
-      regTitles(regTab(box)) === "base | ethereum (mainnet)",
-      label + regTitles(regTab(box)),
-    );
-    assert(
-      regAlertLines(alert).join(" | ") === want.join(" | "),
-      label + regAlertLines(alert).join(" | "),
-    );
-    assert(alert.hidden === false, label + "banner shown");
-    const links = tags(alert, "a");
-    assert(
-      links.length === 1 && links[0].href === "#registry" &&
-        alert.children[alert.children.length - 1] === links[0],
-      label + "the link follows every line",
-    );
-  }
-});
-
-Deno.test("root registry: a network with no migration line adds nothing to the banner beside one missing an approval", async () => {
-  const base = regFake();
-  const eth = regFake();
-  regRootUnscoped(eth, REG_CONFIG, REG_SAFE, [[true, 21]]);
-  regRootUnscoped(eth, REG_MIGRATION, REG_SAFE, [[true, 21]]);
-  const scan = regScanTwo();
-  scan.networks[0].lines = [];
-  const { io, data } = regTwoNets(base, eth, scan, {
-    base: REG_CONFIG.id,
-    mainnet: REG_CONFIG.id,
-  });
-  const { alert, done } = deploymentsRender(data, io);
-  await done;
-  assert(
-    regAlertLines(alert).join(" | ") ===
-      REG_KINDS.map(([kind, registry]) =>
-        `ethereum (mainnet): root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ${kind} ${registry.id}`
-      ).join(" | "),
-    regAlertLines(alert).join(" | "),
-  );
-  assert(alert.hidden === false, "banner shown");
-});
-
-// st0x.deploy's ConfigRegistry as roh-scan names it (approvals.rs).
-const REG_CONFIG_DECLARED = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
-// roh-scan's deploymentApprovals for one network: `approved` for the Safe and
-// the timelock in the ConfigRegistry, then in the MigrationRegistry.
-function regApprovalRows([cs, ct, ms, mt]) {
-  const row = (registry, registryName, delegate, role, approved) => ({
-    registry,
-    registryName,
-    root: REG_ROOT_CHECKSUM,
-    delegate,
-    role,
-    approved,
-  });
-  return [
-    row(REG_CONFIG_DECLARED, "ConfigRegistry", REG_SAFE, "TOKEN_OWNER_SAFE", cs),
-    row(
-      REG_CONFIG_DECLARED,
-      "ConfigRegistry",
-      RBAC_TL,
-      "GOVERNANCE_TIMELOCK",
-      ct,
-    ),
-    row(
-      REG_MIGRATION_DECLARED,
-      "MigrationRegistry",
-      REG_SAFE,
-      "TOKEN_OWNER_SAFE",
-      ms,
-    ),
-    row(
-      REG_MIGRATION_DECLARED,
-      "MigrationRegistry",
-      RBAC_TL,
-      "GOVERNANCE_TIMELOCK",
-      mt,
-    ),
-  ];
-}
-const REG_ALL_TRUE = [true, true, true, true];
-// Base on the registry subgraph, root having approved `approved` there, and a
-// migration line on each of `more`, which no registry subgraph indexes.
-function regScanApprovals(
-  approvals,
-  more = ["zerog"],
-  approved = [REG_SAFE, RBAC_TL],
-) {
-  const f = regFake();
-  regApprove(f, approved);
-  const scan = regScan();
-  for (const network of more) {
-    scan.networks.push({ ...scan.networks[0], chainId: 0, network });
-  }
-  const data = regData(REG_NET, {}, scan);
-  if (approvals !== undefined) data.deploymentApprovals = approvals;
-  return { f, data };
-}
-const regTitles = (p) =>
-  collect(p, "tok-h3").map((h) => h.textContent).join(" | ");
-// The section under the tab's `title` heading.
-const regSection = (p, title) => {
-  const at = p.children.findIndex((k) =>
-    k && k.className === "tok-h3" && k.textContent === title
-  );
-  assert(at >= 0, title + ": " + regTitles(p));
-  return p.children[at + 1];
-};
-const regSectionGaps = (s) =>
-  collect(s, "own-verify-roll").map((b) => b.textContent);
-const regSectionHeads = (s) =>
-  collect(s, "own-grouphead").map((h) => h.textContent).join(" | ");
-const regSectionEmpty = (s) =>
-  collect(s, "rbac-empty").map((h) => h.textContent).join(" | ");
-const REG_NO_ALL_CLEAR =
-  "No all-clear: the approval check above was not completed.";
-const regScanNotApproved = (net, role, delegate, kind, registry) =>
-  `${net}: root ${REG_ROOT} has NOT approved the ${role} ${delegate} in ${kind} ${registry}`;
-// One scan network's section and banner: its gap boxes, its NOT APPROVED
-// count, its empty text, and the banner's whole line list.
-async function regScanAssert(f, data, net, { gaps, missing, empty, banner }) {
-  const { box, alert, done } = deploymentsRender(data, f.io);
-  await done;
-  const p = regTab(box);
-  const s = regSection(p, net);
-  const label = net + ": ";
-  assert(
-    textOf(s).includes(
-      "No registry subgraph indexes this network; root's approvals here come from the scan's approvedUnscopedV5 eth_calls (health.json deploymentApprovals).",
-    ),
-    label + textOf(s),
-  );
-  const want = gaps.map((g) => `approvals not checked on ${net}: ${g}`);
-  assert(
-    regSectionGaps(s).join(" | ") === want.join(" | "),
-    label + "gaps: " + regSectionGaps(s).join(" | "),
-  );
-  assert(
-    regSectionHeads(s) === `Missing root approvals — ${missing}`,
-    label + regSectionHeads(s),
-  );
-  assert(
-    collect(s, "reg-missing").length === missing,
-    label + collect(s, "reg-missing").map(textOf).join(" | "),
-  );
-  assert(regSectionEmpty(s) === empty, label + "empty: " + regSectionEmpty(s));
-  if (empty !== REG_ALL_CLEAR) {
-    assert(!textOf(s).includes(REG_ALL_CLEAR), label + "no all-clear");
-  }
-  assert(
-    regAlertLines(alert).join(" | ") === banner.join(" | "),
-    label + "banner: " + regAlertLines(alert).join(" | "),
-  );
-  assert(alert.hidden === (banner.length === 0), label + "banner shown");
-  return { p, s, alert };
-}
-
-Deno.test("root registry: a timelock the scan reads as not approved on a network no subgraph indexes is a row per registry and a banner line each, sorted with the subgraph's networks before every not-checked line", async () => {
-  const { f, data } = regScanApprovals(
-    { zerog: regApprovalRows([true, false, true, false]) },
-    ["zerog", "bsc"],
-    [REG_SAFE],
-  );
-  const { p, s } = await regScanAssert(f, data, "zerog", {
-    gaps: [],
-    missing: 2,
-    empty: "",
-    banner: [
-      ...REG_KINDS.map(([kind, registry]) =>
-        `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ${kind} ${registry.id}`
-      ),
-      regScanNotApproved(
-        "zerog",
-        "governance timelock",
-        RBAC_TL,
-        "ConfigRegistry",
-        REG_CONFIG.id,
-      ),
-      regScanNotApproved(
-        "zerog",
-        "governance timelock",
-        RBAC_TL,
-        "MigrationRegistry",
-        REG_MIGRATION.id,
-      ),
-      "approvals not checked on bsc: the scan did not read root's approvals on this chain",
-    ],
-  });
-  assert(regTitles(p) === "base | bsc | zerog", regTitles(p));
-  const rows = collect(s, "reg-missing");
-  for (
-    const [i, [kind, registry]] of [
-      ["ConfigRegistry", REG_CONFIG.id],
-      ["MigrationRegistry", REG_MIGRATION.id],
-    ].entries()
-  ) {
-    const t = textOf(rows[i]);
-    for (
-      const want of [
-        `${kind} ${registry}`,
-        REG_ROOT,
-        RBAC_TL,
-        `approveUnscopedV5(${RBAC_TL}) to ${registry}`,
-        "NOT APPROVED",
-        "governance timelock",
-      ]
-    ) assert(t.includes(want), kind + " names " + want + ": " + t);
-    assert(!t.includes(REG_SAFE), "the approved Safe is not missing: " + t);
-  }
-});
-
-// REG_SAFE and RBAC_TL as roh-scan prints them (EIP-55).
-const REG_SAFE_CHECKSUM = "0x5a5A5a5a5A5a5a5a5a5A5a5A5A5a5a5A5A5A5A5A";
-const RBAC_TL_CHECKSUM = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
-
-Deno.test("root registry: a scan network's checksummed approvals print root, delegate and registry as a subgraph network's do, in the banner and the tab", async () => {
-  const checksum = {
-    [REG_SAFE]: REG_SAFE_CHECKSUM,
-    [RBAC_TL]: RBAC_TL_CHECKSUM,
-  };
-  const rows = regApprovalRows([false, false, false, false]).map((r) => ({
-    ...r,
-    delegate: checksum[r.delegate],
-  }));
-  const { f, data } = regScanApprovals({ zerog: rows }, ["zerog"], []);
-  const nets = ["base", "zerog"];
-  const delegates = [
-    ["token-owner Safe", REG_SAFE],
-    ["governance timelock", RBAC_TL],
-  ];
-  const { p } = await regScanAssert(f, data, "zerog", {
-    gaps: [],
-    missing: 4,
-    empty: "",
-    banner: nets.flatMap((net) =>
-      REG_KINDS.flatMap(([kind, registry]) =>
-        delegates.map(([role, delegate]) =>
-          `${net}: root ${REG_ROOT} has NOT approved the ${role} ${delegate} in ${kind} ${registry.id}`
-        )
-      )
-    ),
-  });
-  const [base, zerog] = nets.map((net) =>
-    collect(regSection(p, net), "reg-missing").map(textOf)
-  );
-  assert(base.length === 4, "base: " + base.join(" | "));
-  assert(
-    zerog.join(" | ") === base.join(" | "),
-    "zerog: " + zerog.join(" | ") + " base: " + base.join(" | "),
-  );
-});
-
-Deno.test("root registry: a scan read that is not true or false is not checked, never approved, and gives no all-clear", async () => {
-  const gap =
-    `the read of the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG.id} failed`;
-  for (const bad of [null, undefined, "true", 1, "false", 0]) {
-    const rows = regApprovalRows([true, bad, true, true]);
-    if (bad === undefined) delete rows[1].approved;
-    const { f, data } = regScanApprovals({ zerog: rows });
-    await regScanAssert(f, data, "zerog", {
-      gaps: [gap],
-      missing: 0,
-      empty: REG_NO_ALL_CLEAR,
-      banner: [`approvals not checked on zerog: ${gap}`],
-    });
-  }
-  const { f, data } = regScanApprovals({
-    zerog: regApprovalRows([false, null, true, true]),
-  });
-  await regScanAssert(f, data, "zerog", {
-    gaps: [gap],
-    missing: 1,
-    empty: "",
-    banner: [
-      regScanNotApproved(
-        "zerog",
-        "token-owner Safe",
-        REG_SAFE,
-        "ConfigRegistry",
-        REG_CONFIG.id,
-      ),
-      `approvals not checked on zerog: ${gap}`,
-    ],
-  });
-});
-
-Deno.test("root registry: every approval the scan reads as true is the all-clear, with no banner line", async () => {
-  const { f, data } = regScanApprovals({ zerog: regApprovalRows(REG_ALL_TRUE) });
-  const { alert } = await regScanAssert(f, data, "zerog", {
-    gaps: [],
-    missing: 0,
-    empty: REG_ALL_CLEAR,
-    banner: [],
-  });
-  assert(alert.childElementCount === 0, "no link either");
-});
-
-Deno.test("root registry: a migration network the scan read no approvals for is not checked", async () => {
-  for (
-    const approvals of [
-      undefined,
-      null,
-      "approvals",
-      {},
-      { base: regApprovalRows(REG_ALL_TRUE) },
-      { zerog: [] },
-      { zerog: null },
-      { zerog: {} },
-      { zerog: "rows" },
-    ]
-  ) {
-    const { f, data } = regScanApprovals(approvals);
-    const gap = "the scan did not read root's approvals on this chain";
-    await regScanAssert(f, data, "zerog", {
-      gaps: [gap],
-      missing: 0,
-      empty: REG_NO_ALL_CLEAR,
-      banner: [`approvals not checked on zerog: ${gap}`],
-    });
-  }
-});
-
-Deno.test("root registry: an approval entry the scan returns with no Safe or timelock role is not checked", async () => {
-  const rows = regApprovalRows(REG_ALL_TRUE);
-  const odd = [
-    { ...rows[0], role: "AUTHORIZER", approved: false },
-    { ...rows[0], role: "constructor", approved: false },
-    { ...rows[0], role: undefined, approved: false },
-    null,
-    "TOKEN_OWNER_SAFE",
-  ];
-  const { f, data } = regScanApprovals({ zerog: [...rows, ...odd] });
-  const gap = "the scan returned an unrecognised approval entry";
-  await regScanAssert(f, data, "zerog", {
-    gaps: odd.map(() => gap),
-    missing: 0,
-    empty: REG_NO_ALL_CLEAR,
-    banner: odd.map(() => `approvals not checked on zerog: ${gap}`),
-  });
-});
-
-// Each registry × role pair in the order the page checks them, as
-// regApprovalRows lays its rows out.
-const REG_PAIRS = [
-  ["token-owner Safe", "ConfigRegistry"],
-  ["governance timelock", "ConfigRegistry"],
-  ["token-owner Safe", "MigrationRegistry"],
-  ["governance timelock", "MigrationRegistry"],
-];
-const regPairGap = ([role, registry]) =>
-  `the scan did not read the ${role} in ${registry}`;
-
-Deno.test("root registry: a scan that read only some of the four registry and role pairs names each pair it did not read and gives no all-clear", async () => {
-  for (const [i, pair] of REG_PAIRS.entries()) {
-    const rows = regApprovalRows(REG_ALL_TRUE);
-    rows.splice(i, 1);
-    const { f, data } = regScanApprovals({ zerog: rows });
-    await regScanAssert(f, data, "zerog", {
-      gaps: [regPairGap(pair)],
-      missing: 0,
-      empty: REG_NO_ALL_CLEAR,
-      banner: [`approvals not checked on zerog: ${regPairGap(pair)}`],
-    });
-  }
-  {
-    const [cs] = regApprovalRows(REG_ALL_TRUE);
-    const { f, data } = regScanApprovals({ zerog: [cs, { ...cs }] });
-    const gaps = REG_PAIRS.slice(1).map(regPairGap);
-    await regScanAssert(f, data, "zerog", {
-      gaps,
-      missing: 0,
-      empty: REG_NO_ALL_CLEAR,
-      banner: gaps.map((g) => `approvals not checked on zerog: ${g}`),
-    });
-  }
-  {
-    const rows = regApprovalRows([true, false, true, true]).slice(0, 3);
-    const { f, data } = regScanApprovals({ zerog: rows });
-    const gap = regPairGap(REG_PAIRS[3]);
-    await regScanAssert(f, data, "zerog", {
-      gaps: [gap],
-      missing: 1,
-      empty: "",
-      banner: [
-        regScanNotApproved(
-          "zerog",
-          "governance timelock",
-          RBAC_TL,
-          "ConfigRegistry",
-          REG_CONFIG.id,
-        ),
-        `approvals not checked on zerog: ${gap}`,
-      ],
-    });
-  }
-});
-
-Deno.test("root registry: a scan entry naming neither registry is unrecognised, never a NOT APPROVED row, and leaves its pair not read", async () => {
-  for (
-    const name of [
-      "Other",
-      undefined,
-      null,
-      "configregistry",
-      "ConfigRegistry V5",
-    ]
-  ) {
-    const rows = regApprovalRows(REG_ALL_TRUE);
-    rows[0] = { ...rows[0], registryName: name, approved: false };
-    if (name === undefined) delete rows[0].registryName;
-    const { f, data } = regScanApprovals({ zerog: rows });
-    const gaps = [
-      "the scan returned an unrecognised approval entry",
-      regPairGap(REG_PAIRS[0]),
-    ];
-    await regScanAssert(f, data, "zerog", {
-      gaps,
-      missing: 0,
-      empty: REG_NO_ALL_CLEAR,
-      banner: gaps.map((g) => `approvals not checked on zerog: ${g}`),
-    });
-  }
-});
-
-// roh-scan's deploymentMigrations when migrations.json could not be read.
-const REG_MIG_UNREAD = "migrations.json: the scan could not fetch it";
-const regMigLine = (why) =>
-  `root approvals not checked: the migration data could not be read (${why})`;
-const REG_MIG_NONE = "the scan produced no migration data";
-
-Deno.test("root registry: migration data the page cannot read is one not-checked warning in the tab and the banner, and no network gets an all-clear", async () => {
-  for (
-    const [label, migrations, why] of [
-      [
-        "unavailable",
-        {
-          org: "S01-Issuer",
-          repo: "st0x.deploy",
-          path: "migrations.json",
-          unavailable: REG_MIG_UNREAD,
-        },
-        REG_MIG_UNREAD,
-      ],
-      ["absent", undefined, REG_MIG_NONE],
-      ["null", null, REG_MIG_NONE],
-      ["no networks", regScan({ networks: [] }), REG_MIG_NONE],
-      ["networks not a list", regScan({ networks: {} }), REG_MIG_NONE],
-    ]
-  ) {
-    const data = regData(REG_NET, {}, regScan());
-    data.deploymentMigrations = migrations;
-    const { p, alert } = await regAlertRender(regFake(), data);
-    const line = regMigLine(why);
-    assert(
-      collect(p, "own-verify-roll").map((b) => b.textContent).join(" | ") ===
-        line,
-      label + ": " + collect(p, "own-verify-roll").map(textOf).join(" | "),
-    );
-    assert(
-      p.children[0].tagName === "h2" && p.children[1].textContent === line,
-      label + ": the warning follows the tab's heading",
-    );
-    assert(regTitles(p) === "base", label + ": " + regTitles(p));
-    assert(
-      regHeads(p).includes("Missing root approvals — 0"),
-      label + ": " + regHeads(p),
-    );
-    assert(
-      regGroup(p, "Missing root approvals").textContent ===
-        "No all-clear: the migration data could not be read.",
-      label + ": " + textOf(p),
-    );
-    assert(collect(p, "reg-missing").length === 0, label + ": " + textOf(p));
-    assert(!textOf(p).includes(REG_ALL_CLEAR), label + ": no all-clear");
-    assert(
-      regAlertLines(alert).join(" | ") === line,
-      label + ": banner: " + regAlertLines(alert).join(" | "),
-    );
-    assert(alert.hidden === false, label + ": banner shown");
-    const links = tags(alert, "a");
-    assert(
-      links.length === 1 && links[0].href === "#registry" &&
-        alert.children[alert.children.length - 1] === links[0],
-      label + ": the banner links the Root registry tab",
-    );
-  }
-});
-
-Deno.test("root registry: with the migration data unreadable, the scan's NOT APPROVED lines come before its warning and every not-checked line after", async () => {
-  for (const covered of [true, false]) {
-    const { f, data } = regScanApprovals(
-      { zerog: regApprovalRows([true, false, true, false]), bsc: [] },
-      [],
-    );
-    data.deploymentMigrations = {
-      org: "S01-Issuer",
-      repo: "st0x.deploy",
-      path: "migrations.json",
-      unavailable: REG_MIG_UNREAD,
+    const { io, data } = regTwoNets(base, eth, slowBase ? base : eth);
+    data.deploymentApprovals = {
+      zerog: regDelegations([true, true, false]),
+      bsc: { unavailable: REG_AP_NO_DELEGATES },
+      ethereum: regDelegations([true, false, true]),
+      base: regDelegations([false, true, null]),
     };
-    if (!covered) data.deploymentRegistry = undefined;
-    const { p, alert } = await regScanAssert(f, data, "zerog", {
-      gaps: [],
-      missing: 2,
-      empty: "",
-      banner: [
-        regScanNotApproved(
-          "zerog",
-          "governance timelock",
-          RBAC_TL,
-          "ConfigRegistry",
-          REG_CONFIG.id,
-        ),
-        regScanNotApproved(
-          "zerog",
-          "governance timelock",
-          RBAC_TL,
-          "MigrationRegistry",
-          REG_MIGRATION.id,
-        ),
-        regMigLine(REG_MIG_UNREAD),
-        "approvals not checked on bsc: the scan did not read root's approvals on this chain",
-      ],
-    });
-    const label = covered ? "subgraph: " : "no subgraph: ";
+    const label = slowBase ? "base last: " : "ethereum last: ";
+    const { p, alert } = await regApRender(data, undefined, io);
     assert(
-      regTitles(p) === (covered ? "base | bsc | zerog" : "bsc | zerog"),
+      regTitles(p) === "base | ethereum (mainnet) | bsc | zerog",
       label + regTitles(p),
     );
-    if (covered) {
-      assert(
-        regGroup(p, "Missing root approvals").textContent ===
-          "No all-clear: the migration data could not be read.",
-        label + textOf(collect(p, "rbac-net")[0]),
-      );
-      assert(
-        regSectionGaps(regSection(p, "base")).length === 0,
-        label + regSectionGaps(regSection(p, "base")).join(" | "),
-      );
-    }
-    const links = tags(alert, "a");
-    assert(
-      links.length === 1 && links[0].href === "#registry" &&
-        alert.children[alert.children.length - 1] === links[0],
-      label + "the link follows every line",
-    );
+    regBannerAssert(alert, want, label);
   }
 });
 
-Deno.test("root registry: a network a registry subgraph indexes takes its approvals from the subgraph, never the scan's", async () => {
-  {
-    const { f, data } = regScanApprovals(
-      { base: regApprovalRows([false, false, false, false]) },
-      [],
-    );
-    const { p, alert } = await regAlertRender(f, data);
-    assert(regTitles(p) === "base", regTitles(p));
-    assert(
-      regGroup(p, "Missing root approvals").textContent === REG_ALL_CLEAR,
-      textOf(p),
-    );
-    assert(alert.hidden === true, regAlertLines(alert).join(" | "));
-  }
-  {
-    const { f, data } = regScanApprovals(
-      { base: regApprovalRows(REG_ALL_TRUE) },
-      [],
-      [REG_SAFE],
-    );
-    const { p, alert } = await regAlertRender(f, data);
-    assert(regTitles(p) === "base", regTitles(p));
-    assert(regMissingRows(p).length === 2, textOf(p));
-    assert(
-      regAlertLines(alert).join(" | ") ===
-        REG_KINDS.map(([kind, registry]) =>
-          `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ${kind} ${registry.id}`
-        ).join(" | "),
-      regAlertLines(alert).join(" | "),
-    );
-  }
-  {
-    // Covered by the subgraph's chain, not its network name.
-    const f = regFake();
-    regApprove(f, [REG_SAFE, RBAC_TL]);
-    const scan = regScan();
-    scan.networks[0].network = "ethereum";
-    const data = regData(
-      regNet({ network: "mainnet", chain: "ethereum" }),
-      { configRegistries: { mainnet: REG_CONFIG.id } },
-      scan,
-    );
-    data.deploymentApprovals = {
-      ethereum: regApprovalRows([false, false, false, false]),
-    };
-    const { p, alert } = await regAlertRender(f, data);
-    assert(regTitles(p) === "ethereum (mainnet)", regTitles(p));
-    assert(alert.hidden === true, regAlertLines(alert).join(" | "));
-  }
-});
-
-Deno.test("root registry: with the registry subgraph unavailable, every migration network still shows the scan's approvals and warns", async () => {
+Deno.test("root registry: with the registry subgraph unavailable, every network the scan read still shows its approvals and warns", async () => {
   for (
     const [registry, why] of [
       [undefined, "this scan carries no subgraph location"],
@@ -14172,233 +13847,20 @@ Deno.test("root registry: with the registry subgraph unavailable, every migratio
       [regDoc([]), "the subgraph declares no networks"],
     ]
   ) {
-    const { f, data } = regScanApprovals({
-      base: regApprovalRows(REG_ALL_TRUE),
-      zerog: regApprovalRows([true, false, true, false]),
+    const data = regApData({
+      zerog: regDelegations(REG_ALL_TRUE),
+      base: regDelegations([true, false, true]),
     });
     data.deploymentRegistry = registry;
-    const { p } = await regScanAssert(f, data, "zerog", {
-      gaps: [],
-      missing: 2,
-      empty: "",
-      banner: [
-        regScanNotApproved(
-          "zerog",
-          "governance timelock",
-          RBAC_TL,
-          "ConfigRegistry",
-          REG_CONFIG.id,
-        ),
-        regScanNotApproved(
-          "zerog",
-          "governance timelock",
-          RBAC_TL,
-          "MigrationRegistry",
-          REG_MIGRATION.id,
-        ),
-      ],
-    });
+    const { p, alert } = await regApRender(data);
     assert(
       textOf(p).includes(`Registry history unavailable — ${why}.`),
       why + ": " + textOf(p),
     );
     assert(regTitles(p) === "base | zerog", why + ": " + regTitles(p));
-    const b = regSection(p, "base");
-    assert(regSectionEmpty(b) === REG_ALL_CLEAR, why + ": " + textOf(b));
-  }
-});
-
-// roh-scan's deploymentApprovals when expected-state.json fails to parse
-// (approvals.rs `unavailable`).
-const REG_AP_UNPARSED =
-  "st0x expected-state.json could not be parsed: expected-state.json chain 1 has a missing or malformed beacons[].renamedImplementation";
-const regApUnparsedLine = (net) =>
-  `approvals not checked on ${net}: ${REG_AP_UNPARSED}`;
-
-Deno.test("root registry: an expected state the scan could not parse is the not-checked reason on every network no subgraph indexes, in the tab and the banner, never an all-clear", async () => {
-  for (const timelock of [true, false]) {
-    const { f, data } = regScanApprovals(
-      { unavailable: REG_AP_UNPARSED },
-      ["zerog", "bsc"],
-      timelock ? [REG_SAFE, RBAC_TL] : [REG_SAFE],
-    );
-    const label = timelock ? "base all approved: " : "base timelock missing: ";
-    const banner = [
-      ...(timelock
-        ? []
-        : REG_KINDS.map(([kind, registry]) =>
-          `base: root ${REG_ROOT} has NOT approved the governance timelock ${RBAC_TL} in ${kind} ${registry.id}`
-        )),
-      regApUnparsedLine("bsc"),
-      regApUnparsedLine("zerog"),
-    ];
-    for (const net of ["bsc", "zerog"]) {
-      const { p } = await regScanAssert(f, data, net, {
-        gaps: [REG_AP_UNPARSED],
-        missing: 0,
-        empty: REG_NO_ALL_CLEAR,
-        banner,
-      });
-      assert(
-        regTitles(p) === "base | bsc | zerog",
-        label + "no unavailable section: " + regTitles(p),
-      );
-      assert(
-        regMissingRows(p).length === (timelock ? 0 : 2),
-        label + "base keeps the subgraph's rows: " + textOf(p),
-      );
-      if (timelock) {
-        assert(
-          regGroup(p, "Missing root approvals").textContent === REG_ALL_CLEAR,
-          label + "base keeps the subgraph's all-clear: " + textOf(p),
-        );
-      }
-      assert(
-        regGapBoxes(p).length === 0,
-        label + "base carries no scan reason: " + regGapBoxes(p).join(" | "),
-      );
-    }
-  }
-});
-
-Deno.test("root registry: an expected state the scan could not parse gives no all-clear even beside approvals that all read true", async () => {
-  const { f, data } = regScanApprovals({
-    unavailable: REG_AP_UNPARSED,
-    zerog: regApprovalRows(REG_ALL_TRUE),
-  });
-  const { p } = await regScanAssert(f, data, "zerog", {
-    gaps: [REG_AP_UNPARSED],
-    missing: 0,
-    empty: REG_NO_ALL_CLEAR,
-    banner: [regApUnparsedLine("zerog")],
-  });
-  assert(regTitles(p) === "base | zerog", regTitles(p));
-});
-
-Deno.test("root registry: with the registry subgraph unavailable, an expected state the scan could not parse is every migration network's reason", async () => {
-  const { f, data } = regScanApprovals({ unavailable: REG_AP_UNPARSED });
-  data.deploymentRegistry = undefined;
-  for (const net of ["base", "zerog"]) {
-    const { p } = await regScanAssert(f, data, net, {
-      gaps: [REG_AP_UNPARSED],
-      missing: 0,
-      empty: REG_NO_ALL_CLEAR,
-      banner: [regApUnparsedLine("base"), regApUnparsedLine("zerog")],
-    });
-    assert(regTitles(p) === "base | zerog", regTitles(p));
-  }
-});
-
-// roh-scan's deploymentApprovals when expected-state.json came back blank.
-const REG_AP_UNFETCHED = "st0x expected-state.json could not be fetched";
-const regApPageLine = (why) => `root approvals not checked: ${why}`;
-
-Deno.test("root registry: with the migration data and the expected state both unreadable, both reasons show page-wide in the tab and the banner, and no section is named unavailable", async () => {
-  for (const apWhy of [REG_AP_UNPARSED, REG_AP_UNFETCHED]) {
-    for (
-      const [label, migrations, migWhy] of [
-        [
-          "unavailable",
-          {
-            org: "S01-Issuer",
-            repo: "st0x.deploy",
-            path: "migrations.json",
-            unavailable: REG_MIG_UNREAD,
-          },
-          REG_MIG_UNREAD,
-        ],
-        ["absent", undefined, REG_MIG_NONE],
-        ["no networks", regScan({ networks: [] }), REG_MIG_NONE],
-      ]
-    ) {
-      for (const covered of [true, false]) {
-        const { f, data } = regScanApprovals({ unavailable: apWhy }, []);
-        data.deploymentMigrations = migrations;
-        if (!covered) data.deploymentRegistry = undefined;
-        const at = `${label}, ${
-          covered ? "subgraph" : "no subgraph"
-        }, ${apWhy}: `;
-        const lines = [regMigLine(migWhy), regApPageLine(apWhy)];
-        const { p, alert } = await regAlertRender(f, data);
-        assert(
-          collect(p, "own-verify-roll").map((b) => b.textContent).join(
-            " | ",
-          ) === lines.join(" | "),
-          at + collect(p, "own-verify-roll").map(textOf).join(" | "),
-        );
-        assert(
-          p.children[0].tagName === "h2" &&
-            p.children[1].textContent === lines[0] &&
-            p.children[2].textContent === lines[1],
-          at + "both warnings follow the tab's heading, migration first",
-        );
-        assert(
-          regTitles(p) === (covered ? "base" : ""),
-          at + "no unavailable section: " + regTitles(p),
-        );
-        if (covered) {
-          assert(
-            regGroup(p, "Missing root approvals").textContent ===
-              "No all-clear: the migration data could not be read.",
-            at + textOf(p),
-          );
-        }
-        assert(!textOf(p).includes(REG_ALL_CLEAR), at + "no all-clear");
-        assert(
-          regAlertLines(alert).join(" | ") === lines.join(" | "),
-          at + "banner: " + regAlertLines(alert).join(" | "),
-        );
-        assert(alert.hidden === false, at + "banner shown");
-        const links = tags(alert, "a");
-        assert(
-          links.length === 1 && links[0].href === "#registry" &&
-            alert.children[alert.children.length - 1] === links[0],
-          at + "the banner links the Root registry tab",
-        );
-      }
-    }
-  }
-});
-
-Deno.test("root registry: an unreadable expected state beside readable migration data is each scan network's not-checked line only, never a page-wide one", async () => {
-  for (const apWhy of [REG_AP_UNPARSED, REG_AP_UNFETCHED]) {
-    for (const covered of [true, false]) {
-      const { f, data } = regScanApprovals({ unavailable: apWhy }, [
-        "zerog",
-        "bsc",
-      ]);
-      if (!covered) data.deploymentRegistry = undefined;
-      const at = `${covered ? "subgraph" : "no subgraph"}, ${apWhy}: `;
-      const nets = covered ? ["bsc", "zerog"] : ["base", "bsc", "zerog"];
-      const lines = nets.map((n) => `approvals not checked on ${n}: ${apWhy}`);
-      const { p, alert } = await regAlertRender(f, data);
-      assert(
-        collect(p, "own-verify-roll").map((b) => b.textContent).join(" | ") ===
-          lines.join(" | "),
-        at + "tab: " + collect(p, "own-verify-roll").map(textOf).join(" | "),
-      );
-      for (const n of nets) {
-        const s = regSection(p, n);
-        assert(
-          regSectionGaps(s).join(" | ") ===
-            `approvals not checked on ${n}: ${apWhy}`,
-          at + n + ": " + regSectionGaps(s).join(" | "),
-        );
-        assert(
-          regSectionEmpty(s) === REG_NO_ALL_CLEAR,
-          at + n + ": " + textOf(s),
-        );
-      }
-      assert(
-        !textOf(p).includes(regApPageLine(apWhy)),
-        at + "no page-wide line in the tab",
-      );
-      assert(
-        regAlertLines(alert).join(" | ") === lines.join(" | "),
-        at + "banner: " + regAlertLines(alert).join(" | "),
-      );
-      assert(alert.hidden === false, at + "banner shown");
-    }
+    regApAssert(regApSlot(p, "base", false), "base", { missing: [1] }, why);
+    regApAssert(regApSlot(p, "zerog", false), "zerog", {}, why);
+    regBannerAssert(alert, [regNotApproved("base", 1)], why + ": ");
   }
 });
 
@@ -15426,8 +14888,8 @@ Deno.test("root registry: each network recognises its delegates from that networ
       configRegistries: { base: REG_CONFIG.id, mainnet: REG_CONFIG.id },
     }),
   });
-  const nets = collect(p, "rbac-net");
-  assert(nets.length === 2, "two networks: " + nets.length);
+  assert(regTitles(p) === "base | ethereum (mainnet)", regTitles(p));
+  const nets = ["base", "ethereum (mainnet)"].map((t) => regSlots(p, t)[0]);
   const recognised = (net, a) => {
     const row = collect(net, "reg-delegate").find((r) => textOf(r).includes(a));
     return collect(row, "reg-stray").length === 1
