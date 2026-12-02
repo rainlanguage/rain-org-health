@@ -2772,12 +2772,26 @@ function renderDeployments(document, $, data, io) {
     }
     return out;
   };
+  // Every gap in what regMissing covered; the all-clear is only true when this is empty.
+  const regUnchecked = (n) => {
+    if (!Array.isArray(n.delegates)) {
+      if (n.absent) return ["this version of the index does not read the registries"];
+      if (Array.isArray(n.lacks)) return [`this version of the index lacks ${n.lacks.join(", ")}`];
+      return [n.detail || "the registry read failed"];
+    }
+    const out = [];
+    if (!Array.isArray(n.expected)) out.push((n.recognition && n.recognition.why) || "the RBAC index was not read");
+    else for (const as of Object.keys(REG_EXPECTED)) if (!n.expected.some(([, k]) => k === as)) out.push(`the RBAC index holds no ${REG_EXPECTED[as]}`);
+    if (!Array.isArray(n.roots) || n.roots.length === 0) out.push("the scan has no migration line on this chain, so no root is known");
+    if (typeof n.config !== "string") out.push("the ConfigRegistry address is unknown");
+    if (typeof n.declared !== "string") out.push("the MigrationRegistry address is unknown");
+    return out;
+  };
   // Page-wide so a missing root approval is seen from every tab.
   const regAlerts = new Map();
   const regAlert = (net, n) => {
-    const missing = Array.isArray(n.delegates) && Array.isArray(n.expected) ? regMissing(n) : [];
-    const why = Array.isArray(n.expected) ? null : (n.recognition && n.recognition.why) || n.detail || "the registry read failed";
-    regAlerts.set(net, { missing, why });
+    const missing = Array.isArray(n.delegates) ? regMissing(n) : [];
+    regAlerts.set(net, { missing, why: regUnchecked(n) });
     const box = document.getElementById("reg-alert");
     if (!box) return;
     box.replaceChildren();
@@ -2785,7 +2799,7 @@ function renderDeployments(document, $, data, io) {
       for (const m of a.missing) {
         box.append(el("div", "own-verify-msg", `${name}: root ${m.root} has NOT approved the ${REG_EXPECTED[m.as]} ${m.delegate} in ${m.kind} ${m.registry}`));
       }
-      if (a.why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${a.why}`));
+      for (const w of a.why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${w}`));
     }
     if (box.childElementCount) {
       const link = el("a", null, "See the Root registry tab");
@@ -3118,14 +3132,15 @@ function renderDeployments(document, $, data, io) {
         return row;
       },
     );
-    if (!Array.isArray(n.expected)) {
-      slot.append(el("div", "own-verify own-verify-roll", `approvals not checked on ${chain}: ${n.recognition.why}`));
-    }
+    const unchecked = regUnchecked(n);
+    for (const w of unchecked) slot.append(el("div", "own-verify own-verify-roll", `approvals not checked on ${chain}: ${w}`));
     const missing = regMissing(n);
     section(
       `Missing root approvals — ${missing.length}`,
       missing,
-      "Root has approved every token-owner Safe and governance timelock in both registries.",
+      unchecked.length === 0
+        ? "Root has approved every token-owner Safe and governance timelock in both registries."
+        : "No all-clear: the approval check above was not completed.",
       (m) => {
         const row = el("div", "own-row reg-missing rbac-off");
         const ac = el("div", "bcn-detail");
