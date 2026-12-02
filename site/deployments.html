@@ -399,7 +399,7 @@ function renderDeployments(document, $, data, io) {
   let sink = panels.safe;
   // Every section the page renders in place of data goes through here, so none can fail quietly.
   let failures = 0;
-  const fail = (cls, text, panel = sink) => {
+  const sectionFailed = (cls, text, panel = sink) => {
     const tab = panel.dataset.tab;
     const n = el("div", `${cls} section-failed`, text);
     n.id = `failed-${tab}-${++failures}`;
@@ -728,7 +728,7 @@ function renderDeployments(document, $, data, io) {
       sink.append(sub);
       if (r.unavailable) {
         sink.append(
-          fail("own-verify own-verify-drift", `Registry reconciliation unavailable — ${r.reason}.`),
+          sectionFailed("own-verify own-verify-drift", `Registry reconciliation unavailable — ${r.reason}.`),
         );
         continue;
       }
@@ -773,7 +773,7 @@ function renderDeployments(document, $, data, io) {
     for (const r of Array.isArray(f) ? f : f ? [f] : []) {
       sink.append(el("h2", null, `Listing facts — ${r.network ?? "all chains"}`));
       if (r.unavailable) {
-        sink.append(fail("own-verify own-verify-drift", `Listing check unavailable — ${r.reason}.`));
+        sink.append(sectionFailed("own-verify own-verify-drift", `Listing check unavailable — ${r.reason}.`));
         continue;
       }
       const rows = Array.isArray(r.rows) ? r.rows : [];
@@ -2580,8 +2580,8 @@ function renderDeployments(document, $, data, io) {
     sink.append(el("h2", null, "Role changes — every grant and revoke, per network"));
     heldBox.append(el("h2", null, "Roles held — current roles, per address"));
     const off = (why) => {
-      sink.append(fail("rbac-empty", `Role history unavailable — ${why}.`));
-      heldBox.append(fail("rbac-empty", `Roles held unavailable — ${why}.`, panels.held));
+      sink.append(sectionFailed("rbac-empty", `Role history unavailable — ${why}.`));
+      heldBox.append(sectionFailed("rbac-empty", `Roles held unavailable — ${why}.`, panels.held));
       return Promise.resolve();
     };
     if (!r || typeof r !== "object") return off("this scan carries no RBAC subgraph location");
@@ -3234,7 +3234,7 @@ function renderDeployments(document, $, data, io) {
   const renderRegistry = (r, migrations, rbac) => {
     sink.append(el("h2", null, "Root registry — delegations and config changes, per network"));
     const off = (why) => {
-      sink.append(fail("rbac-empty", `Registry history unavailable — ${why}.`));
+      sink.append(sectionFailed("rbac-empty", `Registry history unavailable — ${why}.`));
       return Promise.resolve();
     };
     if (!r || typeof r !== "object") return off("this scan carries no subgraph location");
@@ -3327,7 +3327,7 @@ function renderDeployments(document, $, data, io) {
     if (!v || typeof v !== "object" || !Array.isArray(v.networks) || v.networks.length === 0) {
       const why =
         v && typeof v.unavailable === "string" ? v.unavailable : "the scan produced no migration data";
-      sink.append(fail("mig-empty", `Migrations unavailable — ${why}.`));
+      sink.append(sectionFailed("mig-empty", `Migrations unavailable — ${why}.`));
       return;
     }
     const str = (s) => (typeof s === "string" && s ? s : null);
@@ -3477,8 +3477,8 @@ function renderDeployments(document, $, data, io) {
   sink.append(el("h2", null, "Known owners"));
   if (!owners || !Array.isArray(owners.groups) || owners.groups.length === 0) {
     const why = owners?.unavailable === true ? owners.reason : "the scan produced no owner groups";
-    sink.append(fail("empty", `Owner data unavailable — ${why}.`));
-    panels.historical.append(fail("empty", `Owner data unavailable — ${why}.`, panels.historical));
+    sink.append(sectionFailed("empty", `Owner data unavailable — ${why}.`));
+    panels.historical.append(sectionFailed("empty", `Owner data unavailable — ${why}.`, panels.historical));
     // The grant map is parsed independently of the owner constants, so it can
     // still be readable when they are not — and it is the half of this page
     // that says who can move value.
