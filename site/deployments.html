@@ -2638,7 +2638,7 @@ function renderDeployments(document, $, data, io) {
     heldBox.append(...namesNotes());
     const repoName = `${r.org}/${r.repo}`;
     let ideal = null;
-    const idealNotes = () => {
+    const idealNotes = (panel) => {
       if (!ideal) return [el("div", "own-sub", `Reading ${repoName}'s ideal-roles.json…`)];
       if (!ideal.byNetwork) {
         return [
@@ -2646,6 +2646,7 @@ function renderDeployments(document, $, data, io) {
             "own-sub rbac-ideal-gap",
             `Discrepancies unknown — ${repoName}'s ideal-roles.json could not be read: ${ideal.unavailable}. ` +
               "None is marked, which is not the same as none.",
+            panel,
           ),
         ];
       }
@@ -2665,11 +2666,13 @@ function renderDeployments(document, $, data, io) {
         el("div", "own-sub rbac-ideal-gap", `Not checked: ideal-roles.json declares ${stray.join(", ")}, which the subgraph does not index.`),
       ];
     };
-    const idealBoxes = [el("div"), el("div")];
-    sink.append(idealBoxes[0]);
-    heldBox.append(idealBoxes[1]);
+    const idealBoxes = [
+      [el("div"), sink],
+      [el("div"), heldBox],
+    ];
+    for (const [box, panel] of idealBoxes) panel.append(box);
     const showIdeal = () => {
-      for (const box of idealBoxes) box.replaceChildren(...idealNotes());
+      for (const [box, panel] of idealBoxes) box.replaceChildren(...idealNotes(panel));
     };
     showIdeal();
     const heldSlot = el("div", "rbac-held-body");
