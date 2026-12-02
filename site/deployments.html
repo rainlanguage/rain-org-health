@@ -2791,15 +2791,20 @@ function renderDeployments(document, $, data, io) {
   const regAlerts = new Map();
   const regAlert = (net, n) => {
     const missing = Array.isArray(n.delegates) ? regMissing(n) : [];
-    regAlerts.set(net, { missing, why: regUnchecked(n) });
+    // No migration line means no root, so nothing is expected on this network.
+    if (Array.isArray(n.roots) && n.roots.length === 0) regAlerts.delete(net);
+    else regAlerts.set(net, { missing, why: regUnchecked(n) });
     const box = document.getElementById("reg-alert");
     if (!box) return;
     box.replaceChildren();
-    for (const [name, a] of regAlerts) {
-      for (const m of a.missing) {
+    const names = [...regAlerts.keys()].sort();
+    for (const name of names) {
+      for (const m of regAlerts.get(name).missing) {
         box.append(el("div", "own-verify-msg", `${name}: root ${m.root} has NOT approved the ${REG_EXPECTED[m.as]} ${m.delegate} in ${m.kind} ${m.registry}`));
       }
-      for (const w of a.why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${w}`));
+    }
+    for (const name of names) {
+      for (const w of regAlerts.get(name).why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${w}`));
     }
     if (box.childElementCount) {
       const link = el("a", null, "See the Root registry tab");
