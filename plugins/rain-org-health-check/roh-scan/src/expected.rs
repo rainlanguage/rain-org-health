@@ -671,6 +671,7 @@ mod tests {
     use serde_json::{json, Value};
 
     const FIXTURE: &str = include_str!("../testdata/expected-state.json");
+    const NO_RENAME_FIXTURE: &str = include_str!("../testdata/expected-state-no-rename.json");
 
     const ZERO: &str = "0x0000000000000000000000000000000000000000";
     const DEPLOYER: &str = "0xd64246e6b25F745f005E6233e050C9B879E660Dc";
@@ -1700,10 +1701,6 @@ mod tests {
             ("/chains/8453/beaconSetDeployer", "beaconSetDeployer"),
             ("/chains/8453/beacons", "beacons"),
             ("/chains/8453/beacons/0/codehash", "beacons[].codehash"),
-            (
-                "/chains/8453/beacons/1/renamedImplementation",
-                "beacons[].renamedImplementation",
-            ),
             ("/chains/8453/safe/owners", "safe.owners"),
             ("/chains/8453/safe/threshold", "safe.threshold"),
             ("/chains/8453/safe/proxyCodehashes", "safe.proxyCodehashes"),
@@ -1730,9 +1727,7 @@ mod tests {
             ),
             ("/chains/8453/zoltu", "zoltu"),
             ("/chains/8453/zoltu/0/key", "zoltu[].key"),
-            ("/chains/8453/renameMigration", "renameMigration"),
             ("/chains/8453/tokens", "tokens"),
-            ("/chains/8453/tokens/1/renamedName", "tokens[].renamedName"),
             ("/chains/8453/tokens/1/decimals", "tokens[].decimals"),
             (
                 "/chains/8453/tokens/1/receiptManager",
@@ -1747,6 +1742,191 @@ mod tests {
         ];
         for (at, field) in cases {
             assert_eq!(malformed(&without(at)), field, "{at}");
+        }
+    }
+
+    fn rename_keys(d: &Value, id: &str) -> Vec<(String, &'static str)> {
+        let c = format!("/chains/{id}");
+        let mut out = vec![(format!("{c}/renameMigration"), "renameMigration")];
+        for i in 0..d["chains"][id]["beacons"].as_array().unwrap().len() {
+            out.push((
+                format!("{c}/beacons/{i}/renamedImplementation"),
+                "beacons[].renamedImplementation",
+            ));
+        }
+        for i in 0..d["chains"][id]["tokens"].as_array().unwrap().len() {
+            for (key, field) in [
+                ("renamedName", "tokens[].renamedName"),
+                (
+                    "wrappedTokenVaultRenamedName",
+                    "tokens[].wrappedTokenVaultRenamedName",
+                ),
+                (
+                    "wrappedTokenVaultRenamedSymbol",
+                    "tokens[].wrappedTokenVaultRenamedSymbol",
+                ),
+            ] {
+                out.push((format!("{c}/tokens/{i}/{key}"), field));
+            }
+        }
+        out
+    }
+
+    fn without_renames(mut d: Value, id: &str) -> Value {
+        for (at, _) in rename_keys(&d, id) {
+            d = remove(d, &at);
+        }
+        d
+    }
+
+    fn insert(mut d: Value, at: &str, v: Value) -> Value {
+        let (parent, key) = at.rsplit_once('/').unwrap();
+        d.pointer_mut(parent)
+            .and_then(Value::as_object_mut)
+            .unwrap_or_else(|| panic!("no {parent}"))
+            .insert(key.to_string(), v);
+        d
+    }
+
+    #[test]
+    fn a_chain_with_no_rename_field_expects_no_rename_or_upgrade() {
+        let full = parse(&good().to_string()).unwrap();
+        let got = parse(&without_renames(good(), "8453").to_string()).unwrap();
+        let base = &got[0];
+        assert_eq!(base.rename_migration, None);
+        for b in &base.beacons {
+            assert_eq!(b.renamed_implementation, None, "{}", b.name);
+            assert_eq!(
+                b.expected_implementation(Some(true)),
+                Some(b.implementation.as_str()),
+                "{}",
+                b.name
+            );
+        }
+        let mut expected = full[0].clone();
+        expected.rename_migration = None;
+        for b in &mut expected.beacons {
+            b.renamed_implementation = None;
+        }
+        for t in &mut expected.tokens {
+            t.renamed_name = None;
+            t.wrapped_token_vault_renamed_name = None;
+            t.wrapped_token_vault_renamed_symbol = None;
+        }
+        assert_eq!(base, &expected);
+        assert_eq!(got[1], full[1]);
+    }
+
+    #[test]
+    fn a_chain_with_every_rename_field_reads_each_from_its_own_key() {
+        let impls: Vec<String> = (1..=4)
+            .map(|i| format!("0x{}", i.to_string().repeat(40)))
+            .collect();
+        let migration = format!("0x{}", "5".repeat(64));
+        let b = "/chains/8453";
+        let mut d = set(good(), &format!("{b}/renameMigration"), json!(migration));
+        for (i, imp) in impls.iter().enumerate() {
+            d = set(
+                d,
+                &format!("{b}/beacons/{i}/renamedImplementation"),
+                json!(imp),
+            );
+        }
+        for i in 0..2 {
+            d = set(
+                d,
+                &format!("{b}/tokens/{i}/renamedName"),
+                json!(format!("R{i}")),
+            );
+            d = set(
+                d,
+                &format!("{b}/tokens/{i}/wrappedTokenVaultRenamedName"),
+                json!(format!("WN{i}")),
+            );
+            d = set(
+                d,
+                &format!("{b}/tokens/{i}/wrappedTokenVaultRenamedSymbol"),
+                json!(format!("WS{i}")),
+            );
+        }
+        let got = parse(&d.to_string()).unwrap();
+        let base = &got[0];
+        assert_eq!(base.rename_migration.as_deref(), Some(migration.as_str()));
+        for (b, imp) in base.beacons.iter().zip(&impls) {
+            assert_eq!(b.renamed_implementation.as_deref(), Some(imp.as_str()));
+            assert_eq!(b.expected_implementation(Some(true)), Some(imp.as_str()));
+            assert_eq!(
+                b.expected_implementation(Some(false)),
+                Some(b.implementation.as_str())
+            );
+        }
+        for (i, t) in base.tokens.iter().enumerate() {
+            assert_eq!(
+                (
+                    t.renamed_name.as_deref(),
+                    t.wrapped_token_vault_renamed_name.as_deref(),
+                    t.wrapped_token_vault_renamed_symbol.as_deref(),
+                ),
+                (
+                    Some(format!("R{i}").as_str()),
+                    Some(format!("WN{i}").as_str()),
+                    Some(format!("WS{i}").as_str()),
+                )
+            );
+        }
+        assert_eq!(got[1], parse(&good().to_string()).unwrap()[1]);
+    }
+
+    /// A dropped rename key must never read as nothing pending.
+    #[test]
+    fn a_rename_field_missing_alone_is_a_partial_rename_naming_it() {
+        for id in ["1", "8453"] {
+            for (at, field) in rename_keys(&good(), id) {
+                assert_eq!(
+                    parse(&without(&at).to_string()),
+                    Err(ExpectedError::PartialRename {
+                        chain: id.into(),
+                        missing: field,
+                    }),
+                    "{at}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_rename_field_present_alone_is_a_partial_rename() {
+        let bare = without_renames(good(), "8453");
+        for (at, field) in rename_keys(&good(), "8453") {
+            let v = good().pointer(&at).unwrap().clone();
+            let missing = if field == "renameMigration" {
+                "beacons[].renamedImplementation"
+            } else {
+                "renameMigration"
+            };
+            assert_eq!(
+                parse(&insert(bare.clone(), &at, v).to_string()),
+                Err(ExpectedError::PartialRename {
+                    chain: "8453".into(),
+                    missing,
+                }),
+                "{at}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_present_but_malformed_rename_field_is_malformed() {
+        let bare = without_renames(good(), "8453");
+        for (at, field) in rename_keys(&good(), "8453") {
+            for v in [Value::Null, json!(""), json!(1), json!({})] {
+                assert_eq!(malformed(&with(&at, v.clone())), field, "{at} = {v}");
+                assert_eq!(
+                    malformed(&insert(bare.clone(), &at, v.clone())),
+                    field,
+                    "{at} = {v} alone"
+                );
+            }
         }
     }
 
@@ -1906,6 +2086,14 @@ mod tests {
             }
             .to_string(),
             "expected-state.json chain 8453 has a missing or malformed safe.owners"
+        );
+        assert_eq!(
+            ExpectedError::PartialRename {
+                chain: "8453".into(),
+                missing: "renameMigration"
+            }
+            .to_string(),
+            "expected-state.json chain 8453 has some rename fields but no renameMigration; they are all-or-nothing"
         );
     }
 
@@ -2216,6 +2404,39 @@ mod tests {
             ]
         );
         assert_eq!(eth.tokens[0].receipt_manager, ETH_MSTR.receipt_vault);
+    }
+
+    /// st0x.deploy main 805878600fb9265a769e6d1b5e6649759b6e5aa8, which emits
+    /// no rename key on any chain.
+    #[test]
+    fn parses_the_published_file_with_no_rename_pending() {
+        let got = parse(NO_RENAME_FIXTURE).unwrap();
+        assert_eq!(
+            got.iter().map(|c| c.chain_id).collect::<Vec<_>>(),
+            [8453, 1, 56, 999, 4663, 16661]
+        );
+        for c in &got {
+            assert_eq!(c.rename_migration, None, "{}", c.network);
+            assert!(
+                c.beacons.iter().all(|b| b.renamed_implementation.is_none()),
+                "{}",
+                c.network
+            );
+            assert!(!c.tokens.is_empty(), "{}", c.network);
+            for t in &c.tokens {
+                assert_eq!(
+                    (
+                        &t.renamed_name,
+                        &t.wrapped_token_vault_renamed_name,
+                        &t.wrapped_token_vault_renamed_symbol,
+                    ),
+                    (&None, &None, &None),
+                    "{} {}",
+                    c.network,
+                    t.underlying
+                );
+            }
+        }
     }
 
     #[test]
