@@ -3906,7 +3906,10 @@ mod tests {
             Some(serde_json::to_vec(&items).unwrap())
         };
         let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
-        assert_eq!(got, vec![Some("0xaa".to_string()), Some(calls[1].0.clone())]);
+        assert_eq!(
+            got,
+            vec![Some("0xaa".to_string()), Some(calls[1].0.clone())]
+        );
     }
 
     #[test]
