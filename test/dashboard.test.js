@@ -13676,7 +13676,7 @@ const regSectionEmpty = (s) =>
 const REG_NO_ALL_CLEAR =
   "No all-clear: the approval check above was not completed.";
 const regScanNotApproved = (net, role, delegate, kind, registry) =>
-  `${net}: root ${REG_ROOT_CHECKSUM} has NOT approved the ${role} ${delegate} in ${kind} ${registry}`;
+  `${net}: root ${REG_ROOT} has NOT approved the ${role} ${delegate} in ${kind} ${registry}`;
 // One scan network's section and banner: its gap boxes, its NOT APPROVED
 // count, its empty text, and the banner's whole line list.
 async function regScanAssert(f, data, net, { gaps, missing, empty, banner }) {
@@ -13735,14 +13735,14 @@ Deno.test("root registry: a timelock the scan reads as not approved on a network
         "governance timelock",
         RBAC_TL,
         "ConfigRegistry",
-        REG_CONFIG_DECLARED,
+        REG_CONFIG.id,
       ),
       regScanNotApproved(
         "zerog",
         "governance timelock",
         RBAC_TL,
         "MigrationRegistry",
-        REG_MIGRATION_DECLARED,
+        REG_MIGRATION.id,
       ),
       "approvals not checked on bsc: the scan did not read root's approvals on this chain",
     ],
@@ -13751,15 +13751,15 @@ Deno.test("root registry: a timelock the scan reads as not approved on a network
   const rows = collect(s, "reg-missing");
   for (
     const [i, [kind, registry]] of [
-      ["ConfigRegistry", REG_CONFIG_DECLARED],
-      ["MigrationRegistry", REG_MIGRATION_DECLARED],
+      ["ConfigRegistry", REG_CONFIG.id],
+      ["MigrationRegistry", REG_MIGRATION.id],
     ].entries()
   ) {
     const t = textOf(rows[i]);
     for (
       const want of [
         `${kind} ${registry}`,
-        REG_ROOT_CHECKSUM,
+        REG_ROOT,
         RBAC_TL,
         `approveUnscopedV5(${RBAC_TL}) to ${registry}`,
         "NOT APPROVED",
@@ -13772,7 +13772,7 @@ Deno.test("root registry: a timelock the scan reads as not approved on a network
 
 Deno.test("root registry: a scan read that is not true or false is not checked, never approved, and gives no all-clear", async () => {
   const gap =
-    `the read of the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG_DECLARED} failed`;
+    `the read of the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG.id} failed`;
   for (const bad of [null, undefined, "true", 1, "false", 0]) {
     const rows = regApprovalRows([true, bad, true, true]);
     if (bad === undefined) delete rows[1].approved;
@@ -13797,7 +13797,7 @@ Deno.test("root registry: a scan read that is not true or false is not checked, 
         "token-owner Safe",
         REG_SAFE,
         "ConfigRegistry",
-        REG_CONFIG_DECLARED,
+        REG_CONFIG.id,
       ),
       `approvals not checked on zerog: ${gap}`,
     ],
@@ -13907,7 +13907,7 @@ Deno.test("root registry: a scan that read only some of the four registry and ro
           "governance timelock",
           RBAC_TL,
           "ConfigRegistry",
-          REG_CONFIG_DECLARED,
+          REG_CONFIG.id,
         ),
         `approvals not checked on zerog: ${gap}`,
       ],
@@ -14029,14 +14029,14 @@ Deno.test("root registry: with the migration data unreadable, the scan's NOT APP
           "governance timelock",
           RBAC_TL,
           "ConfigRegistry",
-          REG_CONFIG_DECLARED,
+          REG_CONFIG.id,
         ),
         regScanNotApproved(
           "zerog",
           "governance timelock",
           RBAC_TL,
           "MigrationRegistry",
-          REG_MIGRATION_DECLARED,
+          REG_MIGRATION.id,
         ),
         regMigLine(REG_MIG_UNREAD),
         "approvals not checked on bsc: the scan did not read root's approvals on this chain",
@@ -14146,14 +14146,14 @@ Deno.test("root registry: with the registry subgraph unavailable, every migratio
           "governance timelock",
           RBAC_TL,
           "ConfigRegistry",
-          REG_CONFIG_DECLARED,
+          REG_CONFIG.id,
         ),
         regScanNotApproved(
           "zerog",
           "governance timelock",
           RBAC_TL,
           "MigrationRegistry",
-          REG_MIGRATION_DECLARED,
+          REG_MIGRATION.id,
         ),
       ],
     });
