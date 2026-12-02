@@ -15310,7 +15310,8 @@ Deno.test("deployments: a network Roles held could not read is a failed section 
   );
   const held = panelsByTab(box).held;
   assert(
-    heldNotes(held).every((n) => !n.classList.contains("section-failed")),
+    heldNotes(held).length === 2 &&
+      heldNotes(held).every((n) => !n.classList.contains("section-failed")),
     "a network still being read is not failed",
   );
   await done;
