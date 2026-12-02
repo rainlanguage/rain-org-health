@@ -4904,10 +4904,10 @@ Deno.test("deployments: an unreadable registry list or expected-state shows its 
     );
     const banners = collect(panels.contracts, "own-verify");
     assert(
-      banners.map((b) => b.textContent).join("|") ===
+      banners.map(textOf).join("|") ===
         "Registry reconciliation unavailable — no readable registry list at token-lists/robinhood.json.|Registry reconciliation unavailable — expected-state.json could not be fetched.",
       "each reason is stated and no counts are claimed: " +
-        banners.map((b) => b.textContent).join("|"),
+        banners.map(textOf).join("|"),
     );
     assert(
       banners.every((b) => b.className === "own-verify own-verify-drift"),
@@ -14817,7 +14817,7 @@ Deno.test("deployments: listing facts list only inconsistent rows and count unav
   assert(h.includes("Listing facts — all chains"), h.join(" | "));
   const banners = collect(panels.contracts, "own-verify").map((
     b,
-  ) => [b.className, b.textContent]);
+  ) => [b.className, textOf(b)]);
   const base = banners.find(([, t]) => t?.startsWith("1 inconsistent"));
   assert(base?.[0] === "own-verify own-verify-drift", JSON.stringify(banners));
   assert(
@@ -14890,15 +14890,21 @@ Deno.test("deployments: an inconsistent registry row shows the registry's value 
 
 // ---- pipeline.html: issue worklist (issue-pr-cron#348 `issueWorklist`) ----
 
-function worklistBox(hq) {
+function worklistPage(hq) {
   const box = makeEl("div");
+  box.id = "worklist";
+  const document = pageDocument(box);
   const $ = (id) => (id === "worklist" ? box : makeEl("div"));
   bind("pipeline.html", "renderWorklist", [
     "document",
     "$",
+    "sectionFailed",
     "WORKLIST_SIZE",
-  ], [stubDocument(), $, 20])(hq, WL_NOW);
-  return box;
+  ], [document, $, sectionAlert(document).sectionFailed, 20])(hq, WL_NOW);
+  return { box, document };
+}
+function worklistBox(hq) {
+  return worklistPage(hq).box;
 }
 
 const wlText = (n) => (n._text !== undefined ? n._text : textOf(n));
@@ -14966,11 +14972,35 @@ Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () =>
 });
 
 Deno.test("worklist: an absent issueWorklist says so instead of rendering an empty list", () => {
-  for (const hq of [null, {}, { issueWorklist: "x" }]) {
-    const box = worklistBox(hq);
+  for (const hq of [{}, { issueWorklist: "x" }]) {
+    const { box, document } = worklistPage(hq);
     assert(collect(box, "wl-row").length === 0, "no rows");
     assert(textOf(box).includes("no issueWorklist"), textOf(box));
+    assert(failedSections(box).length === 0, "an empty state, not a failure");
+    assertNoAlert(document.body, JSON.stringify(hq));
   }
+});
+
+Deno.test("worklist: a human-queue.json that could not be fetched is a failed section that raises the alert", () => {
+  const { box, document } = worklistPage(null);
+  assert(collect(box, "wl-row").length === 0, "no rows");
+  assert(
+    !textOf(box).includes("No worklist"),
+    "not shown as an empty worklist: " + textOf(box),
+  );
+  const [section] = failedSections(box);
+  assert(
+    failedSections(box).length === 1 &&
+      section._text ===
+        "Worklist unavailable — could not load human-queue.json.",
+    "the worklist says it could not be loaded: " + textOf(box),
+  );
+  assertRaisedAt(
+    document,
+    section,
+    "Worklist — could not load human-queue.json",
+    "failed fetch",
+  );
 });
 
 Deno.test("worklist: untrusted strings land as text and a non-GitHub url is not linked", () => {
@@ -15023,6 +15053,11 @@ function failedSections(root, out = []) {
     }
   }
   return out;
+}
+// What a failed section says: an own-verify banner's message span, else its text.
+function failedReason(n) {
+  const [msg] = collect(n, "own-verify-msg");
+  return msg ? textOf(msg) : n._text;
 }
 // The deployments tab a node sits in, and each tab's label on the page's sub-nav.
 const tabOfNode = (node) => {
@@ -15133,7 +15168,9 @@ Deno.test("deployments: every section that cannot be built raises one alert row 
     "every failed section is in a tab",
   );
   const want = failed
-    .map((n) => `${labels[tabOfNode(n)]} — ${n._text} -> #${tabOfNode(n)}`)
+    .map((n) =>
+      `${labels[tabOfNode(n)]} — ${failedReason(n)} -> #${tabOfNode(n)}`
+    )
     .sort();
   const got = alertLinks(box).map((a) => `${a.textContent} -> ${a.href}`)
     .sort();
@@ -15163,7 +15200,7 @@ Deno.test("deployments: a failed section keeps its reason in place", () => {
   const panels = panelsByTab(deploymentsRender(brokenDeployments()).box);
   for (const [tab, why] of BROKEN_DEPLOYMENTS_RAISED) {
     assert(
-      failedSections(panels[tab]).some((n) => n._text.includes(why)),
+      failedSections(panels[tab]).some((n) => failedReason(n).includes(why)),
       `${tab}: the section itself says ${why}`,
     );
   }
@@ -15203,7 +15240,7 @@ Deno.test("deployments: unread ideal roles raise the alert from Role changes and
     assert(
       failed.some((n) =>
         tabOfNode(n) === tab &&
-        n._text.includes("ideal-roles.json could not be read")
+        failedReason(n).includes("ideal-roles.json could not be read")
       ),
       tab + ": the section says ideal-roles.json could not be read",
     );
@@ -15225,7 +15262,7 @@ Deno.test("deployments: a page whose every section builds raises no alert", asyn
   await done;
   assert(
     failedSections(box).length === 0,
-    "no section failed: " + failedSections(box).map((n) => n._text).join(" | "),
+    "no section failed: " + failedSections(box).map(failedReason).join(" | "),
   );
   assertNoAlert(box, "healthy deployments");
 });
