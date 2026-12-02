@@ -476,8 +476,7 @@ function renderDeployments(document, $, data, io) {
     if (b.unavailable || !Array.isArray(b.beacons) || b.beacons.length === 0) {
       sink.append(el("h2", null, `Beacons — ${b.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `Beacon data unavailable — ${b.reason ?? "the scan produced no beacons for this chain"}${b.rpcHost ? ` (via ${b.rpcHost})` : ""}.`,
         ),
@@ -572,8 +571,7 @@ function renderDeployments(document, $, data, io) {
     if (f.unavailable || !Array.isArray(f.rows) || f.rows.length === 0) {
       sink.append(el("h2", null, `${title} — ${f.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `${title} data unavailable — ${f.reason ?? "the scan produced no rows for this chain"}${f.rpcHost ? ` (via ${f.rpcHost})` : ""}.`,
         ),
@@ -653,8 +651,7 @@ function renderDeployments(document, $, data, io) {
     if (f.unavailable || !Array.isArray(f.rows) || f.rows.length === 0) {
       sink.append(el("h2", null, `Explorer verification — ${f.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `Explorer verification unavailable — ${f.reason ?? "the scan produced no contracts for this chain"}.`,
         ),
@@ -805,8 +802,7 @@ function renderDeployments(document, $, data, io) {
     if (f.unavailable || !Array.isArray(f.facts) || f.facts.length === 0) {
       sink.append(el("h2", null, `Safe — ${f.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `Safe data unavailable — ${f.reason ?? "the scan produced no Safe facts for this chain"}${f.rpcHost ? ` (via ${f.rpcHost})` : ""}.`,
         ),
@@ -935,7 +931,7 @@ function renderDeployments(document, $, data, io) {
       const why = v && typeof v.error === "string" && v.error
         ? v.error
         : "the scan read no receipt vaults";
-      sink.append(vaultBanner("error", `Receipt vaults unavailable — ${why}.`));
+      sink.append(sectionFailed("own-verify own-verify-error", `Receipt vaults unavailable — ${why}.`));
       return;
     }
     const sub = el("div", "own-sub");
@@ -2646,8 +2642,7 @@ function renderDeployments(document, $, data, io) {
       if (!ideal) return [el("div", "own-sub", `Reading ${repoName}'s ideal-roles.json…`)];
       if (!ideal.byNetwork) {
         return [
-          el(
-            "div",
+          sectionFailed(
             "own-sub rbac-ideal-gap",
             `Discrepancies unknown — ${repoName}'s ideal-roles.json could not be read: ${ideal.unavailable}. ` +
               "None is marked, which is not the same as none.",
