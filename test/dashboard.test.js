@@ -13933,11 +13933,21 @@ Deno.test("root registry: an absent, unreadable or empty registry location says 
     ),
     why,
   );
+  for (
+    const networks of [undefined, null, "base", 5, { base: regUrl("base") }]
+  ) {
+    const t = await off(regDoc(networks), true);
+    assert(
+      t.includes(
+        "Registry history unavailable — the scan's subgraph location carries no network list.",
+      ),
+      String(networks) + ": " + t,
+    );
+  }
   const empty = await off(regDoc([]), true);
   assert(
-    empty.includes(
-      "Registry history unavailable — the subgraph declares no networks.",
-    ),
+    empty.includes("The subgraph declares no networks.") &&
+      !empty.includes("Registry history unavailable"),
     empty,
   );
 });
@@ -16239,5 +16249,318 @@ Deno.test("section alert: every page with a script loads the shared helper first
     .map(textOf).join("");
   for (const rule of [".section-failed {", ".section-alert {"]) {
     assert(css.includes(rule), rule + " is styled: " + css);
+  }
+});
+
+// ---- section alert: failed reads that showed as notes or empty states ----
+
+Deno.test("deployments: an executor a failed role read leaves unknown is a failed section raised from Role changes; a read one is not", async () => {
+  const why =
+    "executor unknown — the role read failed, so who can execute it is not known";
+  const { box, done } = deploymentsRender(
+    rbacData([rbacNet()]),
+    tlReadyFake({ raw: { roleHolders: { errors: [{ message: "boom" }] } } })
+      .io,
+  );
+  await done;
+  await mutationsDelivered();
+  const rbac = panelsByTab(box).rbac;
+  const lines = execLine(readyCard(rbac));
+  assert(
+    lines.length === 1 && textOf(lines[0]) === why &&
+      lines[0].classList.contains("section-failed"),
+    "the executor line is the failed section: " + lines.map(textOf).join(" | "),
+  );
+  const row = `${tabLabels(box).rbac} — ${why}`;
+  const links = alertLinks(box).filter((a) => a.textContent === row);
+  assert(
+    links.length === 1 && links[0].href === "#rbac",
+    "raised once from Role changes: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+  assert(rbac.classList.contains("tab-hidden"), "Role changes starts closed");
+  links[0].click();
+  assert(
+    !rbac.classList.contains("tab-hidden") && lines[0]._scrolled === 1,
+    "the row opens Role changes at the executor line",
+  );
+  const read = deploymentsRender(rbacData([rbacNet()]), tlReadyFake().io);
+  await read.done;
+  await mutationsDelivered();
+  const [ok] = execLine(readyCard(panelsByTab(read.box).rbac));
+  assert(
+    textOf(ok).includes("anyone can execute it") &&
+      !ok.classList.contains("section-failed"),
+    "a read executor is not failed: " + textOf(ok),
+  );
+  assert(
+    !alertLinks(read.box).some((a) => a.textContent.includes("execut")),
+    "and raises nothing: " +
+      alertLinks(read.box).map((a) => a.textContent).join(" | "),
+  );
+});
+
+// The whole deployments page over regFake's indexes, with `setup` applied.
+async function regPage(setup) {
+  const f = regFake();
+  const data = regData();
+  setup(f, data);
+  const { box, done } = deploymentsRender(data, f.io);
+  await done;
+  await mutationsDelivered();
+  return {
+    box,
+    notes: collect(collect(regTab(box), "rbac-net")[0], "rbac-ideal-gap"),
+  };
+}
+
+Deno.test("root registry: delegate recognition that was not checked is a failed section raised from Root registry", async () => {
+  for (
+    const [why, setup] of [
+      [
+        "this scan carries no RBAC subgraph location",
+        (_f, data) => delete data.deploymentRbac,
+      ],
+      [
+        "the RBAC subgraph does not index this network",
+        (_f, data) => data.deploymentRbac.networks = [],
+      ],
+      [
+        "the RBAC index read failed: indexer down",
+        (f) => f.rbac.meta = { errors: [{ message: "indexer down" }] },
+      ],
+    ]
+  ) {
+    const { box, notes } = await regPage(setup);
+    const text =
+      `Delegate recognition was not checked on this network — ${why}.`;
+    assert(
+      notes.length === 1 && textOf(notes[0]) === text &&
+        notes[0].classList.contains("section-failed"),
+      why + ": the note is the failed section: " +
+        notes.map(textOf).join(" | "),
+    );
+    const row = `${tabLabels(box).registry} — ${text}`;
+    const links = alertLinks(box).filter((a) => a.textContent === row);
+    assert(
+      links.length === 1 && links[0].href === "#registry",
+      why + ": raised once from Root registry: " +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+    const reg = regTab(box);
+    assert(reg.classList.contains("tab-hidden"), why + ": starts closed");
+    links[0].click();
+    assert(
+      !reg.classList.contains("tab-hidden") && notes[0]._scrolled === 1,
+      why + ": the row opens Root registry at the note",
+    );
+  }
+});
+
+Deno.test("root registry: checked delegate recognition raises nothing, even when it recognises no delegate", async () => {
+  for (
+    const [what, setup, want] of [
+      ["recognised", () => {}, []],
+      ["none recognised", (f) => f.rbac.rows.contracts = [], [
+        "The RBAC index holds no token-owner Safe or governance timelock on this network, so no delegate is recognised.",
+      ]],
+    ]
+  ) {
+    const { box, notes } = await regPage(setup);
+    assert(
+      notes.map(textOf).join(" | ") === want.join(" | "),
+      what + ": " + notes.map(textOf).join(" | "),
+    );
+    assert(
+      failedSections(regTab(box)).length === 0,
+      what + ": nothing on Root registry failed",
+    );
+    assert(
+      !alertLinks(box).some((a) =>
+        a.textContent.startsWith(tabLabels(box).registry + " — ")
+      ),
+      what + ": nothing raised from Root registry: " +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+  }
+});
+
+// Role changes, Roles held and Root registry, with both subgraph locations
+// carrying `networks`.
+async function subgraphTabs(networks) {
+  const f = regFake();
+  const data = regData();
+  data.deploymentRbac = { ...data.deploymentRbac, networks };
+  data.deploymentRegistry = { ...data.deploymentRegistry, networks };
+  const { box, done } = deploymentsRender(data, f.io);
+  await done;
+  await mutationsDelivered();
+  return { f, box, panels: panelsByTab(box), labels: tabLabels(box) };
+}
+const SUBGRAPH_TABS = [
+  ["rbac", "Role history unavailable"],
+  ["held", "Roles held unavailable"],
+  ["registry", "Registry history unavailable"],
+];
+
+Deno.test("deployments: a subgraph declaring no networks is the same empty state on Role changes, Roles held and Root registry, and raises nothing", async () => {
+  const { f, box, panels, labels } = await subgraphTabs([]);
+  const shown = SUBGRAPH_TABS.map(([tab]) => {
+    const empties = collect(panels[tab], "rbac-empty");
+    assert(
+      empties.length === 1,
+      tab + ": one empty state: " + empties.map(textOf).join(" | "),
+    );
+    assert(
+      failedSections(panels[tab]).length === 0,
+      tab + ": not a failed section",
+    );
+    assert(
+      !alertLinks(box).some((a) =>
+        a.textContent.startsWith(labels[tab] + " — ")
+      ),
+      tab + ": nothing raised: " +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+    return `${empties[0].className}: ${textOf(empties[0])}`;
+  });
+  assert(
+    shown.every((s) => s === "rbac-empty: The subgraph declares no networks."),
+    "the same empty state on every tab: " + shown.join(" | "),
+  );
+  assert(
+    f.seen.length === 0 && f.rbac.seen.length === 0,
+    "no index read: " + (f.seen.length + f.rbac.seen.length),
+  );
+});
+
+Deno.test("deployments: a subgraph location with no network list is a failed section raised from Role changes, Roles held and Root registry", async () => {
+  for (
+    const networks of [undefined, null, "mainnet", 5, { mainnet: RBAC_URL }]
+  ) {
+    const { f, box, panels, labels } = await subgraphTabs(networks);
+    for (const [tab, head] of SUBGRAPH_TABS) {
+      const why =
+        `${head} — the scan's subgraph location carries no network list.`;
+      const failed = failedSections(panels[tab]);
+      assert(
+        failed.length === 1 && failedReason(failed[0]) === why,
+        `${String(networks)} on ${tab}: ` +
+          failed.map(failedReason).join(" | "),
+      );
+      assert(
+        alertLinks(box).filter((a) =>
+          a.textContent === `${labels[tab]} — ${why}` && a.href === "#" + tab
+        ).length === 1,
+        `${String(networks)}: raised from ${tab}: ` +
+          alertLinks(box).map((a) => a.textContent).join(" | "),
+      );
+      assert(
+        !textOf(panels[tab]).includes("declares no networks"),
+        `${String(networks)} on ${tab}: never the empty state`,
+      );
+    }
+    assert(
+      f.seen.length === 0 && f.rbac.seen.length === 0,
+      String(networks) + ": no index read",
+    );
+  }
+});
+
+Deno.test("metrics: a runs.jsonl with no readable line is a failed load raised on the chart, never 'none yet'", async () => {
+  for (
+    const [what, body] of [
+      ["an HTML page", "<!doctype html>\n<html><body>busy</body></html>\n"],
+      ["one truncated line", '{"role":"producer","start'],
+      ["lines of garbage", "not json\n\nnor this\n"],
+    ]
+  ) {
+    const p = await metricsLoadPage(answers(body));
+    assert(
+      p.empty.textContent === PM_FAILED && p.drawn.length === 0,
+      what + ": the chart says it could not load and nothing renders: " +
+        p.empty.textContent,
+    );
+    assertRaisedAt(p.document, p.empty, PM_FAILED, what);
+  }
+});
+
+Deno.test("metrics: a runs.jsonl that reads with no producer run is 'none yet' and raises nothing", async () => {
+  for (
+    const [what, body] of [
+      ["an empty file", ""],
+      ["blank lines", "\n  \n\n"],
+      ["readable lines, none a producer run", jsonl({ role: "vetter" })],
+    ]
+  ) {
+    const p = await metricsLoadPage(answers(body));
+    assert(
+      String(p.empty.textContent).startsWith("No producer runs recorded yet"),
+      what + ": " + p.empty.textContent,
+    );
+    assert(
+      failedSections(p.document.body).length === 0,
+      what + ": not a failure",
+    );
+    assertNoAlert(p.document.body, what);
+  }
+  const p = await metricsLoadPage(answers(jsonl(RUN_SPLIT) + "not json\n"));
+  assert(
+    p.drawn.includes("chart"),
+    "an unreadable line beside a readable one still charts: " + p.drawn.join(),
+  );
+  assertNoAlert(p.document.body, "one unreadable line among readable ones");
+});
+
+// audit.html's renderGraph over a page holding #graph and its #graphempty.
+async function auditGraphPage(data) {
+  const graphempty = makeEl("div");
+  graphempty.className = "empty";
+  graphempty.id = "graphempty";
+  graphempty.textContent = "loading dependency graph…";
+  const graph = makeEl("div");
+  graph.id = "graph";
+  graph.append(graphempty);
+  const page = metaPage(graph);
+  await bind("audit.html", "renderGraph", ["data", "$", "sectionFailed"], [
+    data,
+    page.$,
+    page.sectionFailed,
+  ])();
+  await mutationsDelivered();
+  return { ...page, graph, graphempty };
+}
+
+Deno.test("audit: a graph the scan left out raises the alert with the scan's reason", async () => {
+  for (
+    const why of [
+      "a partial scan drops edges to unscanned repos, which would report falsely clear ground",
+      'package "dup-pkg" is published by alpha and beta — every edge for it would target an arbitrary one',
+      XSS_IMG,
+    ]
+  ) {
+    const p = await auditGraphPage({
+      ...AUDIT_OK,
+      auditGraph: null,
+      auditGraphOmitted: why,
+    });
+    const msg = `No dependency graph — the scan left it out: ${why}.`;
+    assert(p.graphempty.textContent === msg, why + ": " + textOf(p.graph));
+    assert(tags(p.graph, "img").length === 0, why + ": the reason is text");
+    assertRaisedAt(p.document, p.graphempty, msg, why);
+  }
+});
+
+Deno.test("audit: a scan that carries no graph and no omission says none yet and raises nothing", async () => {
+  for (const [what, omitted] of [["null", null], ["absent", undefined]]) {
+    const data = { ...AUDIT_OK, auditGraph: null, auditGraphOmitted: omitted };
+    if (omitted === undefined) delete data.auditGraphOmitted;
+    const p = await auditGraphPage(data);
+    assert(
+      p.graphempty.textContent === "No dependency graph in health.json yet.",
+      what + ": " + textOf(p.graph),
+    );
+    assert(failedSections(p.document.body).length === 0, what + ": not failed");
+    assertNoAlert(p.document.body, what);
   }
 });
