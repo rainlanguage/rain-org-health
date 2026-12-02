@@ -94,18 +94,18 @@ pub struct ExpectedZoltu {
     pub code: ExpectedCode,
 }
 
-/// Each `renamed_*` applies once the chain records `rename_migration`.
+/// Each `renamed_*` applies once the chain records `rename_migration`; `None` keeps the pre-rename value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpectedToken {
     pub underlying: String,
     pub name: String,
-    pub renamed_name: String,
+    pub renamed_name: Option<String>,
     pub symbol: String,
     pub decimals: u64,
     pub wrapped_token_vault_name: String,
-    pub wrapped_token_vault_renamed_name: String,
+    pub wrapped_token_vault_renamed_name: Option<String>,
     pub wrapped_token_vault_symbol: String,
-    pub wrapped_token_vault_renamed_symbol: String,
+    pub wrapped_token_vault_renamed_symbol: Option<String>,
     pub wrapped_token_vault_decimals: u64,
     pub receipt_vault: String,
     pub receipt: String,
@@ -139,7 +139,8 @@ pub struct ExpectedChain {
     pub authoriser: ExpectedCode,
     pub eu_authoriser: ExpectedCode,
     pub zoltu: Vec<ExpectedZoltu>,
-    pub rename_migration: String,
+    /// `None` when no rename is pending.
+    pub rename_migration: Option<String>,
     /// tQSEP, present exactly on the reference network.
     pub qsep: Option<ExpectedQsep>,
     /// In file order.
@@ -410,7 +411,10 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let rename_migration = f.codehash(&c["renameMigration"], "renameMigration")?;
+        let rename_migration = c
+            .get("renameMigration")
+            .map(|r| f.codehash(r, "renameMigration"))
+            .transpose()?;
         let text = |v: &serde_json::Value, field: &'static str| {
             v.as_str()
                 .filter(|s| !s.is_empty())
@@ -426,7 +430,10 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 Ok(ExpectedToken {
                     underlying: text(&t["underlying"], "tokens[].underlying")?,
                     name: text(&t["name"], "tokens[].name")?,
-                    renamed_name: text(&t["renamedName"], "tokens[].renamedName")?,
+                    renamed_name: t
+                        .get("renamedName")
+                        .map(|v| text(v, "tokens[].renamedName"))
+                        .transpose()?,
                     symbol: text(&t["symbol"], "tokens[].symbol")?,
                     decimals: t["decimals"]
                         .as_u64()
@@ -435,18 +442,18 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                         &t["wrappedTokenVaultName"],
                         "tokens[].wrappedTokenVaultName",
                     )?,
-                    wrapped_token_vault_renamed_name: text(
-                        &t["wrappedTokenVaultRenamedName"],
-                        "tokens[].wrappedTokenVaultRenamedName",
-                    )?,
+                    wrapped_token_vault_renamed_name: t
+                        .get("wrappedTokenVaultRenamedName")
+                        .map(|v| text(v, "tokens[].wrappedTokenVaultRenamedName"))
+                        .transpose()?,
                     wrapped_token_vault_symbol: text(
                         &t["wrappedTokenVaultSymbol"],
                         "tokens[].wrappedTokenVaultSymbol",
                     )?,
-                    wrapped_token_vault_renamed_symbol: text(
-                        &t["wrappedTokenVaultRenamedSymbol"],
-                        "tokens[].wrappedTokenVaultRenamedSymbol",
-                    )?,
+                    wrapped_token_vault_renamed_symbol: t
+                        .get("wrappedTokenVaultRenamedSymbol")
+                        .map(|v| text(v, "tokens[].wrappedTokenVaultRenamedSymbol"))
+                        .transpose()?,
                     wrapped_token_vault_decimals: t["wrappedTokenVaultDecimals"]
                         .as_u64()
                         .ok_or_else(|| f.bad("tokens[].wrappedTokenVaultDecimals"))?,
@@ -1128,7 +1135,7 @@ mod tests {
                     .into(),
             }
         );
-        assert_eq!(base.rename_migration, RENAME);
+        assert_eq!(base.rename_migration.as_deref(), Some(RENAME));
     }
 
     #[test]
@@ -1147,13 +1154,13 @@ mod tests {
             ExpectedToken {
                 underlying: "MSTR".into(),
                 name: "MicroStrategy Incorporated ST0x".into(),
-                renamed_name: "Strategy Inc (ST0x)".into(),
+                renamed_name: Some("Strategy Inc (ST0x)".into()),
                 symbol: "tMSTR".into(),
                 decimals: 18,
                 wrapped_token_vault_name: "Wrapped MicroStrategy Incorporated ST0x".into(),
-                wrapped_token_vault_renamed_name: "Strategy Inc (ST0x)".into(),
+                wrapped_token_vault_renamed_name: Some("Strategy Inc (ST0x)".into()),
                 wrapped_token_vault_symbol: "wtMSTR".into(),
-                wrapped_token_vault_renamed_symbol: "MSTRs".into(),
+                wrapped_token_vault_renamed_symbol: Some("MSTRs".into()),
                 wrapped_token_vault_decimals: 18,
                 receipt_vault: BASE_MSTR.receipt_vault.into(),
                 receipt: BASE_MSTR.receipt.into(),
