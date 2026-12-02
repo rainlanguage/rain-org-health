@@ -399,7 +399,10 @@ function renderDeployments(document, $, data, io) {
   let failures = 0;
   const sectionFailed = (cls, text, panel = sink) => {
     const tab = panel.dataset.tab;
-    const n = el("div", cls, text);
+    // An own-verify banner's glyph and weight hang off its message span.
+    const verify = /\bown-verify\b/.test(cls);
+    const n = verify ? el("div", cls) : el("div", cls, text);
+    if (verify) n.append(el("span", "own-verify-msg", text));
     n.id = `failed-${tab}-${++failures}`;
     return globalThis.sectionFailed(n, `${TABS.find(([t]) => t === tab)[1]} — ${text}`, {
       href: `#${tab}`,
