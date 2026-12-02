@@ -1062,7 +1062,7 @@ async function loadMetrics() {
     ({ runs, skips } = pmPartition(pmRecords(await res.text())));
   } catch (e) {
     const msg = "could not load run metrics (metrics/runs.jsonl)";
-    sectionFailed(empty || document.createElement("div"), msg).textContent = msg;
+    sectionFailed(empty, msg).textContent = msg;
     return;
   }
   pmRuns = runs;
