@@ -532,6 +532,34 @@ mod tests {
         );
     }
 
+    /// From `cast calldata "approvedUnscopedV5(address,address)" <root> <timelock>`.
+    #[test]
+    fn approved_unscoped_v5_calldata_encodes_account_then_delegate() {
+        let root = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
+        let timelock = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+        assert_eq!(
+            approved_unscoped_v5_calldata(root, timelock).unwrap(),
+            "0x879530c5\
+             0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
+             000000000000000000000000831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b"
+        );
+        assert_eq!(approved_unscoped_v5_calldata("root", timelock), None);
+        assert_eq!(approved_unscoped_v5_calldata(root, "0xdeadbeef"), None);
+        assert_eq!(approved_unscoped_v5_calldata(root, ""), None);
+    }
+
+    #[test]
+    fn decode_bool_reads_true_and_false_and_nothing_empty_or_short() {
+        let word = |last: &str| format!("0x{}{last}", "00".repeat(31));
+        assert_eq!(decode_bool(&word("01")), Some(true));
+        assert_eq!(decode_bool(&word("00")), Some(false));
+        assert_eq!(decode_bool("0x"), None);
+        assert_eq!(decode_bool(""), None);
+        assert_eq!(decode_bool(&format!("0x{}", "00".repeat(31))), None);
+        assert_eq!(decode_bool("0x01"), None);
+        assert_eq!(decode_bool("0xzz"), None);
+    }
+
     #[test]
     fn decode_word_reads_a_bytes32_return_lowercased_and_nothing_shorter() {
         assert_eq!(
