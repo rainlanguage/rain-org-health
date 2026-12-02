@@ -173,6 +173,7 @@ pub enum ExpectedError {
     UnsupportedVersion(Option<u64>),
     NoChains,
     Malformed { chain: String, field: &'static str },
+    PartialRename { chain: String, missing: &'static str },
 }
 
 impl std::fmt::Display for ExpectedError {
@@ -189,6 +190,10 @@ impl std::fmt::Display for ExpectedError {
             ExpectedError::Malformed { chain, field } => write!(
                 f,
                 "{EXPECTED_STATE_PATH} chain {chain} has a missing or malformed {field}"
+            ),
+            ExpectedError::PartialRename { chain, missing } => write!(
+                f,
+                "{EXPECTED_STATE_PATH} chain {chain} has some rename fields but no {missing}; they are all-or-nothing"
             ),
         }
     }
@@ -492,6 +497,39 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // All-or-nothing, so a dropped rename field can never read as nothing pending.
+        let rename_fields: Vec<(&'static str, bool)> =
+            std::iter::once(("renameMigration", rename_migration.is_some()))
+                .chain(beacons.iter().map(|b| {
+                    (
+                        "beacons[].renamedImplementation",
+                        b.renamed_implementation.is_some(),
+                    )
+                }))
+                .chain(tokens.iter().flat_map(|t| {
+                    [
+                        ("tokens[].renamedName", t.renamed_name.is_some()),
+                        (
+                            "tokens[].wrappedTokenVaultRenamedName",
+                            t.wrapped_token_vault_renamed_name.is_some(),
+                        ),
+                        (
+                            "tokens[].wrappedTokenVaultRenamedSymbol",
+                            t.wrapped_token_vault_renamed_symbol.is_some(),
+                        ),
+                    ]
+                }))
+                .collect();
+        let pending = rename_fields.iter().any(|(_, present)| *present);
+        if let Some(&(missing, _)) = rename_fields
+            .iter()
+            .find(|(_, present)| pending && !present)
+        {
+            return Err(ExpectedError::PartialRename {
+                chain: key.to_string(),
+                missing,
+            });
+        }
         let qsep = match (network == REFERENCE_NETWORK, &c["qsep"]) {
             (false, serde_json::Value::Null) => None,
             (false, _) => return Err(f.bad("qsep")),
