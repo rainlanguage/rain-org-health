@@ -259,6 +259,9 @@ const BSC_RPCS: &[&str] = &[
     "https://bsc-dataseed1.binance.org",
 ];
 
+/// 0G mainnet's public endpoint (chainId 0x4115 = 16661).
+const ZEROG_RPCS: &[&str] = &["https://evmrpc.0g.ai"];
+
 /// The chains the scan reads production state from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Chain {
@@ -267,6 +270,7 @@ enum Chain {
     HyperEvm,
     Robinhood,
     Bsc,
+    ZeroG,
 }
 
 impl Chain {
@@ -277,6 +281,7 @@ impl Chain {
             Chain::HyperEvm => HYPEREVM_RPCS,
             Chain::Robinhood => ROBINHOOD_RPCS,
             Chain::Bsc => BSC_RPCS,
+            Chain::ZeroG => ZEROG_RPCS,
         }
     }
 
@@ -289,6 +294,7 @@ impl Chain {
             Chain::HyperEvm => "rpc.hyperliquid.xyz/evm",
             Chain::Robinhood => "rpc.mainnet.chain.robinhood.com",
             Chain::Bsc => "bsc-dataseed.bnbchain.org",
+            Chain::ZeroG => "evmrpc.0g.ai",
         }
     }
 
@@ -306,6 +312,7 @@ impl Chain {
             "hyperevm" => Some(Chain::HyperEvm),
             "robinhood" => Some(Chain::Robinhood),
             "bsc" => Some(Chain::Bsc),
+            "zerog" => Some(Chain::ZeroG),
             _ => None,
         }
     }
@@ -3950,6 +3957,7 @@ mod tests {
             Chain::HyperEvm,
             Chain::Robinhood,
             Chain::Bsc,
+            Chain::ZeroG,
         ];
         let mut hosts = std::collections::HashSet::new();
         let mut firsts = std::collections::HashSet::new();
