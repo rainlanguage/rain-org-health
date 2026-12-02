@@ -2592,7 +2592,9 @@ function renderDeployments(document, $, data, io) {
         "changes. Addresses with a role to grant or one not expected first, then unrecognised holders, then pinned addresses that hold a role, then pinned addresses that hold none.",
     );
     heldBox.append(heldSub);
-    const nets = Array.isArray(r.networks) ? r.networks : [];
+    if (!Array.isArray(r.networks)) return off("the scan's subgraph location carries no network list");
+    const nets = r.networks;
+    // The scan read networks.json and it has no keys: nothing to read, not a failed read.
     if (nets.length === 0) {
       sink.append(el("div", "rbac-empty", "The subgraph declares no networks."));
       heldBox.append(el("div", "rbac-empty", "The subgraph declares no networks."));
@@ -3253,8 +3255,12 @@ function renderDeployments(document, $, data, io) {
       if (typeof m.endpoint !== "string" || !m.endpoint.startsWith("https://")) return { why: "the scan gave no https endpoint for the RBAC index" };
       return { endpoint: m.endpoint };
     };
-    const nets = Array.isArray(r.networks) ? r.networks : [];
-    if (nets.length === 0) return off("the subgraph declares no networks");
+    if (!Array.isArray(r.networks)) return off("the scan's subgraph location carries no network list");
+    const nets = r.networks;
+    if (nets.length === 0) {
+      sink.append(el("div", "rbac-empty", "The subgraph declares no networks."));
+      return Promise.resolve();
+    }
     const labels = {};
     const g = migrations && typeof migrations === "object" ? migrations.genesis : null;
     const genesis = typeof g === "string" && /^0x[0-9a-fA-F]{64}$/.test(g) ? g.toLowerCase() : null;
