@@ -41,6 +41,7 @@ function makeEl(tag) {
     children: [],
     style: {},
     dataset: {},
+    hidden: false,
     classList: {
       _s: new Set(),
       add(c) {
@@ -76,6 +77,12 @@ function makeEl(tag) {
     },
     append(...ns) {
       for (const n of ns) el._adopt(n);
+    },
+    prepend(...ns) {
+      const rest = el.children;
+      el.children = [];
+      for (const n of ns) el._adopt(n);
+      el.children.push(...rest);
     },
     appendChild(n) {
       el._adopt(n);
@@ -123,6 +130,10 @@ function makeEl(tag) {
     getBoundingClientRect() {
       return el._rect;
     },
+    _scrolled: 0,
+    scrollIntoView() {
+      el._scrolled++;
+    },
     addEventListener(type, fn) {
       (el._ev[type] = el._ev[type] || []).push(fn);
     },
@@ -152,7 +163,7 @@ function makeEl(tag) {
 // the header is the function's own close).
 function extractFn(script, name) {
   const re = new RegExp(
-    "^function " + name + "\\([^)]*\\)[\\s\\S]*?^\\}$",
+    "^(?:async )?function " + name + "\\([^)]*\\)[\\s\\S]*?^\\}$",
     "m",
   );
   const m = re.exec(script);
@@ -219,22 +230,78 @@ function stubDocument() {
   };
 }
 
+// A whole page: <head>, and a <body> holding `nodes`, searched by id the way the
+// real document is.
+function pageDocument(...nodes) {
+  const head = makeEl("head");
+  const body = makeEl("body");
+  body.append(...nodes);
+  return {
+    ...stubDocument(),
+    createTextNode: (t) => t,
+    head,
+    body,
+    getElementById: (id) => body.querySelector("#" + id),
+    querySelector: (sel) => body.querySelector(sel),
+  };
+}
+
+// Every page loads site/section-alert.js as a classic script ahead of its module,
+// which installs `sectionFailed` on the page's global. Run the shipped file
+// against `document` and return the global it installed into.
+const SECTION_ALERT_JS = Deno.readTextFileSync(
+  new URL("../site/section-alert.js", import.meta.url),
+);
+function sectionAlert(document) {
+  const global = {};
+  new Function("document", "globalThis", SECTION_ALERT_JS)(document, global);
+  return global;
+}
+
+// The page's #section-alert under `root`, and the links it lists.
+function alertBox(root) {
+  return root.querySelector("#section-alert");
+}
+function alertLinks(root) {
+  const box = alertBox(root);
+  return box ? collect(box, "section-alert-link") : [];
+}
+// A page raising nothing: no alert, or one still hidden and empty.
+function assertNoAlert(root, what) {
+  const box = alertBox(root);
+  assert(
+    !box || (box.hidden === true && alertLinks(root).length === 0),
+    what + ": no section alert, got " +
+      alertLinks(root).map((a) => a.textContent).join(" | "),
+  );
+}
+
 // Instantiate one extracted render function bound to a stub document/$ (+ data).
 function bind(file, name, params, values) {
   const src = extractFn(pageScript(file), name);
   return new Function(...params, src + "\nreturn " + name + ";")(...values);
 }
 
-function auditBox(data) {
+function auditPage(data) {
   const box = makeEl("div");
-  const document = { createElement: (t) => makeEl(t) };
+  box.id = "audit";
+  const document = pageDocument(box);
   const $ = (id) => (id === "audit" ? box : makeEl("div"));
-  bind("audit.html", "renderAudit", ["document", "$", "data"], [
-    document,
-    $,
-    data,
-  ])();
-  return box;
+  bind(
+    "audit.html",
+    "renderAudit",
+    ["document", "$", "data", "sectionFailed"],
+    [
+      document,
+      $,
+      data,
+      sectionAlert(document).sectionFailed,
+    ],
+  )();
+  return { box, document };
+}
+function auditBox(data) {
+  return auditPage(data).box;
 }
 
 function kpiBox(hq, history) {
@@ -363,25 +430,31 @@ Deno.test("graph trace: consumers are NOT traced, only dependencies", () => {
 
 // The node's name is the graph's handle on a repo, so it links there. The scan is
 // multi-org, so the org is per-node and only falls back to the scan's own.
-function graphNode(n, data) {
+// The node is placed in a page of its own, so the section alert it may raise is
+// on that page.
+function graphNodePage(n, p, data) {
   const el = (tag, cls, text) => {
     const node = makeEl(tag);
     if (cls) node.className = cls;
     if (text !== undefined) node.textContent = text;
     return node;
   };
-  return bind("audit.html", "nodeEl", ["el", "data"], [el, data])(n, null);
+  const document = pageDocument();
+  const node = bind("audit.html", "nodeEl", ["el", "data", "sectionFailed"], [
+    el,
+    data,
+    sectionAlert(document).sectionFailed,
+  ])(n, p);
+  document.body.append(node);
+  return { node, document };
+}
+function graphNode(n, data) {
+  return graphNodePage(n, null, data).node;
 }
 
 // A node with its protofire record attached, so the drift figures render.
 function graphNodeP(n, p, data) {
-  const el = (tag, cls, text) => {
-    const node = makeEl(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
-    return node;
-  };
-  return bind("audit.html", "nodeEl", ["el", "data"], [el, data])(n, p);
+  return graphNodePage(n, p, data).node;
 }
 
 Deno.test("graph node: leads with code drift, not the undifferentiated total", () => {
@@ -1252,25 +1325,6 @@ Deno.test("audit never-audited: headline count + one enumerated row per uncovere
   );
 });
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // The retired states NO surviving state absorbed. `ai:blocked-deploy`
 // (issue-pr-cron#225) is DELETED from the machine — no label, no classifier arm, no counts
 // emission, no parking transition — and `ai:reject` is not its successor (a reject is a
@@ -1288,28 +1342,10 @@ const NO_SUCCESSOR = [
   { state: "ai:blocked-infra", legacy: "blockedInfra" },
 ];
 
-
-
-
-
-
-
 // ---- pipeline.html: the history rollup ----
 
 const parseHistory = bind("pipeline.html", "parseHistory", [], []);
 const DAY = 864e5;
-
-
-
-
-
-
-
-
-
-
-
-
 
 Deno.test("fsm history: parseHistory keeps well-formed {ts,counts} lines, sorts oldest→newest, drops junk", () => {
   const text = [
@@ -1806,10 +1842,6 @@ Deno.test("issue KPIs: a refresh that carried no ages contributes no point — a
   );
 });
 
-
-
-
-
 // ---- #141: a fromCounts state's click-to-expand ----------------------------
 //
 // A state is either a LANE state (count and items both from `lanes.<lane>.<state>`) or a
@@ -1832,12 +1864,6 @@ function fcItems(tag, n) {
     title: tag + " " + (i + 1),
   }));
 }
-
-
-
-
-
-
 
 // ---- rain-org-health#164: the machine rendered from emitted stateDescriptors ----------
 //
@@ -1929,36 +1955,6 @@ function descHq() {
   };
 }
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 // descHq() with the design cell carrying the /ndd split (issue-pr-cron#240): six
 // labelled PRs, zero presentable, six withheld with no trusted question — the measured
 // 2026-08-09 shape that motivated the change — plus the counts keys the tool emits
@@ -1984,15 +1980,6 @@ function splitHq() {
   return hq;
 }
 
-
-
-
-
-
-
-
-
-
 // ---- deployments.html: known owners ----
 
 // The default `io` has no network: a test that renders a role-change section
@@ -2010,19 +1997,23 @@ function deploymentsBox(data, io = NO_NETWORK) {
 // Returns the rendered box and the promise the live role-change read settles
 // with.
 function deploymentsRender(data, io = NO_NETWORK) {
+  return deploymentsPage()(data, io);
+}
+// One page, rendered into as often as the test calls it.
+function deploymentsPage() {
   const box = makeEl("div");
   const document = {
     createElement: (t) => makeEl(t),
     createTextNode: (t) => t,
   };
   const $ = (id) => (id === "deployments" ? box : makeEl("div"));
-  const done = bind("deployments.html", "renderDeployments", [], [])(
-    document,
-    $,
-    data,
-    io,
-  );
-  return { box, done };
+  const render = bind("deployments.html", "renderDeployments", [
+    "globalThis",
+  ], [sectionAlert(document)]);
+  return (data, io = NO_NETWORK) => ({
+    box,
+    done: render(document, $, data, io),
+  });
 }
 
 const OWNERS = {
@@ -3780,13 +3771,25 @@ Deno.test("deployments: a migration writer is named from the scan's pins for its
   const data = migData([migNetwork({ migrations: [migRow({})] })]);
   data.deploymentRbac = {
     addressNames: {
-      ethereum: { [MIG_WRITER.toLowerCase()]: [{ name: "registryRootAuthority", contract: "", path: "privileged-addresses.json" }] },
+      ethereum: {
+        [MIG_WRITER.toLowerCase()]: [{
+          name: "registryRootAuthority",
+          contract: "",
+          path: "privileged-addresses.json",
+        }],
+      },
     },
   };
   const row = migRows(migPanel(deploymentsBox(data)))[0];
   const names = collect(row, "rbac-name").map((n) => n.textContent);
-  assert(names.length === 1 && names[0] === "registryRootAuthority", "writer named from pins: " + names.join());
-  assert(collect(row, "own-addr").length === 1, "the address and its link stay");
+  assert(
+    names.length === 1 && names[0] === "registryRootAuthority",
+    "writer named from pins: " + names.join(),
+  );
+  assert(
+    collect(row, "own-addr").length === 1,
+    "the address and its link stay",
+  );
 });
 
 Deno.test("deployments: an unrecognised migration state is named, not coloured as a known one", () => {
@@ -7727,7 +7730,6 @@ Deno.test("hostile input: hovering a hostile forced run lands it in the tip as t
   );
 });
 
-
 // A page may not so much as NAME a markup sink in its code. Matching the
 // assignment (`.innerHTML =`) instead would have to enumerate the ways one can
 // be written — `+=`, `||=`, `??=`, `el["innerHTML"] = x`, `Object.assign(el, {
@@ -7978,7 +7980,6 @@ Deno.test("nothing but selectors sits between stylesheet rules", () => {
       offenders.join("\n"),
   );
 });
-
 
 // The tab row is hand-declared on each page (the duplication rain-org-health#150
 // catalogues), so nothing structural keeps one page's nav from drifting away from
@@ -14715,7 +14716,13 @@ Deno.test("root registry: an unrecognised status renders as text, never markup",
 });
 
 Deno.test("deployments: listing facts list only inconsistent rows and count unavailable apart from consistent", () => {
-  const row = (field, source, status) => ({ token: "tNVDA", field, value: "NVDA", source, status });
+  const row = (field, source, status) => ({
+    token: "tNVDA",
+    field,
+    value: "NVDA",
+    source,
+    status,
+  });
   const box = deploymentsBox({
     deploymentListings: [
       {
@@ -14727,25 +14734,45 @@ Deno.test("deployments: listing facts list only inconsistent rows and count unav
         ],
       },
       { network: "ethereum", rows: [row("assetId", "GLEIF", "unavailable")] },
-      { expectedState: "expected-state.json", unavailable: true, reason: "bad json" },
+      {
+        expectedState: "expected-state.json",
+        unavailable: true,
+        reason: "bad json",
+      },
     ],
   });
   const panels = panelsOf(box);
   const h = headings(panels.contracts);
   assert(h.includes("Listing facts — base"), h.join(" | "));
   assert(h.includes("Listing facts — all chains"), h.join(" | "));
-  const banners = collect(panels.contracts, "own-verify").map((b) => [b.className, b.textContent]);
+  const banners = collect(panels.contracts, "own-verify").map((
+    b,
+  ) => [b.className, b.textContent]);
   const base = banners.find(([, t]) => t?.startsWith("1 inconsistent"));
   assert(base?.[0] === "own-verify own-verify-drift", JSON.stringify(banners));
-  assert(base[1].startsWith("1 inconsistent · 1 unavailable · 1 consistent"), base[1]);
-  const eth = banners.find(([, t]) => t?.startsWith("0 inconsistent · 1 unavailable · 0 consistent"));
-  assert(eth?.[0] === "own-verify own-verify-drift", "an all-unavailable chain is not shown as ok");
   assert(
-    banners.some(([c, t]) => c === "own-verify own-verify-drift" && t === "Listing check unavailable — bad json."),
+    base[1].startsWith("1 inconsistent · 1 unavailable · 1 consistent"),
+    base[1],
+  );
+  const eth = banners.find(([, t]) =>
+    t?.startsWith("0 inconsistent · 1 unavailable · 0 consistent")
+  );
+  assert(
+    eth?.[0] === "own-verify own-verify-drift",
+    "an all-unavailable chain is not shown as ok",
+  );
+  assert(
+    banners.some(([c, t]) =>
+      c === "own-verify own-verify-drift" &&
+      t === "Listing check unavailable — bad json."
+    ),
     JSON.stringify(banners),
   );
   const rows = collect(panels.contracts, "own-row");
-  assert(rows.length === 1, `only the inconsistent row is listed, got ${rows.length}`);
+  assert(
+    rows.length === 1,
+    `only the inconsistent row is listed, got ${rows.length}`,
+  );
   assert(textOf(rows[0]).includes("tNVDA listingTicker"), textOf(rows[0]));
   assert(textOf(rows[0]).includes("ours: NVDA"), textOf(rows[0]));
   assert(textOf(rows[0]).includes("st0x.registry"), textOf(rows[0]));
@@ -14757,17 +14784,36 @@ Deno.test("deployments: an inconsistent registry row shows the registry's value 
       {
         network: "base",
         rows: [
-          { token: "tNVDA", field: "listingName", value: "NVIDIA", source: "st0x.registry", status: "inconsistent", theirs: "NVIDIA Corporation" },
-          { token: "tNVDA", field: "listingTicker", value: "NVDX", source: "Nasdaq", status: "inconsistent" },
+          {
+            token: "tNVDA",
+            field: "listingName",
+            value: "NVIDIA",
+            source: "st0x.registry",
+            status: "inconsistent",
+            theirs: "NVIDIA Corporation",
+          },
+          {
+            token: "tNVDA",
+            field: "listingTicker",
+            value: "NVDX",
+            source: "Nasdaq",
+            status: "inconsistent",
+          },
         ],
       },
     ],
   });
   const rows = collect(panelsOf(box).contracts, "own-row");
-  assert(rows.length === 2, `both inconsistent rows are listed, got ${rows.length}`);
+  assert(
+    rows.length === 2,
+    `both inconsistent rows are listed, got ${rows.length}`,
+  );
   const notes = (r) => collect(r, "own-note").map((n) => n.textContent);
   const registry = notes(rows.find((r) => textOf(r).includes("listingName")));
-  assert(registry.includes("st0x.registry: NVIDIA Corporation"), registry.join(" | "));
+  assert(
+    registry.includes("st0x.registry: NVIDIA Corporation"),
+    registry.join(" | "),
+  );
   const nasdaq = notes(rows.find((r) => textOf(r).includes("listingTicker")));
   assert(nasdaq.length === 1 && nasdaq[0] === "ours: NVDX", nasdaq.join(" | "));
 });
@@ -14795,7 +14841,9 @@ function wlRow(n, ageDays, prs = []) {
     url: "https://github.com/o/r/issues/" + n,
     title: "issue " + n,
     prs,
-    ...(ageDays === undefined ? {} : { createdAtMs: WL_NOW - ageDays * 86_400_000 }),
+    ...(ageDays === undefined
+      ? {}
+      : { createdAtMs: WL_NOW - ageDays * 86_400_000 }),
   };
 }
 
@@ -14805,15 +14853,22 @@ Deno.test("worklist: keeps the tool's order and cuts at 20", () => {
   const box = worklistBox({ issueWorklist: rows });
   const refs = collect(box, "wl-ref").map(wlText);
   assert(refs.length === 20, "20 rows, got " + refs.length);
-  assert(refs[0] === "o/r#1" && refs[19] === "o/r#20", "tool order kept: " + refs);
+  assert(
+    refs[0] === "o/r#1" && refs[19] === "o/r#20",
+    "tool order kept: " + refs,
+  );
 });
 
 Deno.test("worklist: the summary counts every row and every claimed row, not just the shown 20", () => {
   const rows = [];
   for (let i = 1; i <= 22; i++) {
-    rows.push(wlRow(i, 10, i <= 21 ? ["https://github.com/o/r/pull/" + i] : []));
+    rows.push(
+      wlRow(i, 10, i <= 21 ? ["https://github.com/o/r/pull/" + i] : []),
+    );
   }
-  const sum = wlText(collect(worklistBox({ issueWorklist: rows }), "wl-sum")[0]);
+  const sum = wlText(
+    collect(worklistBox({ issueWorklist: rows }), "wl-sum")[0],
+  );
   assert(sum.includes("Top 20 of 22"), sum);
   assert(sum.includes("21 have an open PR"), sum);
 });
@@ -14821,7 +14876,10 @@ Deno.test("worklist: the summary counts every row and every claimed row, not jus
 Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () => {
   const box = worklistBox({
     issueWorklist: [
-      wlRow(1, 12.6, ["https://github.com/o/r/pull/7", "https://github.com/o/r/pull/9"]),
+      wlRow(1, 12.6, [
+        "https://github.com/o/r/pull/7",
+        "https://github.com/o/r/pull/9",
+      ]),
       wlRow(2, undefined),
     ],
   });
@@ -14829,7 +14887,11 @@ Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () =>
   assert(ages[0] === "13d" && ages[1] === "age ?", "ages: " + ages);
   const prs = collect(box, "wl-pr");
   assert(prs.length === 2 && prs[0].tagName === "a", "two PR links");
-  assert(wlText(prs[0]) === "PR #7" && prs[1].href === "https://github.com/o/r/pull/9", "PR text/href");
+  assert(
+    wlText(prs[0]) === "PR #7" &&
+      prs[1].href === "https://github.com/o/r/pull/9",
+    "PR text/href",
+  );
   assert(collect(box, "wl-none").length === 1, "the unclaimed row says no PR");
 });
 
@@ -14853,8 +14915,13 @@ Deno.test("worklist: untrusted strings land as text and a non-GitHub url is not 
     }],
   });
   assert(tags(box, "a").length === 0, "no link for a non-github url");
-  assert(textOf(box).includes(XSS_IMG) && textOf(box).includes(XSS_SCRIPT), "payload as text");
-  for (const tag of MARKUP_TAGS) assert(tags(box, tag).length === 0, "no " + tag);
+  assert(
+    textOf(box).includes(XSS_IMG) && textOf(box).includes(XSS_SCRIPT),
+    "payload as text",
+  );
+  for (const tag of MARKUP_TAGS) {
+    assert(tags(box, tag).length === 0, "no " + tag);
+  }
 });
 
 Deno.test("worklist: an empty issueWorklist says there are no open issues", () => {
@@ -14865,6 +14932,12 @@ Deno.test("worklist: an empty issueWorklist says there are no open issues", () =
 
 Deno.test("worklist: the page bootstrap renders the worklist from the fetched snapshot", () => {
   const boot = pageScript("pipeline.html").split("Promise.all([")[1] || "";
-  assert(/renderKpis\(hq, parseHistory\(histText\)\);/.test(boot), "bootstrap calls renderKpis with the parsed rollup");
-  assert(/renderWorklist\(hq, Date\.now\(\)\);/.test(boot), "bootstrap calls renderWorklist(hq, Date.now())");
+  assert(
+    /renderKpis\(hq, parseHistory\(histText\)\);/.test(boot),
+    "bootstrap calls renderKpis with the parsed rollup",
+  );
+  assert(
+    /renderWorklist\(hq, Date\.now\(\)\);/.test(boot),
+    "bootstrap calls renderWorklist(hq, Date.now())",
+  );
 });
