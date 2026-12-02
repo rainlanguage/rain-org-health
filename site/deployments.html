@@ -63,8 +63,6 @@
   .rbac-empty { color: var(--ink-3); padding: 12px 4px; line-height: 1.6; }
   .mig-empty { color: var(--ink-3); padding: 24px 4px; line-height: 1.6; }
   .section-failed { color: var(--crit); background: var(--debt-bg); border: 1px solid var(--crit); border-radius: 6px; padding: 12px; }
-  .section-alert { background: var(--debt-bg); border: 1px solid var(--crit); border-radius: 6px; padding: 10px 14px; margin: 0 0 12px; }
-  .section-alert-link { color: var(--crit); display: block; line-height: 1.6; }
   .mig-hash { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10.5px;
               color: var(--ink-3); overflow-wrap: anywhere; line-height: 1.35; margin-top: 3px; }
   .mig-wait { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
@@ -275,6 +273,7 @@
     <a href="https://github.com/rainlanguage/rain-org-health" rel="noopener noreferrer" target="_blank">source</a>.
   </footer>
 </div>
+<script src="section-alert.js"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 // Theme toggle: default follows the OS; the button stamps data-theme to override.
@@ -401,19 +400,13 @@ function renderDeployments(document, $, data, io) {
   let failures = 0;
   const sectionFailed = (cls, text, panel = sink) => {
     const tab = panel.dataset.tab;
-    const n = el("div", `${cls} section-failed`, text);
+    const n = el("div", cls, text);
     n.id = `failed-${tab}-${++failures}`;
-    const a = el("a", "section-alert-link", `${TABS.find(([t]) => t === tab)[1]} — ${text}`);
-    a.href = `#${tab}`;
-    a.addEventListener("click", () => {
-      show(tab);
-      if (n.scrollIntoView) n.scrollIntoView();
+    return globalThis.sectionFailed(n, `${TABS.find(([t]) => t === tab)[1]} — ${text}`, {
+      href: `#${tab}`,
+      open: () => show(tab),
+      alertBox,
     });
-    const row = el("div", "section-alert-row");
-    row.append(a);
-    alertBox.append(row);
-    alertBox.hidden = false;
-    return n;
   };
   // On-chain health of a pinned suite: each contract deployed at its pinned
   // address with the live runtime code AND keccak codehash both matching.
