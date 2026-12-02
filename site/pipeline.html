@@ -471,6 +471,10 @@ function renderWorklist(hq, nowMs) {
   };
   box.textContent = "";
   const rows = hq && Array.isArray(hq.issueWorklist) ? hq.issueWorklist : null;
+  if (!hq) {
+    box.append(sectionFailed(el("div", "empty", "Worklist unavailable — could not load human-queue.json."), "Worklist — could not load human-queue.json"));
+    return;
+  }
   if (!rows) {
     box.append(el("div", "empty", "No worklist: human-queue.json carries no issueWorklist yet."));
     return;
