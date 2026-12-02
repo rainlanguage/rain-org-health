@@ -2,7 +2,9 @@
 
 use serde_json::{json, Value};
 
-use crate::expected::{ExpectedChain, ExpectedError, ExpectedRegistryDelegate, EXPECTED_STATE_PATH};
+use crate::expected::{
+    ExpectedChain, ExpectedError, ExpectedRegistryDelegate, EXPECTED_STATE_PATH,
+};
 use crate::rpc;
 
 /// `(network, calls)` in, each raw result out.
