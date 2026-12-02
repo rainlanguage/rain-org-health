@@ -326,7 +326,10 @@ pub fn batch_result_hex(body: &[u8], len: usize) -> Option<Vec<BatchSlot>> {
         let Some(slot) = out.get_mut(id as usize) else {
             continue;
         };
-        *slot = match (item.get("result").and_then(|r| r.as_str()), item.get("error")) {
+        *slot = match (
+            item.get("result").and_then(|r| r.as_str()),
+            item.get("error"),
+        ) {
             (Some(r), _) => BatchSlot::Result(r.to_string()),
             (None, Some(e))
                 if e.get("code")
@@ -634,7 +637,10 @@ mod tests {
         ]"#;
         assert_eq!(
             batch_result_hex(body, 2),
-            Some(vec![BatchSlot::Failed, BatchSlot::Result("0xbb".to_string())])
+            Some(vec![
+                BatchSlot::Failed,
+                BatchSlot::Result("0xbb".to_string())
+            ])
         );
     }
 
@@ -651,7 +657,10 @@ mod tests {
         ]"#;
         assert_eq!(
             batch_result_hex(body, 2),
-            Some(vec![BatchSlot::Unanswered, BatchSlot::Result("0xbb".to_string())])
+            Some(vec![
+                BatchSlot::Unanswered,
+                BatchSlot::Result("0xbb".to_string())
+            ])
         );
     }
 
@@ -661,7 +670,10 @@ mod tests {
     fn a_non_array_body_is_a_refused_batch() {
         let body = br#"{"jsonrpc":"2.0","id":0,"error":{"message":"batch not supported"}}"#;
         assert_eq!(batch_result_hex(body, 2), None);
-        assert_eq!(batch_result_hex(b"[]", 2), Some(vec![BatchSlot::Unanswered, BatchSlot::Unanswered]));
+        assert_eq!(
+            batch_result_hex(b"[]", 2),
+            Some(vec![BatchSlot::Unanswered, BatchSlot::Unanswered])
+        );
     }
 }
 

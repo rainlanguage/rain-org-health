@@ -575,12 +575,14 @@ fn eth_call_batch_at_via<F: Fn(&str, &str) -> Option<Vec<u8>>>(
                 }
             }
         }
-        out.extend(slots.into_iter().zip(chunk).map(|(slot, (to, data))| match slot {
-            rpc::BatchSlot::Result(h) => Some(h),
-            rpc::BatchSlot::Failed => None,
-            rpc::BatchSlot::RateLimited | rpc::BatchSlot::Unanswered => {
-                first_body(rpcs, cursor, &eth_call_payload_at(to, data, tag), post)
-                    .and_then(|b| rpc::result_hex(&b))
+        out.extend(slots.into_iter().zip(chunk).map(|(slot, (to, data))| {
+            match slot {
+                rpc::BatchSlot::Result(h) => Some(h),
+                rpc::BatchSlot::Failed => None,
+                rpc::BatchSlot::RateLimited | rpc::BatchSlot::Unanswered => {
+                    first_body(rpcs, cursor, &eth_call_payload_at(to, data, tag), post)
+                        .and_then(|b| rpc::result_hex(&b))
+                }
             }
         }));
     }
