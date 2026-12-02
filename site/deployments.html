@@ -2791,6 +2791,8 @@ function renderDeployments(document, $, data, io) {
   const regAlerts = new Map();
   // Without the migration data no network has a root, so nothing could be checked.
   let regMigWhy = null;
+  // Without the migration data no scan network carries the expected-state reason, so it shows page-wide.
+  let regApWhy = null;
   const regAlert = (net, n) => {
     const missing = Array.isArray(n.delegates) ? regMissing(n) : [];
     // No migration line means no root, so nothing is expected on this network.
@@ -2809,6 +2811,7 @@ function renderDeployments(document, $, data, io) {
       }
     }
     if (regMigWhy !== null) box.append(el("div", "own-verify-msg", `root approvals not checked: the migration data could not be read (${regMigWhy})`));
+    if (regApWhy !== null) box.append(el("div", "own-verify-msg", `root approvals not checked: ${regApWhy}`));
     for (const name of names) {
       for (const w of regAlerts.get(name).why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${w}`));
     }
@@ -3349,9 +3352,11 @@ function renderDeployments(document, $, data, io) {
           ? migrations.unavailable
           : "the scan produced no migration data";
     if (regMigWhy !== null) sink.append(el("div", "own-verify own-verify-roll", `root approvals not checked: the migration data could not be read (${regMigWhy})`));
+    const apWhy = approvals && typeof approvals === "object" && typeof approvals.unavailable === "string" ? approvals.unavailable : null;
+    regApWhy = regMigWhy !== null ? apWhy : null;
+    if (regApWhy !== null) sink.append(el("div", "own-verify own-verify-roll", `root approvals not checked: ${regApWhy}`));
     // A network with a migration line that no registry subgraph indexes takes root's approvals from the scan.
     const scanNets = (covered) => {
-      const apWhy = approvals && typeof approvals === "object" && typeof approvals.unavailable === "string" ? approvals.unavailable : null;
       const ap = apWhy === null && approvals && typeof approvals === "object" ? approvals : {};
       const names = new Set(Object.keys(ap));
       for (const m of migrations && Array.isArray(migrations.networks) ? migrations.networks : []) {
