@@ -145,6 +145,17 @@ pub struct ExpectedChain {
     pub qsep: Option<ExpectedQsep>,
     /// In file order.
     pub tokens: Vec<ExpectedToken>,
+    /// `None` when the file carries no `registryDelegates` for this chain.
+    pub registry_delegates: Option<Vec<ExpectedRegistryDelegate>>,
+}
+
+/// One approval `account` must have given `delegate` in `registry`; `scope` is `None` when unscoped.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpectedRegistryDelegate {
+    pub registry: String,
+    pub account: String,
+    pub delegate: String,
+    pub scope: Option<String>,
 }
 
 /// tQSEP: outside the production token list, on the shared reference-network beacons.
@@ -567,6 +578,32 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 authoriser: f.nonzero(&q["authoriser"], "qsep.authoriser")?,
             }),
         };
+        let registry_delegates = c
+            .get("registryDelegates")
+            .map(|r| {
+                list(r, "registryDelegates")?
+                    .iter()
+                    .map(|d| {
+                        let unscoped = d["unscoped"]
+                            .as_bool()
+                            .ok_or_else(|| f.bad("registryDelegates[].unscoped"))?;
+                        let scope = d
+                            .get("scope")
+                            .map(|s| f.codehash(s, "registryDelegates[].scope"))
+                            .transpose()?;
+                        if unscoped == scope.is_some() {
+                            return Err(f.bad("registryDelegates[].scope"));
+                        }
+                        Ok(ExpectedRegistryDelegate {
+                            registry: f.nonzero(&d["registry"], "registryDelegates[].registry")?,
+                            account: f.nonzero(&d["account"], "registryDelegates[].account")?,
+                            delegate: f.nonzero(&d["delegate"], "registryDelegates[].delegate")?,
+                            scope,
+                        })
+                    })
+                    .collect::<Result<Vec<_>, _>>()
+            })
+            .transpose()?;
         out.push(ExpectedChain {
             chain_id,
             network,
@@ -581,6 +618,7 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
             rename_migration,
             qsep,
             tokens,
+            registry_delegates,
         });
     }
     out.sort_by_key(|c| (c.network != REFERENCE_NETWORK, c.chain_id));

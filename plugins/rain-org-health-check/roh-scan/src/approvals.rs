@@ -1,50 +1,33 @@
-//! Root's unscoped approvals of the token-owner Safe and governance timelock
-//! in both V5 registries, read by `eth_call` on every chain with a migration line.
+//! Each registry delegation st0x expected-state.json's `registryDelegates` lists, read by `eth_call` on its chain.
 
 use serde_json::{json, Value};
 
-use crate::expected::{ExpectedChain, ExpectedError, EXPECTED_STATE_PATH};
+use crate::expected::{ExpectedChain, ExpectedError, ExpectedRegistryDelegate, EXPECTED_STATE_PATH};
 use crate::rpc;
-
-pub const CONFIG_REGISTRY: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
-pub const MIGRATION_REGISTRY: &str = "0xd708186f68D527B64c001398550627508205EE31";
 
 /// `(network, calls)` in, each raw result out.
 pub type Calls<'a> = &'a dyn Fn(&str, &[(String, String)]) -> Vec<Option<String>>;
 
-/// Per network, one entry per registry/delegate; `approved` is null where the read failed.
-pub fn build(lines: &[(String, String)], chains: &[ExpectedChain], call: Calls) -> Value {
+/// Per network, one row per expected delegation (`approved` null where the read failed), or `unavailable` when the chain lists none.
+pub fn build(chains: &[ExpectedChain], call: Calls) -> Value {
     let mut out = serde_json::Map::new();
-    for (network, root) in lines {
-        let Some(chain) = chains.iter().find(|c| &c.network == network) else {
+    for chain in chains {
+        let Some(delegates) = &chain.registry_delegates else {
+            out.insert(
+                chain.network.clone(),
+                json!({ "unavailable": format!("st0x {EXPECTED_STATE_PATH} lists no registryDelegates for this chain") }),
+            );
             continue;
         };
-        let mut pairs = Vec::new();
-        for (registry, name) in [
-            (CONFIG_REGISTRY, "ConfigRegistry"),
-            (MIGRATION_REGISTRY, "MigrationRegistry"),
-        ] {
-            for (delegate, role) in [
-                (&chain.safe.address, "TOKEN_OWNER_SAFE"),
-                (&chain.timelock.code.address, "GOVERNANCE_TIMELOCK"),
-            ] {
-                pairs.push((registry, name, delegate.clone(), role));
-            }
-        }
-        let calls: Vec<(String, String)> = pairs
+        let calls: Vec<(String, String)> = delegates
             .iter()
-            .map(|(registry, _, delegate, _)| {
-                (
-                    registry.to_string(),
-                    rpc::approved_unscoped_v5_calldata(root, delegate).unwrap_or_default(),
-                )
-            })
+            .map(|d| (d.registry.clone(), calldata(d).unwrap_or_default()))
             .collect();
-        let answers = call(network, &calls);
-        let rows: Vec<Value> = pairs
+        let answers = call(&chain.network, &calls);
+        let rows: Vec<Value> = delegates
             .iter()
             .enumerate()
-            .map(|(i, (registry, name, delegate, role))| {
+            .map(|(i, d)| {
                 let approved = if calls[i].1.is_empty() {
                     None
                 } else {
@@ -54,28 +37,32 @@ pub fn build(lines: &[(String, String)], chains: &[ExpectedChain], call: Calls) 
                         .and_then(rpc::decode_bool)
                 };
                 json!({
-                    "registry": registry,
-                    "registryName": name,
-                    "root": root,
-                    "delegate": delegate,
-                    "role": role,
+                    "registry": d.registry,
+                    "account": d.account,
+                    "delegate": d.delegate,
+                    "unscoped": d.scope.is_none(),
+                    "scope": d.scope,
                     "approved": approved,
                 })
             })
             .collect();
-        out.insert(network.clone(), Value::from(rows));
+        out.insert(chain.network.clone(), Value::from(rows));
     }
     Value::Object(out)
 }
 
+/// `approvedUnscopedV5(account, delegate)` when unscoped, else `approvedV5(account, scope, delegate)`.
+fn calldata(d: &ExpectedRegistryDelegate) -> Option<String> {
+    match &d.scope {
+        None => rpc::approved_unscoped_v5_calldata(&d.account, &d.delegate),
+        Some(scope) => rpc::approved_v5_calldata(&d.account, scope, &d.delegate),
+    }
+}
+
 /// The approvals map from the fetched expected state: per-network reads when it parsed, else its `unavailable` reason.
-pub fn from_expected(
-    lines: &[(String, String)],
-    expected: Result<&[ExpectedChain], &ExpectedError>,
-    call: Calls,
-) -> Value {
+pub fn from_expected(expected: Result<&[ExpectedChain], &ExpectedError>, call: Calls) -> Value {
     match expected {
-        Ok(chains) => build(lines, chains, call),
+        Ok(chains) => build(chains, call),
         Err(e) => unavailable(e),
     }
 }

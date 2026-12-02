@@ -3159,7 +3159,6 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         );
 
         let deployment_approvals = approvals::from_expected(
-            &migrations::lines(&migrations_src),
             expected_state.as_deref(),
             &|network, calls| match Chain::from_network(network) {
                 Some(chain) => eth_call_batch(rpc_session(chain), calls),
