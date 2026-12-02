@@ -1936,9 +1936,9 @@ function renderDeployments(document, $, data, io) {
         cls = "down";
         msg = `Unrecognised index state "${String(n.state)}" — nothing is shown for it.`;
     }
-    const b = ["missing", "unreachable", "error"].includes(n.state)
-      ? sectionFailed(`own-verify own-verify-${cls}`, msg, panel)
-      : el("div", `own-verify own-verify-${cls}`);
+    const b = ["loading", "synced", "syncing", "indexing-errors"].includes(n.state)
+      ? el("div", `own-verify own-verify-${cls}`)
+      : sectionFailed(`own-verify own-verify-${cls}`, msg, panel);
     if (!b.firstChild) b.append(el("span", "own-verify-msg", msg));
     if (typeof endpoint === "string") b.append(el("span", "own-verify-src", endpoint));
     return b;
