@@ -559,6 +559,26 @@ mod tests {
         assert_eq!(approved_unscoped_v5_calldata(root, ""), None);
     }
 
+    /// From `cast calldata "approvedV5(address,bytes32,address)" <root> <st0x.deploy namespace> <timelock>`.
+    #[test]
+    fn approved_v5_calldata_encodes_account_then_scope_then_delegate() {
+        let root = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
+        let scope = "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4";
+        let timelock = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+        assert_eq!(
+            approved_v5_calldata(root, scope, timelock).unwrap(),
+            "0xf8e54789\
+             0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
+             d9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4\
+             000000000000000000000000831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b"
+        );
+        assert_eq!(approved_v5_calldata("root", scope, timelock), None);
+        assert_eq!(approved_v5_calldata(root, "0x11", timelock), None);
+        assert_eq!(approved_v5_calldata(root, "", timelock), None);
+        assert_eq!(approved_v5_calldata(root, scope, "0xdeadbeef"), None);
+        assert_eq!(approved_v5_calldata(root, scope, ""), None);
+    }
+
     #[test]
     fn decode_bool_reads_true_and_false_and_nothing_empty_or_short() {
         let word = |last: &str| format!("0x{}{last}", "00".repeat(31));

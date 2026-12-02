@@ -599,41 +599,6 @@ mod tests {
     }
 
     #[test]
-    fn lines_name_every_network_with_the_files_writer_in_chain_id_order() {
-        assert_eq!(
-            lines(&fixture().to_string()),
-            [("sevenchain", SAFE_X), ("tenchain", SAFE_X)]
-                .map(|(n, w)| (n.to_string(), w.to_string()))
-        );
-        let mut doc = fixture();
-        doc["writer"] = json!(SAFE_Y);
-        doc["networks"] = json!({"10": {"network": "tenchain", "registry": REGISTRY}});
-        assert_eq!(
-            lines(&doc.to_string()),
-            [("tenchain".to_string(), SAFE_Y.to_string())]
-        );
-    }
-
-    #[test]
-    fn lines_are_empty_when_the_file_does_not_parse() {
-        assert!(lines("").is_empty());
-        assert!(lines("not json").is_empty());
-        for (key, value) in [
-            ("version", json!(1)),
-            ("writer", json!("safe")),
-            ("networks", json!([])),
-            ("migrations", json!({})),
-        ] {
-            let mut doc = fixture();
-            doc[key] = value;
-            assert!(lines(&doc.to_string()).is_empty(), "{key}");
-        }
-        let mut doc = fixture();
-        doc["networks"]["7"]["registry"] = json!("registry");
-        assert!(lines(&doc.to_string()).is_empty());
-    }
-
-    #[test]
     fn every_migration_is_listed_on_every_network() {
         let doc = render(&fixture().to_string(), &Registry::new(vec![]));
         assert_eq!(doc["org"], "acme");

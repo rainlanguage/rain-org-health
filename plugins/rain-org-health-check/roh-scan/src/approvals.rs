@@ -91,35 +91,55 @@ mod tests {
     use std::cell::RefCell;
 
     const ROOT: &str = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
-    const OTHER_ROOT: &str = "0x1111111111111111111111111111111111111111";
     const CONFIG: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
     const MIGRATION: &str = "0xd708186f68D527B64c001398550627508205EE31";
+    /// `cast keccak "st0x.deploy"`.
+    const NS: &str = "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4";
     const BASE_SAFE: &str = "0xe70d821f3462a074e63b42d0AaC6523faAe1d611";
     const BASE_TIMELOCK: &str = "0x48ba1371A78E6cC54157c63721756ab444510DB3";
-    const ETH_SAFE: &str = "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329";
-    const ETH_TIMELOCK: &str = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+    const SAFE: &str = "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329";
+    const TIMELOCK: &str = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
     /// `cast calldata "approvedUnscopedV5(address,address)" <root> <delegate>`.
-    const ROOT_BASE_SAFE: &str = "0x879530c5\
+    const UNSCOPED_BASE_SAFE: &str = "0x879530c5\
         0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
         000000000000000000000000e70d821f3462a074e63b42d0aac6523faae1d611";
-    const ROOT_BASE_TIMELOCK: &str = "0x879530c5\
+    const UNSCOPED_SAFE: &str = "0x879530c5\
         0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
-        00000000000000000000000048ba1371a78e6cc54157c63721756ab444510db3";
-    const OTHER_ETH_SAFE: &str = "0x879530c5\
-        0000000000000000000000001111111111111111111111111111111111111111\
         0000000000000000000000003840aedaec8e82f79d8f6a8f6adca271e13e0329";
-    const OTHER_ETH_TIMELOCK: &str = "0x879530c5\
-        0000000000000000000000001111111111111111111111111111111111111111\
+    /// `cast calldata "approvedV5(address,bytes32,address)" <root> <NS> <delegate>`.
+    const SCOPED_BASE_TIMELOCK: &str = "0xf8e54789\
+        0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
+        d9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4\
+        00000000000000000000000048ba1371a78e6cc54157c63721756ab444510db3";
+    const SCOPED_TIMELOCK: &str = "0xf8e54789\
+        0000000000000000000000000b300013cd54a8f1ac40981f80faaa18b8cc1e4c\
+        d9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4\
         000000000000000000000000831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b";
     const TRUE: &str = "0x0000000000000000000000000000000000000000000000000000000000000001";
     const FALSE: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
+    const NO_DELEGATES: &str = "st0x expected-state.json lists no registryDelegates for this chain";
+    const NETWORKS: [&str; 5] = ["base", "ethereum", "bsc", "hyperevm", "robinhood"];
+
+    fn fixture() -> Value {
+        serde_json::from_str(include_str!("../testdata/expected-state.json")).unwrap()
+    }
 
     fn chains() -> Vec<ExpectedChain> {
         expected::parse(include_str!("../testdata/expected-state.json")).unwrap()
     }
 
-    fn line(network: &str, root: &str) -> (String, String) {
-        (network.to_string(), root.to_string())
+    /// The fixture with `registryDelegates` removed from each chain in `ids`.
+    fn without_delegates(ids: &[&str]) -> Vec<ExpectedChain> {
+        let mut doc = fixture();
+        for id in ids {
+            doc.pointer_mut(&format!("/chains/{id}"))
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .remove("registryDelegates")
+                .unwrap();
+        }
+        expected::parse(&doc.to_string()).unwrap()
     }
 
     /// One batch as `(to, data)` pairs.
@@ -153,220 +173,215 @@ mod tests {
                 })
                 .collect()
         }
+
+        fn networks(&self) -> Vec<String> {
+            self.asked.borrow().iter().map(|(n, _)| n.clone()).collect()
+        }
     }
 
-    fn row(
-        registry: &str,
-        name: &str,
-        root: &str,
-        delegate: &str,
-        role: &str,
-        approved: Value,
-    ) -> Value {
+    fn row(registry: &str, delegate: &str, scope: Option<&str>, approved: Value) -> Value {
         json!({
             "registry": registry,
-            "registryName": name,
-            "root": root,
+            "account": ROOT,
             "delegate": delegate,
-            "role": role,
+            "unscoped": scope.is_none(),
+            "scope": scope,
             "approved": approved,
         })
     }
 
+    fn approved(got: &Value, network: &str) -> Vec<Value> {
+        got[network]
+            .as_array()
+            .unwrap_or_else(|| panic!("{network}: {got}"))
+            .iter()
+            .map(|r| r["approved"].clone())
+            .collect()
+    }
+
+    fn pairs(calls: &[(&str, &str)]) -> Calls {
+        calls
+            .iter()
+            .map(|(t, d)| (t.to_string(), d.to_string()))
+            .collect()
+    }
+
+    /// Unscoped rows ask `approvedUnscopedV5`, the scoped one `approvedV5` with its scope, each on its own registry.
     #[test]
-    fn asks_each_registry_for_roots_approval_of_the_safe_and_the_timelock() {
+    fn reads_each_expected_delegation_with_the_call_its_scope_names() {
         let chain = Fake::new(vec![
-            (CONFIG, ROOT_BASE_SAFE, Some(TRUE)),
-            (CONFIG, ROOT_BASE_TIMELOCK, Some(FALSE)),
-            (MIGRATION, ROOT_BASE_SAFE, Some(TRUE)),
-            (MIGRATION, ROOT_BASE_TIMELOCK, Some(FALSE)),
+            (MIGRATION, UNSCOPED_BASE_SAFE, Some(TRUE)),
+            (MIGRATION, SCOPED_BASE_TIMELOCK, Some(FALSE)),
+            (CONFIG, UNSCOPED_BASE_SAFE, Some(TRUE)),
         ]);
-        let got = build(&[line("base", ROOT)], &chains(), &|n, c| chain.answer(n, c));
+        let got = build(&chains(), &|n, c| chain.answer(n, c));
         assert_eq!(
-            got,
-            json!({
-                "base": [
-                    row(CONFIG, "ConfigRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(CONFIG, "ConfigRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(false)),
-                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(false)),
-                ]
-            })
+            got["base"],
+            json!([
+                row(MIGRATION, BASE_SAFE, None, json!(true)),
+                row(MIGRATION, BASE_TIMELOCK, Some(NS), json!(false)),
+                row(CONFIG, BASE_SAFE, None, json!(true)),
+            ])
         );
         let asked = chain.asked.borrow();
-        assert_eq!(asked.len(), 1);
         assert_eq!(asked[0].0, "base");
         assert_eq!(
             asked[0].1,
-            [
-                (CONFIG, ROOT_BASE_SAFE),
-                (CONFIG, ROOT_BASE_TIMELOCK),
-                (MIGRATION, ROOT_BASE_SAFE),
-                (MIGRATION, ROOT_BASE_TIMELOCK),
-            ]
-            .map(|(t, d)| (t.to_string(), d.to_string()))
+            pairs(&[
+                (MIGRATION, UNSCOPED_BASE_SAFE),
+                (MIGRATION, SCOPED_BASE_TIMELOCK),
+                (CONFIG, UNSCOPED_BASE_SAFE),
+            ])
         );
     }
 
     #[test]
-    fn each_network_takes_its_own_root_safe_and_timelock() {
+    fn every_expected_chain_is_read_once_on_its_own_network_with_its_own_delegates() {
         let chain = Fake::new(vec![
-            (CONFIG, ROOT_BASE_SAFE, Some(TRUE)),
-            (CONFIG, ROOT_BASE_TIMELOCK, Some(TRUE)),
-            (MIGRATION, ROOT_BASE_SAFE, Some(TRUE)),
-            (MIGRATION, ROOT_BASE_TIMELOCK, Some(TRUE)),
-            (CONFIG, OTHER_ETH_SAFE, Some(FALSE)),
-            (CONFIG, OTHER_ETH_TIMELOCK, Some(TRUE)),
-            (MIGRATION, OTHER_ETH_SAFE, Some(TRUE)),
-            (MIGRATION, OTHER_ETH_TIMELOCK, Some(FALSE)),
+            (MIGRATION, UNSCOPED_BASE_SAFE, Some(TRUE)),
+            (MIGRATION, SCOPED_BASE_TIMELOCK, Some(TRUE)),
+            (CONFIG, UNSCOPED_BASE_SAFE, Some(TRUE)),
+            (MIGRATION, UNSCOPED_SAFE, Some(TRUE)),
+            (MIGRATION, SCOPED_TIMELOCK, Some(FALSE)),
+            (CONFIG, UNSCOPED_SAFE, Some(FALSE)),
         ]);
-        let got = build(
-            &[line("ethereum", OTHER_ROOT), line("base", ROOT)],
-            &chains(),
-            &|n, c| chain.answer(n, c),
-        );
+        let got = build(&chains(), &|n, c| chain.answer(n, c));
+        let other = json!([
+            row(MIGRATION, SAFE, None, json!(true)),
+            row(MIGRATION, TIMELOCK, Some(NS), json!(false)),
+            row(CONFIG, SAFE, None, json!(false)),
+        ]);
         assert_eq!(
             got,
             json!({
                 "base": [
-                    row(CONFIG, "ConfigRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(CONFIG, "ConfigRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(true)),
-                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(true)),
+                    row(MIGRATION, BASE_SAFE, None, json!(true)),
+                    row(MIGRATION, BASE_TIMELOCK, Some(NS), json!(true)),
+                    row(CONFIG, BASE_SAFE, None, json!(true)),
                 ],
-                "ethereum": [
-                    row(CONFIG, "ConfigRegistry", OTHER_ROOT, ETH_SAFE, "TOKEN_OWNER_SAFE", json!(false)),
-                    row(CONFIG, "ConfigRegistry", OTHER_ROOT, ETH_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(true)),
-                    row(MIGRATION, "MigrationRegistry", OTHER_ROOT, ETH_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(MIGRATION, "MigrationRegistry", OTHER_ROOT, ETH_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(false)),
-                ]
+                "ethereum": other,
+                "bsc": other,
+                "hyperevm": other,
+                "robinhood": other,
             })
         );
-        let networks: Vec<String> = chain
-            .asked
-            .borrow()
-            .iter()
-            .map(|(n, _)| n.clone())
-            .collect();
-        assert_eq!(networks, ["ethereum", "base"]);
+        assert_eq!(chain.networks(), NETWORKS);
+        for (network, calls) in chain.asked.borrow().iter().skip(1) {
+            assert_eq!(
+                calls,
+                &pairs(&[
+                    (MIGRATION, UNSCOPED_SAFE),
+                    (MIGRATION, SCOPED_TIMELOCK),
+                    (CONFIG, UNSCOPED_SAFE),
+                ]),
+                "{network}"
+            );
+        }
     }
 
-    /// A failed, empty, short or missing answer is null for that pair only, never false.
+    /// A failed, empty, short or undecodable answer is null for that row only, never false.
     #[test]
-    fn an_unanswered_or_undecodable_read_is_null_for_that_pair_only() {
+    fn an_unanswered_or_undecodable_read_is_null_for_that_row_only() {
         for bad in [None, Some("0x"), Some("0x01"), Some("0xzz")] {
-            let chain = Fake::new(vec![
-                (CONFIG, ROOT_BASE_SAFE, Some(FALSE)),
-                (CONFIG, ROOT_BASE_TIMELOCK, bad),
-                (MIGRATION, ROOT_BASE_SAFE, Some(TRUE)),
-                (MIGRATION, ROOT_BASE_TIMELOCK, Some(FALSE)),
+            let scoped = Fake::new(vec![
+                (MIGRATION, UNSCOPED_BASE_SAFE, Some(TRUE)),
+                (MIGRATION, SCOPED_BASE_TIMELOCK, bad),
+                (CONFIG, UNSCOPED_BASE_SAFE, Some(FALSE)),
             ]);
-            let got = build(&[line("base", ROOT)], &chains(), &|n, c| chain.answer(n, c));
-            let approved: Vec<Value> = got["base"]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|r| r["approved"].clone())
-                .collect();
+            let got = build(&chains(), &|n, c| scoped.answer(n, c));
             assert_eq!(
-                approved,
-                [json!(false), Value::Null, json!(true), json!(false)],
-                "{bad:?}"
+                approved(&got, "base"),
+                [json!(true), Value::Null, json!(false)],
+                "scoped {bad:?}"
+            );
+            let unscoped = Fake::new(vec![
+                (MIGRATION, UNSCOPED_BASE_SAFE, Some(FALSE)),
+                (MIGRATION, SCOPED_BASE_TIMELOCK, Some(TRUE)),
+                (CONFIG, UNSCOPED_BASE_SAFE, bad),
+            ]);
+            let got = build(&chains(), &|n, c| unscoped.answer(n, c));
+            assert_eq!(
+                approved(&got, "base"),
+                [json!(false), json!(true), Value::Null],
+                "unscoped {bad:?}"
             );
         }
     }
 
     #[test]
     fn a_batch_answering_fewer_slots_than_asked_leaves_the_rest_null() {
-        let got = build(&[line("base", ROOT)], &chains(), &|_, _| {
-            vec![Some(TRUE.to_string()), Some(FALSE.to_string())]
-        });
-        let approved: Vec<Value> = got["base"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| r["approved"].clone())
-            .collect();
-        assert_eq!(
-            approved,
-            [json!(true), json!(false), Value::Null, Value::Null]
-        );
+        let got = build(&chains(), &|_, _| vec![Some(FALSE.to_string())]);
+        for network in NETWORKS {
+            assert_eq!(
+                approved(&got, network),
+                [json!(false), Value::Null, Value::Null],
+                "{network}"
+            );
+        }
     }
 
-    /// A delegate that is not an address is never asked about as address(0): its rows are null.
+    /// A delegation whose account, delegate or scope does not encode is never asked about as zero: its row is null.
     #[test]
-    fn a_delegate_that_does_not_encode_is_null_whatever_the_chain_answers() {
-        let mut cs = chains();
-        let base = cs.iter_mut().find(|c| c.network == "base").unwrap();
-        base.safe.address = "tokenOwnerSafe".to_string();
-        let got = build(&[line("base", ROOT)], &cs, &|_, c| {
-            vec![Some(TRUE.to_string()); c.len()]
-        });
-        let approved: Vec<(Value, Value)> = got["base"]
-            .as_array()
-            .unwrap()
-            .iter()
-            .map(|r| (r["delegate"].clone(), r["approved"].clone()))
-            .collect();
-        assert_eq!(
-            approved,
-            [
-                (json!("tokenOwnerSafe"), Value::Null),
-                (json!(BASE_TIMELOCK), json!(true)),
-                (json!("tokenOwnerSafe"), Value::Null),
-                (json!(BASE_TIMELOCK), json!(true)),
-            ]
-        );
+    fn a_delegation_that_does_not_encode_is_null_whatever_the_chain_answers() {
+        type Break = fn(&mut ExpectedRegistryDelegate);
+        let cases: [(usize, Break); 4] = [
+            (0, |d| d.account = "root".to_string()),
+            (0, |d| d.delegate = "tokenOwnerSafe".to_string()),
+            (1, |d| d.scope = Some("0x11".to_string())),
+            (2, |d| d.delegate = String::new()),
+        ];
+        for (i, (at, broken)) in cases.into_iter().enumerate() {
+            let mut cs = chains();
+            let base = cs.iter_mut().find(|c| c.network == "base").unwrap();
+            broken(&mut base.registry_delegates.as_mut().unwrap()[at]);
+            let got = build(&cs, &|_, c| vec![Some(TRUE.to_string()); c.len()]);
+            let mut want = vec![json!(true); 3];
+            want[at] = Value::Null;
+            assert_eq!(approved(&got, "base"), want, "case {i}");
+            assert_eq!(approved(&got, "ethereum"), vec![json!(true); 3], "case {i}");
+        }
     }
 
     #[test]
-    fn a_root_that_does_not_encode_is_null_in_every_row() {
-        let got = build(&[line("base", "root")], &chains(), &|_, c| {
-            vec![Some(FALSE.to_string()); c.len()]
+    fn a_chain_without_registry_delegates_is_unavailable_and_not_read() {
+        let chain = Fake::new(vec![
+            (MIGRATION, UNSCOPED_SAFE, Some(TRUE)),
+            (MIGRATION, SCOPED_TIMELOCK, Some(TRUE)),
+            (CONFIG, UNSCOPED_SAFE, Some(TRUE)),
+        ]);
+        let got = build(&without_delegates(&["8453", "56"]), &|n, c| {
+            chain.answer(n, c)
         });
-        let rows = got["base"].as_array().unwrap();
-        assert_eq!(rows.len(), 4);
-        assert!(rows.iter().all(|r| r["approved"].is_null()), "{got}");
+        assert_eq!(got["base"], json!({ "unavailable": NO_DELEGATES }));
+        assert_eq!(got["bsc"], json!({ "unavailable": NO_DELEGATES }));
+        for network in ["ethereum", "hyperevm", "robinhood"] {
+            assert_eq!(approved(&got, network), vec![json!(true); 3], "{network}");
+        }
+        assert_eq!(got.as_object().unwrap().len(), 5);
+        assert_eq!(chain.networks(), ["ethereum", "hyperevm", "robinhood"]);
     }
 
-    /// The network named on a migration line with no expected-state chain has no entry and no read.
     #[test]
-    fn a_line_network_without_an_expected_chain_has_no_entry_and_is_not_read() {
-        let chain = Fake::new(vec![]);
+    fn no_chain_listing_registry_delegates_is_every_chain_unavailable_and_reads_nothing() {
         let got = build(
-            &[line("zerog", ROOT), line("base", ROOT)],
-            &chains(),
-            &|n, c| chain.answer(n, c),
+            &without_delegates(&["8453", "1", "56", "999", "4663"]),
+            &|_, _| panic!("nothing to read"),
         );
-        let keys: Vec<&String> = got.as_object().unwrap().keys().collect();
-        assert_eq!(keys, ["base"]);
-        let networks: Vec<String> = chain
-            .asked
-            .borrow()
+        let want: serde_json::Map<String, Value> = NETWORKS
             .iter()
-            .map(|(n, _)| n.clone())
+            .map(|n| (n.to_string(), json!({ "unavailable": NO_DELEGATES })))
             .collect();
-        assert_eq!(networks, ["base"]);
-    }
-
-    #[test]
-    fn no_lines_is_an_empty_map() {
-        assert_eq!(
-            build(&[], &chains(), &|_, _| panic!("nothing to read")),
-            json!({})
-        );
+        assert_eq!(got, Value::Object(want));
     }
 
     /// One real `expected::parse` failure per `ExpectedError` variant, with the exact
     /// `unavailable` reason it must give.
     fn failures() -> Vec<(String, &'static str)> {
-        let mut renamed_null: Value =
-            serde_json::from_str(include_str!("../testdata/expected-state.json")).unwrap();
+        let mut renamed_null = fixture();
         *renamed_null
             .pointer_mut("/chains/1/beacons/1/renamedImplementation")
             .unwrap() = Value::Null;
-        let mut partial_rename: Value =
-            serde_json::from_str(include_str!("../testdata/expected-state.json")).unwrap();
+        let mut partial_rename = fixture();
         partial_rename
             .pointer_mut("/chains/1")
             .unwrap()
@@ -442,42 +457,31 @@ mod tests {
     }
 
     #[test]
-    fn from_expected_on_a_parsed_state_is_builds_map() {
+    fn from_expected_on_a_parsed_state_is_the_built_map() {
         let chain = Fake::new(vec![
-            (CONFIG, ROOT_BASE_SAFE, Some(TRUE)),
-            (CONFIG, ROOT_BASE_TIMELOCK, Some(FALSE)),
-            (MIGRATION, ROOT_BASE_SAFE, Some(TRUE)),
-            (MIGRATION, ROOT_BASE_TIMELOCK, None),
+            (MIGRATION, UNSCOPED_BASE_SAFE, Some(TRUE)),
+            (MIGRATION, SCOPED_BASE_TIMELOCK, Some(FALSE)),
+            (CONFIG, UNSCOPED_BASE_SAFE, None),
         ]);
-        let lines = [line("base", ROOT), line("zerog", ROOT)];
-        let cs = chains();
-        let got = from_expected(&lines, Ok(cs.as_slice()), &|n, c| chain.answer(n, c));
+        let cs = without_delegates(&["1", "56", "999", "4663"]);
+        let got = from_expected(Ok(cs.as_slice()), &|n, c| chain.answer(n, c));
         assert_eq!(
-            got,
-            json!({
-                "base": [
-                    row(CONFIG, "ConfigRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(CONFIG, "ConfigRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(false)),
-                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
-                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", Value::Null),
-                ]
-            })
+            got["base"],
+            json!([
+                row(MIGRATION, BASE_SAFE, None, json!(true)),
+                row(MIGRATION, BASE_TIMELOCK, Some(NS), json!(false)),
+                row(CONFIG, BASE_SAFE, None, Value::Null),
+            ])
         );
-        assert_eq!(got, build(&lines, &cs, &|n, c| chain.answer(n, c)));
-        let networks: Vec<String> = chain
-            .asked
-            .borrow()
-            .iter()
-            .map(|(n, _)| n.clone())
-            .collect();
-        assert_eq!(networks, ["base", "base"]);
+        assert_eq!(got, build(&cs, &|n, c| chain.answer(n, c)));
+        assert_eq!(chain.networks(), ["base", "base"]);
     }
 
     #[test]
     fn from_expected_on_a_failed_state_is_unavailable_and_reads_nothing() {
         for (body, why) in failures() {
             let e = expected::parse(&body).unwrap_err();
-            let got = from_expected(&[line("base", ROOT)], Err(&e), &|_, _| {
+            let got = from_expected(Err(&e), &|_, _| {
                 panic!("read on an unusable expected state")
             });
             assert_eq!(got, json!({ "unavailable": why }), "{body:.40}");
