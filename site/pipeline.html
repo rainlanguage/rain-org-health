@@ -282,7 +282,11 @@ function renderKpis(hq, history) {
     return n;
   };
   box.textContent = "";
-  const counts = hq && hq.counts && typeof hq.counts === "object" ? hq.counts : {};
+  if (!hq) {
+    box.append(sectionFailed(el("div", "empty", "Issue KPIs unavailable — could not load human-queue.json."), "Issue KPIs — could not load human-queue.json"));
+    return;
+  }
+  const counts = hq.counts && typeof hq.counts === "object" ? hq.counts : {};
   // `history` = the parsed rollup ([{t:ms, counts[, ages]}]). OPTIONAL: an older or
   // unfetched rollup means no trend charts, never a broken band.
   const hist = Array.isArray(history) ? history : [];
