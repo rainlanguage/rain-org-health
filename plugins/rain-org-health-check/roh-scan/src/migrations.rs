@@ -165,6 +165,13 @@ fn parse(src: &str) -> Result<Manifest, String> {
     })
 }
 
+/// `(network, writer)` per network that has an st0x migration line.
+pub fn lines(src: &str) -> Vec<(String, String)> {
+    parse(src)
+        .map(|m| m.networks.into_iter().map(|n| (n.name, m.writer.clone())).collect())
+        .unwrap_or_default()
+}
+
 /// One slot per record; `None` where the read did not answer.
 pub type ReadApplied<'a> = &'a dyn Fn(&Network, &[Record]) -> Vec<Option<u64>>;
 

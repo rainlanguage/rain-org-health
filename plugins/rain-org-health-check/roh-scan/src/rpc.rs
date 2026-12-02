@@ -20,6 +20,7 @@ sol! {
     function asset() external view returns (address);
     function authorizer() external view returns (address);
     function appliedV5(address writer, bytes32 namespace, bytes32 migration) external view returns (uint256);
+    function approvedUnscopedV5(address account, address delegate) external view returns (bool);
     function headV5(address writer, bytes32 namespace) external view returns (bytes32);
     function isCertificationExpired() external view returns (bool);
     function getMinDelay() external view returns (uint256);
@@ -133,6 +134,15 @@ pub fn applied_v5_calldata(writer: &str, namespace: &str, migration: &str) -> Op
             writer: writer.parse().ok()?,
             namespace: namespace.parse().ok()?,
             migration: migration.parse().ok()?,
+        }
+        .abi_encode(),
+    ))
+}
+pub fn approved_unscoped_v5_calldata(account: &str, delegate: &str) -> Option<String> {
+    Some(to_hex(
+        approvedUnscopedV5Call {
+            account: account.parse().ok()?,
+            delegate: delegate.parse().ok()?,
         }
         .abi_encode(),
     ))
