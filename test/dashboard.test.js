@@ -14248,22 +14248,113 @@ Deno.test("root registry: with the registry subgraph unavailable, an expected st
   }
 });
 
-Deno.test("root registry: with the migration data and the expected state both unreadable, the migration warning stands alone and no section is named unavailable", async () => {
-  const { f, data } = regScanApprovals({ unavailable: REG_AP_UNPARSED }, []);
-  data.deploymentMigrations = {
-    org: "S01-Issuer",
-    repo: "st0x.deploy",
-    path: "migrations.json",
-    unavailable: REG_MIG_UNREAD,
-  };
-  const { p, alert } = await regAlertRender(f, data);
-  assert(regTitles(p) === "base", regTitles(p));
-  assert(!textOf(p).includes(REG_AP_UNPARSED), textOf(p));
-  assert(
-    regAlertLines(alert).join(" | ") === regMigLine(REG_MIG_UNREAD),
-    regAlertLines(alert).join(" | "),
-  );
-  assert(alert.hidden === false, "banner shown");
+// roh-scan's deploymentApprovals when expected-state.json came back blank.
+const REG_AP_UNFETCHED = "st0x expected-state.json could not be fetched";
+const regApPageLine = (why) => `root approvals not checked: ${why}`;
+
+Deno.test("root registry: with the migration data and the expected state both unreadable, both reasons show page-wide in the tab and the banner, and no section is named unavailable", async () => {
+  for (const apWhy of [REG_AP_UNPARSED, REG_AP_UNFETCHED]) {
+    for (
+      const [label, migrations, migWhy] of [
+        [
+          "unavailable",
+          {
+            org: "S01-Issuer",
+            repo: "st0x.deploy",
+            path: "migrations.json",
+            unavailable: REG_MIG_UNREAD,
+          },
+          REG_MIG_UNREAD,
+        ],
+        ["absent", undefined, REG_MIG_NONE],
+        ["no networks", regScan({ networks: [] }), REG_MIG_NONE],
+      ]
+    ) {
+      for (const covered of [true, false]) {
+        const { f, data } = regScanApprovals({ unavailable: apWhy }, []);
+        data.deploymentMigrations = migrations;
+        if (!covered) data.deploymentRegistry = undefined;
+        const at = `${label}, ${
+          covered ? "subgraph" : "no subgraph"
+        }, ${apWhy}: `;
+        const lines = [regMigLine(migWhy), regApPageLine(apWhy)];
+        const { p, alert } = await regAlertRender(f, data);
+        assert(
+          collect(p, "own-verify-roll").map((b) => b.textContent).join(
+            " | ",
+          ) === lines.join(" | "),
+          at + collect(p, "own-verify-roll").map(textOf).join(" | "),
+        );
+        assert(
+          p.children[0].tagName === "h2" &&
+            p.children[1].textContent === lines[0] &&
+            p.children[2].textContent === lines[1],
+          at + "both warnings follow the tab's heading, migration first",
+        );
+        assert(
+          regTitles(p) === (covered ? "base" : ""),
+          at + "no unavailable section: " + regTitles(p),
+        );
+        if (covered) {
+          assert(
+            regGroup(p, "Missing root approvals").textContent ===
+              "No all-clear: the migration data could not be read.",
+            at + textOf(p),
+          );
+        }
+        assert(!textOf(p).includes(REG_ALL_CLEAR), at + "no all-clear");
+        assert(
+          regAlertLines(alert).join(" | ") === lines.join(" | "),
+          at + "banner: " + regAlertLines(alert).join(" | "),
+        );
+        assert(alert.hidden === false, at + "banner shown");
+        const links = tags(alert, "a");
+        assert(
+          links.length === 1 && links[0].href === "#registry" &&
+            alert.children[alert.children.length - 1] === links[0],
+          at + "the banner links the Root registry tab",
+        );
+      }
+    }
+  }
+});
+
+Deno.test("root registry: an unreadable expected state beside readable migration data is each scan network's not-checked line only, never a page-wide one", async () => {
+  for (const apWhy of [REG_AP_UNPARSED, REG_AP_UNFETCHED]) {
+    for (const covered of [true, false]) {
+      const { f, data } = regScanApprovals({ unavailable: apWhy }, [
+        "zerog",
+        "bsc",
+      ]);
+      if (!covered) data.deploymentRegistry = undefined;
+      const at = `${covered ? "subgraph" : "no subgraph"}, ${apWhy}: `;
+      const nets = covered ? ["bsc", "zerog"] : ["base", "bsc", "zerog"];
+      const lines = nets.map((n) => `approvals not checked on ${n}: ${apWhy}`);
+      const { p, alert } = await regAlertRender(f, data);
+      assert(
+        collect(p, "own-verify-roll").map((b) => b.textContent).join(" | ") ===
+          lines.join(" | "),
+        at + "tab: " + collect(p, "own-verify-roll").map(textOf).join(" | "),
+      );
+      for (const n of nets) {
+        const s = regSection(p, n);
+        assert(
+          regSectionGaps(s).join(" | ") === `approvals not checked on ${n}: ${apWhy}`,
+          at + n + ": " + regSectionGaps(s).join(" | "),
+        );
+        assert(regSectionEmpty(s) === REG_NO_ALL_CLEAR, at + n + ": " + textOf(s));
+      }
+      assert(
+        !textOf(p).includes(regApPageLine(apWhy)),
+        at + "no page-wide line in the tab",
+      );
+      assert(
+        regAlertLines(alert).join(" | ") === lines.join(" | "),
+        at + "banner: " + regAlertLines(alert).join(" | "),
+      );
+      assert(alert.hidden === false, at + "banner shown");
+    }
+  }
 });
 
 Deno.test("root registry: each line's head is the scan's headV5, keyed by writer and namespace", async () => {
