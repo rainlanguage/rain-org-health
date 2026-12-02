@@ -2776,6 +2776,8 @@ function renderDeployments(document, $, data, io) {
   const regScan = (rows) => {
     if (rows && typeof rows === "object" && typeof rows.unavailable === "string") return { missing: [], why: [rows.unavailable] };
     if (!Array.isArray(rows)) return { missing: [], why: ["the scan did not read root's approvals on this chain"] };
+    // An empty expected set is no evidence that every approval is in place.
+    if (rows.length === 0) return { missing: [], why: ["st0x lists no registry delegations for this chain"] };
     const missing = [];
     const why = [];
     for (const r of rows) {
@@ -3298,10 +3300,12 @@ function renderDeployments(document, $, data, io) {
   const renderRegistry = (r, migrations, rbac, approvals) => {
     sink.append(el("h2", null, "Root registry — delegations and config changes, per network"));
     const apWhy =
-      approvals && typeof approvals === "object"
+      approvals && typeof approvals === "object" && !Array.isArray(approvals)
         ? typeof approvals.unavailable === "string"
           ? approvals.unavailable
-          : null
+          : Object.keys(approvals).length === 0
+            ? "the scan's approvals data names no network"
+            : null
         : "the scan produced no approvals data";
     regApWhy = apWhy;
     if (regApWhy !== null) sink.append(el("div", "own-verify own-verify-roll", `root approvals not checked: ${regApWhy}`));
@@ -3314,7 +3318,13 @@ function renderDeployments(document, $, data, io) {
       return pt ? (t && typeof t === "object" ? t : {}) : null;
     };
     const apSection = (slot, chain) => {
-      if (regAlerts.has(chain)) regApprovals(slot, chain, pinsOf(chain), regAlerts.get(chain));
+      if (!regAlerts.has(chain)) {
+        const none = { missing: [], why: [regApWhy ?? "the scan has no approvals entry for this network"] };
+        if (regApWhy !== null) return regApprovals(slot, chain, pinsOf(chain), none);
+        regAlerts.set(chain, none);
+        regAlertShow();
+      }
+      regApprovals(slot, chain, pinsOf(chain), regAlerts.get(chain));
     };
     // A network st0x expects delegations on that no registry subgraph indexes.
     const scanNets = (covered) => {
