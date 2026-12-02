@@ -62,23 +62,37 @@ function makeEl(tag) {
         return on;
       },
     },
-    // Adopt one node, spreading a document fragment's children (like the real DOM).
+    // Adopt one node, spreading a document fragment's children and moving a node
+    // out of its old parent (like the real DOM).
     _adopt(n) {
       if (n && typeof n === "object" && n._isFragment) {
-        for (const c of n.children) {
+        const cs = n.children;
+        n.children = [];
+        for (const c of cs) {
           el.children.push(c);
           if (c && typeof c === "object") c.parent = el;
         }
-        n.children = [];
       } else {
+        if (n && typeof n === "object") {
+          detach(n);
+          n.parent = el;
+        }
         el.children.push(n);
-        if (n && typeof n === "object") n.parent = el;
       }
+      mutated(el);
+    },
+    _clear() {
+      for (const c of el.children) {
+        if (c && typeof c === "object" && c.parent === el) c.parent = null;
+      }
+      el.children = [];
+      mutated(el);
     },
     append(...ns) {
       for (const n of ns) el._adopt(n);
     },
     prepend(...ns) {
+      for (const n of ns) detach(n);
       const rest = el.children;
       el.children = [];
       for (const n of ns) el._adopt(n);
@@ -89,8 +103,21 @@ function makeEl(tag) {
       return n;
     },
     replaceChildren(...ns) {
-      el.children = [];
+      for (const n of ns) detach(n);
+      el._clear();
       for (const n of ns) el._adopt(n);
+    },
+    remove() {
+      detach(el);
+    },
+    get parentNode() {
+      return el.parent;
+    },
+    // In the document when its topmost ancestor is a page's root.
+    get isConnected() {
+      let n = el;
+      while (n.parent) n = n.parent;
+      return n._documentRoot === true;
     },
     querySelectorAll(sel) {
       const out = [];
@@ -152,11 +179,50 @@ function makeEl(tag) {
     },
     set(v) {
       el._text = v;
-      el.children = [];
+      el._clear();
     },
   });
   return el;
 }
+
+// Take a node out of its parent, as the DOM does before moving or removing it.
+function detach(n) {
+  const p = n && typeof n === "object" ? n.parent : null;
+  if (!p) return;
+  const i = p.children.indexOf(n);
+  if (i >= 0) p.children.splice(i, 1);
+  n.parent = null;
+  mutated(p);
+}
+
+// MutationObserver for the stub: observing a node (a page document observes its
+// root) queues the callback once per microtask for every change in its subtree,
+// as the DOM delivers mutation records.
+function mutated(node) {
+  for (let n = node; n; n = n.parent) {
+    for (const o of n._observers || []) o._queue();
+  }
+}
+class StubMutationObserver {
+  constructor(callback) {
+    this._callback = callback;
+    this._pending = false;
+  }
+  observe(target) {
+    const n = target.documentElement || target;
+    (n._observers = n._observers || []).push(this);
+  }
+  _queue() {
+    if (this._pending) return;
+    this._pending = true;
+    queueMicrotask(() => {
+      this._pending = false;
+      this._callback([], this);
+    });
+  }
+}
+// Let queued mutation callbacks run.
+const mutationsDelivered = () => new Promise((r) => setTimeout(r, 0));
 
 // Pull a top-level `function NAME(...) { ... }` out of a page's inline script by
 // column-0 brace matching (nested braces are indented, so the first `^}$` after
@@ -232,12 +298,16 @@ function stubDocument() {
 // A whole page: <head>, and a <body> holding `nodes`, searched by id the way the
 // real document is.
 function pageDocument(...nodes) {
+  const root = makeEl("html");
+  root._documentRoot = true;
   const head = makeEl("head");
   const body = makeEl("body");
+  root.append(head, body);
   body.append(...nodes);
   return {
     ...stubDocument(),
     createTextNode: (t) => t,
+    documentElement: root,
     head,
     body,
     getElementById: (id) => body.querySelector("#" + id),
@@ -252,8 +322,12 @@ const SECTION_ALERT_JS = Deno.readTextFileSync(
   new URL("../site/section-alert.js", import.meta.url),
 );
 function sectionAlert(document) {
-  const global = {};
-  new Function("document", "globalThis", SECTION_ALERT_JS)(document, global);
+  const global = { MutationObserver: StubMutationObserver };
+  new Function("document", "globalThis", "MutationObserver", SECTION_ALERT_JS)(
+    document,
+    global,
+    StubMutationObserver,
+  );
   return global;
 }
 
@@ -2001,10 +2075,7 @@ function deploymentsRender(data, io = NO_NETWORK) {
 // One page, rendered into as often as the test calls it.
 function deploymentsPage() {
   const box = makeEl("div");
-  const document = {
-    createElement: (t) => makeEl(t),
-    createTextNode: (t) => t,
-  };
+  const document = pageDocument(box);
   const $ = (id) => (id === "deployments" ? box : makeEl("div"));
   const render = bind("deployments.html", "renderDeployments", [
     "globalThis",
