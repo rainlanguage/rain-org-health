@@ -15263,6 +15263,101 @@ Deno.test("deployments: unread ideal roles raise the alert from Role changes and
   }
 });
 
+// The note on each network row of Roles held.
+const heldNotes = (held) =>
+  collect(collect(held, "rbac-held-nets")[0], "own-row").map((r) =>
+    collect(r, "own-note")[0]
+  );
+// The one alert row naming `node` from Roles held: it opens the tab and scrolls there.
+function assertRaisedFromHeld(box, node, reason, what) {
+  const row = `${tabLabels(box).held} — ${reason}`;
+  const links = alertLinks(box).filter((a) => a.textContent === row);
+  assert(
+    links.length === 1 && links[0].href === "#held",
+    what + ": one row " + row + ", got " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+  const held = panelsByTab(box).held;
+  links[0].click();
+  assert(
+    !held.classList.contains("tab-hidden") && node._scrolled === 1,
+    what + ": the row opens Roles held at the section",
+  );
+}
+
+Deno.test("deployments: a network Roles held could not read is a failed section raised from Roles held", async () => {
+  const f = fakeSubgraph();
+  const io = {
+    now: f.io.now,
+    fetch: (url, init) =>
+      url.includes("down")
+        ? Promise.reject(new TypeError("Failed to fetch"))
+        : f.io.fetch(url, init),
+  };
+  const { box, done } = deploymentsRender(
+    rbacData(
+      [
+        rbacNet({
+          network: "base",
+          chain: "base",
+          endpoint: "https://down/gn",
+        }),
+        rbacNet(),
+      ],
+      { addressNames: RBAC_PINS },
+    ),
+    io,
+  );
+  const held = panelsByTab(box).held;
+  assert(
+    heldNotes(held).every((n) => !n.classList.contains("section-failed")),
+    "a network still being read is not failed",
+  );
+  await done;
+  await mutationsDelivered();
+  const [base, eth] = heldNotes(held);
+  const reason = "base: no holdings shown for it; Role changes says why";
+  assert(
+    base.classList.contains("section-failed") && base._text === reason,
+    "the unread network's row is failed and says why: " + base._text,
+  );
+  assert(
+    !eth.classList.contains("section-failed"),
+    "the network read is not failed: " + eth._text,
+  );
+  assert(
+    !textOf(held).includes("No index could be read"),
+    "one network was read: " + textOf(held),
+  );
+  assertRaisedFromHeld(box, base, reason, "unread network");
+});
+
+Deno.test("deployments: Roles held with no index read is a failed section raised from Roles held; still reading is not", async () => {
+  const { box, done } = deploymentsRender(
+    rbacData([rbacNet()], { addressNames: RBAC_PINS }),
+    NO_NETWORK,
+  );
+  const held = panelsByTab(box).held;
+  const [reading] = collect(held, "rbac-empty");
+  assert(
+    reading._text === "Reading the indexes…" &&
+      !reading.classList.contains("section-failed"),
+    "reading: not failed: " + textOf(held),
+  );
+  await done;
+  await mutationsDelivered();
+  const reason =
+    "No index could be read. No holdings are shown, which is not the same as none held.";
+  const none = collect(held, "rbac-empty");
+  assert(
+    none.length === 1 && none[0]._text === reason &&
+      none[0].classList.contains("section-failed"),
+    "no index read: a failed section: " + textOf(held),
+  );
+  assert(collect(held, "rbac-held").length === 0, "no holdings claimed");
+  assertRaisedFromHeld(box, none[0], reason, "no index read");
+});
+
 Deno.test("deployments: a page whose every section builds raises no alert", async () => {
   const { data, io } = healthyDeployments();
   const { box, done } = deploymentsRender(data, io);
@@ -15530,12 +15625,16 @@ Deno.test("repositories: reloading once health.json loads clears the alert", asy
 
 // metrics.html: loadMetrics() over the real runs.jsonl parse, with the chart,
 // tiles, controls and note renderers standing in.
-async function metricsLoadPage(fetch) {
+async function metricsLoadPage(
+  fetch,
+  { withEmpty = true, wrap = (f) => f } = {},
+) {
   const empty = makeEl("div");
   empty.className = "pm-empty";
   empty.id = "pmempty";
   empty.textContent = "loading run metrics…";
-  const page = metaPage(empty);
+  const page = withEmpty ? metaPage(empty) : metaPage();
+  const $ = (id) => page.document.getElementById(id);
   const drawn = [];
   const draw = (what) => () => drawn.push(what);
   await bind("metrics.html", "loadMetrics", [
@@ -15554,9 +15653,9 @@ async function metricsLoadPage(fetch) {
     "pmSkips",
   ], [
     fetch,
-    page.$,
+    $,
     page.document,
-    page.sectionFailed,
+    wrap(page.sectionFailed),
     "metrics/runs.jsonl",
     pmRecordsReal,
     pmPartitionReal,
@@ -15597,6 +15696,132 @@ Deno.test("metrics: reloading once run metrics load clears the alert", async () 
   );
   const fixed = await metricsLoadPage(answers(jsonl(RUN_SPLIT)));
   assertNoAlert(fixed.document.body, "the reload");
+});
+
+Deno.test("metrics: a failed load raises on the page's own #pmempty, never on a node off the page", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await metricsLoadPage(fetch);
+    p.document.body.append(makeEl("div"));
+    await mutationsDelivered();
+    const links = alertLinks(p.document.body);
+    assert(
+      links.length === 1 && links[0].textContent === PM_FAILED &&
+        links[0].href === "#" + p.empty.id && p.empty.isConnected,
+      what + ": the row stays on #pmempty as the page changes, got " +
+        links.map((a) => `${a.textContent} -> ${a.href}`).join(" | "),
+    );
+  }
+  const raised = [];
+  const record = (f) => (node, ...rest) => {
+    const out = f(node, ...rest);
+    raised.push(node);
+    return out;
+  };
+  // With no #pmempty the load may throw; it must not raise a row for a node off the page.
+  await metricsLoadPage(LOAD_FAILURES[0][1], { withEmpty: false, wrap: record })
+    .catch(() => {});
+  assert(
+    raised.every((n) => n.isConnected),
+    "no section raised off the page: " + raised.map((n) => n.id).join(", "),
+  );
+});
+
+// pipeline.html's whole module over a page holding its sections, `fetch`
+// answering both of its reads.
+async function pipelinePage(fetch) {
+  const nodes = {};
+  for (const id of ["theme", "meta", "kpis", "worklist"]) {
+    nodes[id] = makeEl("div");
+    nodes[id].id = id;
+  }
+  const document = pageDocument(...Object.values(nodes));
+  new Function(
+    "document",
+    "fetch",
+    "sectionFailed",
+    pageScript("pipeline.html"),
+  )(
+    document,
+    fetch,
+    sectionAlert(document).sectionFailed,
+  );
+  await mutationsDelivered();
+  return { document, ...nodes };
+}
+const HQ_FAILURES = [
+  ...LOAD_FAILURES,
+  [
+    "a body that is not JSON",
+    () =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () => Promise.reject(new SyntaxError("Unexpected token '<'")),
+        text: () => Promise.resolve("<html>"),
+      }),
+  ],
+];
+
+Deno.test("pipeline: a human-queue.json that will not load raises the alert from the issue KPIs and the worklist, never their empty states", async () => {
+  for (const [what, fetch] of HQ_FAILURES) {
+    const p = await pipelinePage(fetch);
+    assert(
+      !textOf(p.kpis).includes("No issue KPIs") &&
+        !textOf(p.worklist).includes("No worklist"),
+      what + ": not an empty state: " + textOf(p.kpis) + " | " +
+        textOf(p.worklist),
+    );
+    const kpis = failedSections(p.kpis);
+    const wl = failedSections(p.worklist);
+    assert(
+      kpis.length === 1 &&
+        kpis[0]._text ===
+          "Issue KPIs unavailable — could not load human-queue.json.",
+      what + ": the KPIs say they could not load: " + textOf(p.kpis),
+    );
+    assert(
+      wl.length === 1 &&
+        wl[0]._text ===
+          "Worklist unavailable — could not load human-queue.json.",
+      what + ": the worklist says it could not load: " + textOf(p.worklist),
+    );
+    const alert = alertBox(p.document.body);
+    assert(
+      alert && alert.hidden === false && p.document.body.children[0] === alert,
+      what + ": the alert is shown at the top of the page",
+    );
+    const rows = alertLinks(p.document.body).map((a) =>
+      `${a.textContent} -> ${a.href}`
+    );
+    const want = [
+      `Issue KPIs — could not load human-queue.json -> #${kpis[0].id}`,
+      `Worklist — could not load human-queue.json -> #${wl[0].id}`,
+    ];
+    assert(
+      rows.join(" | ") === want.join(" | ") &&
+        [kpis[0], wl[0]].every((n) => p.document.getElementById(n.id) === n),
+      what + ": a row per section, linking to it: " + rows.join(" | "),
+    );
+  }
+});
+
+Deno.test("pipeline: a human-queue.json that loads with neither KPIs nor a worklist shows the empty states and raises nothing", async () => {
+  const p = await pipelinePage(answers({ counts: {}, lanes: {} }));
+  assert(
+    textOf(p.kpis) ===
+      "No issue KPIs: human-queue.json carries neither the open-issue count nor ages.",
+    textOf(p.kpis),
+  );
+  assert(
+    textOf(p.worklist) ===
+      "No worklist: human-queue.json carries no issueWorklist yet.",
+    textOf(p.worklist),
+  );
+  assert(
+    failedSections(p.document.body).length === 0,
+    "an empty state, not a failure",
+  );
+  assertNoAlert(p.document.body, "loaded human-queue.json");
 });
 
 // ---- section alert: rows follow their sections ----
