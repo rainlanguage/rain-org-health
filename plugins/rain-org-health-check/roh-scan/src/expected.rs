@@ -25,7 +25,8 @@ pub struct ExpectedBeacon {
     pub address: String,
     pub codehash: String,
     pub implementation: String,
-    pub renamed_implementation: String,
+    /// `None` when the file pins no upgrade target.
+    pub renamed_implementation: Option<String>,
     pub owner: String,
 }
 
@@ -34,7 +35,11 @@ impl ExpectedBeacon {
     /// `None` (unread) pins nothing.
     pub fn expected_implementation(&self, renamed: Option<bool>) -> Option<&str> {
         match renamed {
-            Some(true) => Some(&self.renamed_implementation),
+            Some(true) => Some(
+                self.renamed_implementation
+                    .as_deref()
+                    .unwrap_or(&self.implementation),
+            ),
             Some(false) => Some(&self.implementation),
             None => None,
         }
@@ -89,18 +94,18 @@ pub struct ExpectedZoltu {
     pub code: ExpectedCode,
 }
 
-/// Each `renamed_*` applies once the chain records `rename_migration`.
+/// Each `renamed_*` applies once the chain records `rename_migration`; `None` keeps the pre-rename value.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ExpectedToken {
     pub underlying: String,
     pub name: String,
-    pub renamed_name: String,
+    pub renamed_name: Option<String>,
     pub symbol: String,
     pub decimals: u64,
     pub wrapped_token_vault_name: String,
-    pub wrapped_token_vault_renamed_name: String,
+    pub wrapped_token_vault_renamed_name: Option<String>,
     pub wrapped_token_vault_symbol: String,
-    pub wrapped_token_vault_renamed_symbol: String,
+    pub wrapped_token_vault_renamed_symbol: Option<String>,
     pub wrapped_token_vault_decimals: u64,
     pub receipt_vault: String,
     pub receipt: String,
@@ -134,7 +139,8 @@ pub struct ExpectedChain {
     pub authoriser: ExpectedCode,
     pub eu_authoriser: ExpectedCode,
     pub zoltu: Vec<ExpectedZoltu>,
-    pub rename_migration: String,
+    /// `None` when no rename is pending.
+    pub rename_migration: Option<String>,
     /// tQSEP, present exactly on the reference network.
     pub qsep: Option<ExpectedQsep>,
     /// In file order.
@@ -166,7 +172,14 @@ pub enum ExpectedError {
     NotJson,
     UnsupportedVersion(Option<u64>),
     NoChains,
-    Malformed { chain: String, field: &'static str },
+    Malformed {
+        chain: String,
+        field: &'static str,
+    },
+    PartialRename {
+        chain: String,
+        missing: &'static str,
+    },
 }
 
 impl std::fmt::Display for ExpectedError {
@@ -183,6 +196,10 @@ impl std::fmt::Display for ExpectedError {
             ExpectedError::Malformed { chain, field } => write!(
                 f,
                 "{EXPECTED_STATE_PATH} chain {chain} has a missing or malformed {field}"
+            ),
+            ExpectedError::PartialRename { chain, missing } => write!(
+                f,
+                "{EXPECTED_STATE_PATH} chain {chain} has some rename fields but no {missing}; they are all-or-nothing"
             ),
         }
     }
@@ -299,10 +316,10 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                     address: f.nonzero(&b["beacon"], "beacons[].beacon")?,
                     codehash: f.codehash(&b["codehash"], "beacons[].codehash")?,
                     implementation: f.nonzero(&b["implementation"], "beacons[].implementation")?,
-                    renamed_implementation: f.nonzero(
-                        &b["renamedImplementation"],
-                        "beacons[].renamedImplementation",
-                    )?,
+                    renamed_implementation: b
+                        .get("renamedImplementation")
+                        .map(|r| f.nonzero(r, "beacons[].renamedImplementation"))
+                        .transpose()?,
                     owner: f.nonzero(&b["owner"], "beacons[].owner")?,
                 })
             })
@@ -405,7 +422,10 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
-        let rename_migration = f.codehash(&c["renameMigration"], "renameMigration")?;
+        let rename_migration = c
+            .get("renameMigration")
+            .map(|r| f.codehash(r, "renameMigration"))
+            .transpose()?;
         let text = |v: &serde_json::Value, field: &'static str| {
             v.as_str()
                 .filter(|s| !s.is_empty())
@@ -421,7 +441,10 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 Ok(ExpectedToken {
                     underlying: text(&t["underlying"], "tokens[].underlying")?,
                     name: text(&t["name"], "tokens[].name")?,
-                    renamed_name: text(&t["renamedName"], "tokens[].renamedName")?,
+                    renamed_name: t
+                        .get("renamedName")
+                        .map(|v| text(v, "tokens[].renamedName"))
+                        .transpose()?,
                     symbol: text(&t["symbol"], "tokens[].symbol")?,
                     decimals: t["decimals"]
                         .as_u64()
@@ -430,18 +453,18 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                         &t["wrappedTokenVaultName"],
                         "tokens[].wrappedTokenVaultName",
                     )?,
-                    wrapped_token_vault_renamed_name: text(
-                        &t["wrappedTokenVaultRenamedName"],
-                        "tokens[].wrappedTokenVaultRenamedName",
-                    )?,
+                    wrapped_token_vault_renamed_name: t
+                        .get("wrappedTokenVaultRenamedName")
+                        .map(|v| text(v, "tokens[].wrappedTokenVaultRenamedName"))
+                        .transpose()?,
                     wrapped_token_vault_symbol: text(
                         &t["wrappedTokenVaultSymbol"],
                         "tokens[].wrappedTokenVaultSymbol",
                     )?,
-                    wrapped_token_vault_renamed_symbol: text(
-                        &t["wrappedTokenVaultRenamedSymbol"],
-                        "tokens[].wrappedTokenVaultRenamedSymbol",
-                    )?,
+                    wrapped_token_vault_renamed_symbol: t
+                        .get("wrappedTokenVaultRenamedSymbol")
+                        .map(|v| text(v, "tokens[].wrappedTokenVaultRenamedSymbol"))
+                        .transpose()?,
                     wrapped_token_vault_decimals: t["wrappedTokenVaultDecimals"]
                         .as_u64()
                         .ok_or_else(|| f.bad("tokens[].wrappedTokenVaultDecimals"))?,
@@ -480,6 +503,39 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 })
             })
             .collect::<Result<Vec<_>, _>>()?;
+        // All-or-nothing, so a dropped rename field can never read as nothing pending.
+        let rename_fields: Vec<(&'static str, bool)> =
+            std::iter::once(("renameMigration", rename_migration.is_some()))
+                .chain(beacons.iter().map(|b| {
+                    (
+                        "beacons[].renamedImplementation",
+                        b.renamed_implementation.is_some(),
+                    )
+                }))
+                .chain(tokens.iter().flat_map(|t| {
+                    [
+                        ("tokens[].renamedName", t.renamed_name.is_some()),
+                        (
+                            "tokens[].wrappedTokenVaultRenamedName",
+                            t.wrapped_token_vault_renamed_name.is_some(),
+                        ),
+                        (
+                            "tokens[].wrappedTokenVaultRenamedSymbol",
+                            t.wrapped_token_vault_renamed_symbol.is_some(),
+                        ),
+                    ]
+                }))
+                .collect();
+        let pending = rename_fields.iter().any(|(_, present)| *present);
+        if let Some(&(missing, _)) = rename_fields
+            .iter()
+            .find(|(_, present)| pending && !present)
+        {
+            return Err(ExpectedError::PartialRename {
+                chain: key.to_string(),
+                missing,
+            });
+        }
         let qsep = match (network == REFERENCE_NETWORK, &c["qsep"]) {
             (false, serde_json::Value::Null) => None,
             (false, _) => return Err(f.bad("qsep")),
@@ -615,6 +671,7 @@ mod tests {
     use serde_json::{json, Value};
 
     const FIXTURE: &str = include_str!("../testdata/expected-state.json");
+    const NO_RENAME_FIXTURE: &str = include_str!("../testdata/expected-state-no-rename.json");
 
     const ZERO: &str = "0x0000000000000000000000000000000000000000";
     const DEPLOYER: &str = "0xd64246e6b25F745f005E6233e050C9B879E660Dc";
@@ -991,12 +1048,15 @@ mod tests {
                 address: BASE_RECEIPT_VAULT_BEACON.into(),
                 codehash: BEACON_HASH.into(),
                 implementation: RECEIPT_VAULT_IMPL.into(),
-                renamed_implementation: RECEIPT_VAULT_RENAMED_IMPL.into(),
+                renamed_implementation: Some(RECEIPT_VAULT_RENAMED_IMPL.into()),
                 owner: BASE_TIMELOCK.into(),
             }
         );
         assert_eq!(base.beacons[0].implementation, RECEIPT_IMPL);
-        assert_eq!(base.beacons[2].renamed_implementation, WTV_RENAMED_IMPL);
+        assert_eq!(
+            base.beacons[2].renamed_implementation.as_deref(),
+            Some(WTV_RENAMED_IMPL)
+        );
         assert_eq!(base.beacons[2].codehash, BEACON_HASH);
         assert_eq!(base.beacons[3].codehash, ORCH_BEACON_HASH);
         assert!(base.beacons.iter().all(|b| b.owner == BASE_TIMELOCK));
@@ -1123,7 +1183,7 @@ mod tests {
                     .into(),
             }
         );
-        assert_eq!(base.rename_migration, RENAME);
+        assert_eq!(base.rename_migration.as_deref(), Some(RENAME));
     }
 
     #[test]
@@ -1142,13 +1202,13 @@ mod tests {
             ExpectedToken {
                 underlying: "MSTR".into(),
                 name: "MicroStrategy Incorporated ST0x".into(),
-                renamed_name: "Strategy Inc (ST0x)".into(),
+                renamed_name: Some("Strategy Inc (ST0x)".into()),
                 symbol: "tMSTR".into(),
                 decimals: 18,
                 wrapped_token_vault_name: "Wrapped MicroStrategy Incorporated ST0x".into(),
-                wrapped_token_vault_renamed_name: "Strategy Inc (ST0x)".into(),
+                wrapped_token_vault_renamed_name: Some("Strategy Inc (ST0x)".into()),
                 wrapped_token_vault_symbol: "wtMSTR".into(),
-                wrapped_token_vault_renamed_symbol: "MSTRs".into(),
+                wrapped_token_vault_renamed_symbol: Some("MSTRs".into()),
                 wrapped_token_vault_decimals: 18,
                 receipt_vault: BASE_MSTR.receipt_vault.into(),
                 receipt: BASE_MSTR.receipt.into(),
@@ -1641,10 +1701,6 @@ mod tests {
             ("/chains/8453/beaconSetDeployer", "beaconSetDeployer"),
             ("/chains/8453/beacons", "beacons"),
             ("/chains/8453/beacons/0/codehash", "beacons[].codehash"),
-            (
-                "/chains/8453/beacons/1/renamedImplementation",
-                "beacons[].renamedImplementation",
-            ),
             ("/chains/8453/safe/owners", "safe.owners"),
             ("/chains/8453/safe/threshold", "safe.threshold"),
             ("/chains/8453/safe/proxyCodehashes", "safe.proxyCodehashes"),
@@ -1671,9 +1727,7 @@ mod tests {
             ),
             ("/chains/8453/zoltu", "zoltu"),
             ("/chains/8453/zoltu/0/key", "zoltu[].key"),
-            ("/chains/8453/renameMigration", "renameMigration"),
             ("/chains/8453/tokens", "tokens"),
-            ("/chains/8453/tokens/1/renamedName", "tokens[].renamedName"),
             ("/chains/8453/tokens/1/decimals", "tokens[].decimals"),
             (
                 "/chains/8453/tokens/1/receiptManager",
@@ -1688,6 +1742,191 @@ mod tests {
         ];
         for (at, field) in cases {
             assert_eq!(malformed(&without(at)), field, "{at}");
+        }
+    }
+
+    fn rename_keys(d: &Value, id: &str) -> Vec<(String, &'static str)> {
+        let c = format!("/chains/{id}");
+        let mut out = vec![(format!("{c}/renameMigration"), "renameMigration")];
+        for i in 0..d["chains"][id]["beacons"].as_array().unwrap().len() {
+            out.push((
+                format!("{c}/beacons/{i}/renamedImplementation"),
+                "beacons[].renamedImplementation",
+            ));
+        }
+        for i in 0..d["chains"][id]["tokens"].as_array().unwrap().len() {
+            for (key, field) in [
+                ("renamedName", "tokens[].renamedName"),
+                (
+                    "wrappedTokenVaultRenamedName",
+                    "tokens[].wrappedTokenVaultRenamedName",
+                ),
+                (
+                    "wrappedTokenVaultRenamedSymbol",
+                    "tokens[].wrappedTokenVaultRenamedSymbol",
+                ),
+            ] {
+                out.push((format!("{c}/tokens/{i}/{key}"), field));
+            }
+        }
+        out
+    }
+
+    fn without_renames(mut d: Value, id: &str) -> Value {
+        for (at, _) in rename_keys(&d, id) {
+            d = remove(d, &at);
+        }
+        d
+    }
+
+    fn insert(mut d: Value, at: &str, v: Value) -> Value {
+        let (parent, key) = at.rsplit_once('/').unwrap();
+        d.pointer_mut(parent)
+            .and_then(Value::as_object_mut)
+            .unwrap_or_else(|| panic!("no {parent}"))
+            .insert(key.to_string(), v);
+        d
+    }
+
+    #[test]
+    fn a_chain_with_no_rename_field_expects_no_rename_or_upgrade() {
+        let full = parse(&good().to_string()).unwrap();
+        let got = parse(&without_renames(good(), "8453").to_string()).unwrap();
+        let base = &got[0];
+        assert_eq!(base.rename_migration, None);
+        for b in &base.beacons {
+            assert_eq!(b.renamed_implementation, None, "{}", b.name);
+            assert_eq!(
+                b.expected_implementation(Some(true)),
+                Some(b.implementation.as_str()),
+                "{}",
+                b.name
+            );
+        }
+        let mut expected = full[0].clone();
+        expected.rename_migration = None;
+        for b in &mut expected.beacons {
+            b.renamed_implementation = None;
+        }
+        for t in &mut expected.tokens {
+            t.renamed_name = None;
+            t.wrapped_token_vault_renamed_name = None;
+            t.wrapped_token_vault_renamed_symbol = None;
+        }
+        assert_eq!(base, &expected);
+        assert_eq!(got[1], full[1]);
+    }
+
+    #[test]
+    fn a_chain_with_every_rename_field_reads_each_from_its_own_key() {
+        let impls: Vec<String> = (1..=4)
+            .map(|i| format!("0x{}", i.to_string().repeat(40)))
+            .collect();
+        let migration = format!("0x{}", "5".repeat(64));
+        let b = "/chains/8453";
+        let mut d = set(good(), &format!("{b}/renameMigration"), json!(migration));
+        for (i, imp) in impls.iter().enumerate() {
+            d = set(
+                d,
+                &format!("{b}/beacons/{i}/renamedImplementation"),
+                json!(imp),
+            );
+        }
+        for i in 0..2 {
+            d = set(
+                d,
+                &format!("{b}/tokens/{i}/renamedName"),
+                json!(format!("R{i}")),
+            );
+            d = set(
+                d,
+                &format!("{b}/tokens/{i}/wrappedTokenVaultRenamedName"),
+                json!(format!("WN{i}")),
+            );
+            d = set(
+                d,
+                &format!("{b}/tokens/{i}/wrappedTokenVaultRenamedSymbol"),
+                json!(format!("WS{i}")),
+            );
+        }
+        let got = parse(&d.to_string()).unwrap();
+        let base = &got[0];
+        assert_eq!(base.rename_migration.as_deref(), Some(migration.as_str()));
+        for (b, imp) in base.beacons.iter().zip(&impls) {
+            assert_eq!(b.renamed_implementation.as_deref(), Some(imp.as_str()));
+            assert_eq!(b.expected_implementation(Some(true)), Some(imp.as_str()));
+            assert_eq!(
+                b.expected_implementation(Some(false)),
+                Some(b.implementation.as_str())
+            );
+        }
+        for (i, t) in base.tokens.iter().enumerate() {
+            assert_eq!(
+                (
+                    t.renamed_name.as_deref(),
+                    t.wrapped_token_vault_renamed_name.as_deref(),
+                    t.wrapped_token_vault_renamed_symbol.as_deref(),
+                ),
+                (
+                    Some(format!("R{i}").as_str()),
+                    Some(format!("WN{i}").as_str()),
+                    Some(format!("WS{i}").as_str()),
+                )
+            );
+        }
+        assert_eq!(got[1], parse(&good().to_string()).unwrap()[1]);
+    }
+
+    /// A dropped rename key must never read as nothing pending.
+    #[test]
+    fn a_rename_field_missing_alone_is_a_partial_rename_naming_it() {
+        for id in ["1", "8453"] {
+            for (at, field) in rename_keys(&good(), id) {
+                assert_eq!(
+                    parse(&without(&at).to_string()),
+                    Err(ExpectedError::PartialRename {
+                        chain: id.into(),
+                        missing: field,
+                    }),
+                    "{at}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_rename_field_present_alone_is_a_partial_rename() {
+        let bare = without_renames(good(), "8453");
+        for (at, field) in rename_keys(&good(), "8453") {
+            let v = good().pointer(&at).unwrap().clone();
+            let missing = if field == "renameMigration" {
+                "beacons[].renamedImplementation"
+            } else {
+                "renameMigration"
+            };
+            assert_eq!(
+                parse(&insert(bare.clone(), &at, v).to_string()),
+                Err(ExpectedError::PartialRename {
+                    chain: "8453".into(),
+                    missing,
+                }),
+                "{at}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_present_but_malformed_rename_field_is_malformed() {
+        let bare = without_renames(good(), "8453");
+        for (at, field) in rename_keys(&good(), "8453") {
+            for v in [Value::Null, json!(""), json!(1), json!({})] {
+                assert_eq!(malformed(&with(&at, v.clone())), field, "{at} = {v}");
+                assert_eq!(
+                    malformed(&insert(bare.clone(), &at, v.clone())),
+                    field,
+                    "{at} = {v} alone"
+                );
+            }
         }
     }
 
@@ -1847,6 +2086,14 @@ mod tests {
             }
             .to_string(),
             "expected-state.json chain 8453 has a missing or malformed safe.owners"
+        );
+        assert_eq!(
+            ExpectedError::PartialRename {
+                chain: "8453".into(),
+                missing: "renameMigration"
+            }
+            .to_string(),
+            "expected-state.json chain 8453 has some rename fields but no renameMigration; they are all-or-nothing"
         );
     }
 
@@ -2127,7 +2374,7 @@ mod tests {
         assert_eq!(
             base.beacons
                 .iter()
-                .map(|b| b.renamed_implementation.as_str())
+                .map(|b| b.renamed_implementation.as_deref().unwrap())
                 .collect::<Vec<_>>(),
             [
                 RECEIPT_IMPL,
@@ -2157,6 +2404,39 @@ mod tests {
             ]
         );
         assert_eq!(eth.tokens[0].receipt_manager, ETH_MSTR.receipt_vault);
+    }
+
+    /// st0x.deploy main 805878600fb9265a769e6d1b5e6649759b6e5aa8, which emits
+    /// no rename key on any chain.
+    #[test]
+    fn parses_the_published_file_with_no_rename_pending() {
+        let got = parse(NO_RENAME_FIXTURE).unwrap();
+        assert_eq!(
+            got.iter().map(|c| c.chain_id).collect::<Vec<_>>(),
+            [8453, 1, 56, 999, 4663, 16661]
+        );
+        for c in &got {
+            assert_eq!(c.rename_migration, None, "{}", c.network);
+            assert!(
+                c.beacons.iter().all(|b| b.renamed_implementation.is_none()),
+                "{}",
+                c.network
+            );
+            assert!(!c.tokens.is_empty(), "{}", c.network);
+            for t in &c.tokens {
+                assert_eq!(
+                    (
+                        &t.renamed_name,
+                        &t.wrapped_token_vault_renamed_name,
+                        &t.wrapped_token_vault_renamed_symbol,
+                    ),
+                    (&None, &None, &None),
+                    "{} {}",
+                    c.network,
+                    t.underlying
+                );
+            }
+        }
     }
 
     #[test]

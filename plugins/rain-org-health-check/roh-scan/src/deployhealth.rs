@@ -615,8 +615,17 @@ pub fn token_rows(
     renamed: Result<Option<bool>, &RenameUnlocated>,
     live: TokenLive,
 ) -> Vec<serde_json::Value> {
-    let pick = |name: &str, renamed_name: &str| {
-        renamed.map(|r| r.map(|r| if r { renamed_name } else { name }.to_string()))
+    let pick = |name: &str, renamed_name: &Option<String>| {
+        renamed.map(|r| {
+            r.map(|r| {
+                if r {
+                    renamed_name.as_deref().unwrap_or(name)
+                } else {
+                    name
+                }
+                .to_string()
+            })
+        })
     };
     let rv = t.receipt_vault.as_str();
     let wv = t.wrapped_token_vault.as_str();
@@ -1260,7 +1269,8 @@ mod tests {
     fn a_base_beacon_is_checked_against_the_implementation_the_rename_picks() {
         let c = base();
         let b = &c.beacons[1];
-        assert_ne!(b.implementation, b.renamed_implementation);
+        let renamed_impl = b.renamed_implementation.as_deref().unwrap();
+        assert_ne!(b.implementation, renamed_impl);
         let owners = BeaconOwners {
             expected: &b.owner,
             safe: Some(c.safe.address.as_str()),
@@ -1277,20 +1287,17 @@ mod tests {
                 Some(live_impl.to_lowercase()),
             )
         };
-        let renamed = check(Some(true), &b.renamed_implementation);
+        let renamed = check(Some(true), renamed_impl);
         assert_eq!(renamed["status"], "healthy");
         assert_eq!(renamed["implVersion"], "expected");
         assert_eq!(renamed["ownerLabel"], "timelock");
-        assert_eq!(renamed["targetImpl"], b.renamed_implementation.as_str());
+        assert_eq!(renamed["targetImpl"], renamed_impl);
         let original = check(Some(false), &b.implementation);
         assert_eq!(original["status"], "healthy");
         assert_eq!(original["targetImpl"], b.implementation.as_str());
         assert_eq!(check(Some(true), &b.implementation)["status"], "behind");
-        assert_eq!(
-            check(Some(false), &b.renamed_implementation)["status"],
-            "behind"
-        );
-        let unread = check(None, &b.renamed_implementation);
+        assert_eq!(check(Some(false), renamed_impl)["status"], "behind");
+        let unread = check(None, renamed_impl);
         assert_eq!(unread["status"], "unknown");
         assert!(unread["targetImpl"].is_null());
         assert!(unread["atTarget"].is_null());
@@ -1304,11 +1311,11 @@ mod tests {
         let c = base();
         let t = &c.tokens[0];
         let live = TokenLive {
-            receipt_vault_name: Some(t.renamed_name.clone()),
+            receipt_vault_name: t.renamed_name.clone(),
             receipt_vault_symbol: Some(t.symbol.clone()),
             receipt_vault_decimals: Some(18),
-            wrapped_token_vault_name: Some(t.wrapped_token_vault_renamed_name.clone()),
-            wrapped_token_vault_symbol: Some(t.wrapped_token_vault_renamed_symbol.clone()),
+            wrapped_token_vault_name: t.wrapped_token_vault_renamed_name.clone(),
+            wrapped_token_vault_symbol: t.wrapped_token_vault_renamed_symbol.clone(),
             wrapped_token_vault_decimals: Some(18),
             ..matching(t.into())
         };
@@ -1374,7 +1381,7 @@ mod tests {
 
     fn unlocated(c: &crate::expected::ExpectedChain) -> RenameUnlocated {
         RenameUnlocated {
-            id: c.rename_migration.clone(),
+            id: c.rename_migration.clone().unwrap(),
             network: c.network.clone(),
         }
     }
@@ -1411,7 +1418,7 @@ mod tests {
         for (owner, imp, label, version) in [
             (
                 Some(b.owner.as_str()),
-                Some(b.renamed_implementation.as_str()),
+                b.renamed_implementation.as_deref(),
                 "timelock",
                 "unknown",
             ),
@@ -1498,25 +1505,25 @@ mod tests {
         let t = &c.tokens[0];
         let e = unlocated(&c);
         let live = TokenLive {
-            receipt_vault_name: Some(t.renamed_name.clone()),
+            receipt_vault_name: t.renamed_name.clone(),
             receipt_vault_symbol: Some(t.symbol.clone()),
             receipt_vault_decimals: Some(18),
-            wrapped_token_vault_name: Some(t.wrapped_token_vault_renamed_name.clone()),
-            wrapped_token_vault_symbol: Some(t.wrapped_token_vault_renamed_symbol.clone()),
+            wrapped_token_vault_name: t.wrapped_token_vault_renamed_name.clone(),
+            wrapped_token_vault_symbol: t.wrapped_token_vault_renamed_symbol.clone(),
             wrapped_token_vault_decimals: Some(7),
             receipt_manager: Some(OTHER.into()),
             receipt_codehash: None,
             ..matching(t.into())
         };
         let renamable = [
-            ("receiptVault name", t.renamed_name.as_str()),
+            ("receiptVault name", t.renamed_name.as_deref().unwrap()),
             (
                 "wrappedTokenVault name",
-                t.wrapped_token_vault_renamed_name.as_str(),
+                t.wrapped_token_vault_renamed_name.as_deref().unwrap(),
             ),
             (
                 "wrappedTokenVault symbol",
-                t.wrapped_token_vault_renamed_symbol.as_str(),
+                t.wrapped_token_vault_renamed_symbol.as_deref().unwrap(),
             ),
         ];
         let rows = token_rows(t, Err(&e), live.clone());
@@ -1685,13 +1692,13 @@ mod tests {
         let t = ExpectedToken {
             underlying: "U".into(),
             name: "N".into(),
-            renamed_name: "RN".into(),
+            renamed_name: Some("RN".into()),
             symbol: "S".into(),
             decimals: 6,
             wrapped_token_vault_name: "WN".into(),
-            wrapped_token_vault_renamed_name: "WRN".into(),
+            wrapped_token_vault_renamed_name: Some("WRN".into()),
             wrapped_token_vault_symbol: "WS".into(),
-            wrapped_token_vault_renamed_symbol: "WRS".into(),
+            wrapped_token_vault_renamed_symbol: Some("WRS".into()),
             wrapped_token_vault_decimals: 18,
             receipt_vault: a(1),
             receipt: a(2),
