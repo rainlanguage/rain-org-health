@@ -1176,8 +1176,9 @@ function renderDeployments(document, $, data, io) {
             ? " (no RPC endpoint configured for this chain)"
             : " (the on-chain read did not answer)"
         }; unread, not revoked.`;
-      const b = el("div", `own-verify own-verify-${cls}`);
-      b.append(el("span", "own-verify-msg", msg));
+      const unread = !["live", "partial", "unprovisioned"].includes(st);
+      const b = unread ? sectionFailed(`own-verify own-verify-${cls}`, msg) : el("div", `own-verify own-verify-${cls}`);
+      if (!unread) b.append(el("span", "own-verify-msg", msg));
       if (c.target) {
         const src = el("span", "own-verify-src");
         src.append(`${contract} `);
@@ -2286,7 +2287,7 @@ function renderDeployments(document, $, data, io) {
   };
   const notExpected = (check, contract, roleId, account) =>
     check.state === "checked" && check.unexpected.has(pairKey(contract, roleId, account));
-  const idealLine = (check) => {
+  const idealLine = (check, panel) => {
     const line = (cls, text) => el("div", `own-note rbac-ideal${cls ? " " + cls : ""}`, `Ideal roles: ${text}`);
     switch (check.state) {
       case "loading":
@@ -2294,7 +2295,7 @@ function renderDeployments(document, $, data, io) {
       case "reading":
         return line("", "waiting for the index…");
       case "unavailable":
-        return line("", "not checked — ideal-roles.json could not be read.");
+        return sectionFailed("own-note rbac-ideal", "Ideal roles: not checked — ideal-roles.json could not be read.", panel);
       case "undeclared":
         return line("rbac-ideal-gap", "not checked — ideal-roles.json declares nothing for this network.");
       case "unread":
@@ -2313,7 +2314,7 @@ function renderDeployments(document, $, data, io) {
   };
   // One network's banner and, where the read is whole, its contracts.
   const rbacBody = (slot, n, chain, endpoint, published, pins, check) => {
-    slot.replaceChildren(rbacBanner(n, endpoint, published), idealLine(check));
+    slot.replaceChildren(rbacBanner(n, endpoint, published), idealLine(check, panels.rbac));
     if (n.timelock) tlSection(slot, n.timelock, chain, pins);
     if (!Array.isArray(n.contracts)) return;
     if (n.contracts.length === 0) {
@@ -2484,7 +2485,7 @@ function renderDeployments(document, $, data, io) {
       const [cls, label, detail] = heldState(n.res);
       const row = el("div", "own-row");
       const about = el("div");
-      about.append(el("div", "own-note", detail), idealLine(n.check));
+      about.append(el("div", "own-note", detail), idealLine(n.check, panels.held));
       row.append(el("div", "own-role", n.title), about, el("span", `own-chip own-chip-${cls}`, label));
       status.append(row);
     }
