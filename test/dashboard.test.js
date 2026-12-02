@@ -1257,6 +1257,25 @@ Deno.test("audit never-audited: headline count + one enumerated row per uncovere
   );
 });
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // The retired states NO surviving state absorbed. `ai:blocked-deploy`
 // (issue-pr-cron#225) is DELETED from the machine — no label, no classifier arm, no counts
 // emission, no parking transition — and `ai:reject` is not its successor (a reject is a
@@ -1274,10 +1293,28 @@ const NO_SUCCESSOR = [
   { state: "ai:blocked-infra", legacy: "blockedInfra" },
 ];
 
+
+
+
+
+
+
 // ---- pipeline.html: the history rollup ----
 
 const parseHistory = bind("pipeline.html", "parseHistory", [], []);
 const DAY = 864e5;
+
+
+
+
+
+
+
+
+
+
+
+
 
 Deno.test("fsm history: parseHistory keeps well-formed {ts,counts} lines, sorts oldest→newest, drops junk", () => {
   const text = [
@@ -1774,6 +1811,10 @@ Deno.test("issue KPIs: a refresh that carried no ages contributes no point — a
   );
 });
 
+
+
+
+
 // ---- #141: a fromCounts state's click-to-expand ----------------------------
 //
 // A state is either a LANE state (count and items both from `lanes.<lane>.<state>`) or a
@@ -1796,6 +1837,12 @@ function fcItems(tag, n) {
     title: tag + " " + (i + 1),
   }));
 }
+
+
+
+
+
+
 
 // ---- rain-org-health#164: the machine rendered from emitted stateDescriptors ----------
 //
@@ -1887,6 +1934,36 @@ function descHq() {
   };
 }
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // descHq() with the design cell carrying the /ndd split (issue-pr-cron#240): six
 // labelled PRs, zero presentable, six withheld with no trusted question — the measured
 // 2026-08-09 shape that motivated the change — plus the counts keys the tool emits
@@ -1911,6 +1988,15 @@ function splitHq() {
   hq.counts.designNoQuestion = 6;
   return hq;
 }
+
+
+
+
+
+
+
+
+
 
 // ---- deployments.html: known owners ----
 
@@ -3707,25 +3793,13 @@ Deno.test("deployments: a migration writer is named from the scan's pins for its
   const data = migData([migNetwork({ migrations: [migRow({})] })]);
   data.deploymentRbac = {
     addressNames: {
-      ethereum: {
-        [MIG_WRITER.toLowerCase()]: [{
-          name: "registryRootAuthority",
-          contract: "",
-          path: "privileged-addresses.json",
-        }],
-      },
+      ethereum: { [MIG_WRITER.toLowerCase()]: [{ name: "registryRootAuthority", contract: "", path: "privileged-addresses.json" }] },
     },
   };
   const row = migRows(migPanel(deploymentsBox(data)))[0];
   const names = collect(row, "rbac-name").map((n) => n.textContent);
-  assert(
-    names.length === 1 && names[0] === "registryRootAuthority",
-    "writer named from pins: " + names.join(),
-  );
-  assert(
-    collect(row, "own-addr").length === 1,
-    "the address and its link stay",
-  );
+  assert(names.length === 1 && names[0] === "registryRootAuthority", "writer named from pins: " + names.join());
+  assert(collect(row, "own-addr").length === 1, "the address and its link stay");
 });
 
 Deno.test("deployments: an unrecognised migration state is named, not coloured as a known one", () => {
@@ -7666,6 +7740,7 @@ Deno.test("hostile input: hovering a hostile forced run lands it in the tip as t
   );
 });
 
+
 // A page may not so much as NAME a markup sink in its code. Matching the
 // assignment (`.innerHTML =`) instead would have to enumerate the ways one can
 // be written — `+=`, `||=`, `??=`, `el["innerHTML"] = x`, `Object.assign(el, {
@@ -7916,6 +7991,7 @@ Deno.test("nothing but selectors sits between stylesheet rules", () => {
       offenders.join("\n"),
   );
 });
+
 
 // The tab row is hand-declared on each page (the duplication rain-org-health#150
 // catalogues), so nothing structural keeps one page's nav from drifting away from
@@ -13539,13 +13615,7 @@ function regApprovalRows([cs, ct, ms, mt]) {
     approved,
   });
   return [
-    row(
-      REG_CONFIG_DECLARED,
-      "ConfigRegistry",
-      REG_SAFE,
-      "TOKEN_OWNER_SAFE",
-      cs,
-    ),
+    row(REG_CONFIG_DECLARED, "ConfigRegistry", REG_SAFE, "TOKEN_OWNER_SAFE", cs),
     row(
       REG_CONFIG_DECLARED,
       "ConfigRegistry",
@@ -13735,9 +13805,7 @@ Deno.test("root registry: a scan read that is not true or false is not checked, 
 });
 
 Deno.test("root registry: every approval the scan reads as true is the all-clear, with no banner line", async () => {
-  const { f, data } = regScanApprovals({
-    zerog: regApprovalRows(REG_ALL_TRUE),
-  });
+  const { f, data } = regScanApprovals({ zerog: regApprovalRows(REG_ALL_TRUE) });
   const { alert } = await regScanAssert(f, data, "zerog", {
     gaps: [],
     missing: 0,
@@ -14902,10 +14970,7 @@ Deno.test("root registry: a network the scan gives no https endpoint is an error
 
 Deno.test("root registry: each network is titled by its chain, the subgraph's name beside it where they differ", async () => {
   const titles = async (net) =>
-    collect(
-      await regPanel(regFake(), undefined, regScan({ networks: [] }), net),
-      "tok-h3",
-    )
+    collect(await regPanel(regFake(), undefined, regScan({ networks: [] }), net), "tok-h3")
       .map((h) => h.textContent).join(" | ");
   const mainnet = regNet({ network: "mainnet", chain: "ethereum" });
   const unnamed = regNet({ network: "mainnet", chain: null });
@@ -15737,13 +15802,7 @@ Deno.test("root registry: an unrecognised status renders as text, never markup",
 });
 
 Deno.test("deployments: listing facts list only inconsistent rows and count unavailable apart from consistent", () => {
-  const row = (field, source, status) => ({
-    token: "tNVDA",
-    field,
-    value: "NVDA",
-    source,
-    status,
-  });
+  const row = (field, source, status) => ({ token: "tNVDA", field, value: "NVDA", source, status });
   const box = deploymentsBox({
     deploymentListings: [
       {
@@ -15755,45 +15814,25 @@ Deno.test("deployments: listing facts list only inconsistent rows and count unav
         ],
       },
       { network: "ethereum", rows: [row("assetId", "GLEIF", "unavailable")] },
-      {
-        expectedState: "expected-state.json",
-        unavailable: true,
-        reason: "bad json",
-      },
+      { expectedState: "expected-state.json", unavailable: true, reason: "bad json" },
     ],
   });
   const panels = panelsOf(box);
   const h = headings(panels.contracts);
   assert(h.includes("Listing facts — base"), h.join(" | "));
   assert(h.includes("Listing facts — all chains"), h.join(" | "));
-  const banners = collect(panels.contracts, "own-verify").map((
-    b,
-  ) => [b.className, b.textContent]);
+  const banners = collect(panels.contracts, "own-verify").map((b) => [b.className, b.textContent]);
   const base = banners.find(([, t]) => t?.startsWith("1 inconsistent"));
   assert(base?.[0] === "own-verify own-verify-drift", JSON.stringify(banners));
+  assert(base[1].startsWith("1 inconsistent · 1 unavailable · 1 consistent"), base[1]);
+  const eth = banners.find(([, t]) => t?.startsWith("0 inconsistent · 1 unavailable · 0 consistent"));
+  assert(eth?.[0] === "own-verify own-verify-drift", "an all-unavailable chain is not shown as ok");
   assert(
-    base[1].startsWith("1 inconsistent · 1 unavailable · 1 consistent"),
-    base[1],
-  );
-  const eth = banners.find(([, t]) =>
-    t?.startsWith("0 inconsistent · 1 unavailable · 0 consistent")
-  );
-  assert(
-    eth?.[0] === "own-verify own-verify-drift",
-    "an all-unavailable chain is not shown as ok",
-  );
-  assert(
-    banners.some(([c, t]) =>
-      c === "own-verify own-verify-drift" &&
-      t === "Listing check unavailable — bad json."
-    ),
+    banners.some(([c, t]) => c === "own-verify own-verify-drift" && t === "Listing check unavailable — bad json."),
     JSON.stringify(banners),
   );
   const rows = collect(panels.contracts, "own-row");
-  assert(
-    rows.length === 1,
-    `only the inconsistent row is listed, got ${rows.length}`,
-  );
+  assert(rows.length === 1, `only the inconsistent row is listed, got ${rows.length}`);
   assert(textOf(rows[0]).includes("tNVDA listingTicker"), textOf(rows[0]));
   assert(textOf(rows[0]).includes("ours: NVDA"), textOf(rows[0]));
   assert(textOf(rows[0]).includes("st0x.registry"), textOf(rows[0]));
@@ -15805,36 +15844,17 @@ Deno.test("deployments: an inconsistent registry row shows the registry's value 
       {
         network: "base",
         rows: [
-          {
-            token: "tNVDA",
-            field: "listingName",
-            value: "NVIDIA",
-            source: "st0x.registry",
-            status: "inconsistent",
-            theirs: "NVIDIA Corporation",
-          },
-          {
-            token: "tNVDA",
-            field: "listingTicker",
-            value: "NVDX",
-            source: "Nasdaq",
-            status: "inconsistent",
-          },
+          { token: "tNVDA", field: "listingName", value: "NVIDIA", source: "st0x.registry", status: "inconsistent", theirs: "NVIDIA Corporation" },
+          { token: "tNVDA", field: "listingTicker", value: "NVDX", source: "Nasdaq", status: "inconsistent" },
         ],
       },
     ],
   });
   const rows = collect(panelsOf(box).contracts, "own-row");
-  assert(
-    rows.length === 2,
-    `both inconsistent rows are listed, got ${rows.length}`,
-  );
+  assert(rows.length === 2, `both inconsistent rows are listed, got ${rows.length}`);
   const notes = (r) => collect(r, "own-note").map((n) => n.textContent);
   const registry = notes(rows.find((r) => textOf(r).includes("listingName")));
-  assert(
-    registry.includes("st0x.registry: NVIDIA Corporation"),
-    registry.join(" | "),
-  );
+  assert(registry.includes("st0x.registry: NVIDIA Corporation"), registry.join(" | "));
   const nasdaq = notes(rows.find((r) => textOf(r).includes("listingTicker")));
   assert(nasdaq.length === 1 && nasdaq[0] === "ours: NVDX", nasdaq.join(" | "));
 });
@@ -15862,9 +15882,7 @@ function wlRow(n, ageDays, prs = []) {
     url: "https://github.com/o/r/issues/" + n,
     title: "issue " + n,
     prs,
-    ...(ageDays === undefined
-      ? {}
-      : { createdAtMs: WL_NOW - ageDays * 86_400_000 }),
+    ...(ageDays === undefined ? {} : { createdAtMs: WL_NOW - ageDays * 86_400_000 }),
   };
 }
 
@@ -15874,22 +15892,15 @@ Deno.test("worklist: keeps the tool's order and cuts at 20", () => {
   const box = worklistBox({ issueWorklist: rows });
   const refs = collect(box, "wl-ref").map(wlText);
   assert(refs.length === 20, "20 rows, got " + refs.length);
-  assert(
-    refs[0] === "o/r#1" && refs[19] === "o/r#20",
-    "tool order kept: " + refs,
-  );
+  assert(refs[0] === "o/r#1" && refs[19] === "o/r#20", "tool order kept: " + refs);
 });
 
 Deno.test("worklist: the summary counts every row and every claimed row, not just the shown 20", () => {
   const rows = [];
   for (let i = 1; i <= 22; i++) {
-    rows.push(
-      wlRow(i, 10, i <= 21 ? ["https://github.com/o/r/pull/" + i] : []),
-    );
+    rows.push(wlRow(i, 10, i <= 21 ? ["https://github.com/o/r/pull/" + i] : []));
   }
-  const sum = wlText(
-    collect(worklistBox({ issueWorklist: rows }), "wl-sum")[0],
-  );
+  const sum = wlText(collect(worklistBox({ issueWorklist: rows }), "wl-sum")[0]);
   assert(sum.includes("Top 20 of 22"), sum);
   assert(sum.includes("21 have an open PR"), sum);
 });
@@ -15897,10 +15908,7 @@ Deno.test("worklist: the summary counts every row and every claimed row, not jus
 Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () => {
   const box = worklistBox({
     issueWorklist: [
-      wlRow(1, 12.6, [
-        "https://github.com/o/r/pull/7",
-        "https://github.com/o/r/pull/9",
-      ]),
+      wlRow(1, 12.6, ["https://github.com/o/r/pull/7", "https://github.com/o/r/pull/9"]),
       wlRow(2, undefined),
     ],
   });
@@ -15908,11 +15916,7 @@ Deno.test("worklist: a row shows its rounded age, its PR links, or no PR", () =>
   assert(ages[0] === "13d" && ages[1] === "age ?", "ages: " + ages);
   const prs = collect(box, "wl-pr");
   assert(prs.length === 2 && prs[0].tagName === "a", "two PR links");
-  assert(
-    wlText(prs[0]) === "PR #7" &&
-      prs[1].href === "https://github.com/o/r/pull/9",
-    "PR text/href",
-  );
+  assert(wlText(prs[0]) === "PR #7" && prs[1].href === "https://github.com/o/r/pull/9", "PR text/href");
   assert(collect(box, "wl-none").length === 1, "the unclaimed row says no PR");
 });
 
@@ -15936,13 +15940,8 @@ Deno.test("worklist: untrusted strings land as text and a non-GitHub url is not 
     }],
   });
   assert(tags(box, "a").length === 0, "no link for a non-github url");
-  assert(
-    textOf(box).includes(XSS_IMG) && textOf(box).includes(XSS_SCRIPT),
-    "payload as text",
-  );
-  for (const tag of MARKUP_TAGS) {
-    assert(tags(box, tag).length === 0, "no " + tag);
-  }
+  assert(textOf(box).includes(XSS_IMG) && textOf(box).includes(XSS_SCRIPT), "payload as text");
+  for (const tag of MARKUP_TAGS) assert(tags(box, tag).length === 0, "no " + tag);
 });
 
 Deno.test("worklist: an empty issueWorklist says there are no open issues", () => {
@@ -15953,12 +15952,6 @@ Deno.test("worklist: an empty issueWorklist says there are no open issues", () =
 
 Deno.test("worklist: the page bootstrap renders the worklist from the fetched snapshot", () => {
   const boot = pageScript("pipeline.html").split("Promise.all([")[1] || "";
-  assert(
-    /renderKpis\(hq, parseHistory\(histText\)\);/.test(boot),
-    "bootstrap calls renderKpis with the parsed rollup",
-  );
-  assert(
-    /renderWorklist\(hq, Date\.now\(\)\);/.test(boot),
-    "bootstrap calls renderWorklist(hq, Date.now())",
-  );
+  assert(/renderKpis\(hq, parseHistory\(histText\)\);/.test(boot), "bootstrap calls renderKpis with the parsed rollup");
+  assert(/renderWorklist\(hq, Date\.now\(\)\);/.test(boot), "bootstrap calls renderWorklist(hq, Date.now())");
 });
