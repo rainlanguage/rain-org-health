@@ -15171,3 +15171,315 @@ Deno.test("deployments: re-rendering once the sections build clears the alert", 
   assert(failedSections(fixed.box).length === 0, "no section failed");
   assertNoAlert(fixed.box, "after the sections build");
 });
+
+// The pages without tabs raise the alert at the top of the page, on the first
+// section they cannot build.
+function metaPage(...more) {
+  const meta = makeEl("span");
+  meta.className = "meta";
+  meta.id = "meta";
+  meta.textContent = "loading…";
+  const document = pageDocument(meta, ...more);
+  const $ = (id) => document.getElementById(id) || makeEl("div");
+  return {
+    document,
+    meta,
+    $,
+    sectionFailed: sectionAlert(document).sectionFailed,
+  };
+}
+const answers = (body) => () =>
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    json: () => Promise.resolve(structuredClone(body)),
+    text: () => Promise.resolve(body),
+  });
+const LOAD_FAILURES = [
+  [
+    "an unreachable host",
+    () => Promise.reject(new TypeError("Failed to fetch")),
+  ],
+  ["an HTTP error", () => Promise.resolve({ ok: false, status: 404 })],
+];
+// One alert row, at the top of the page, linking to and scrolling to `node`.
+function assertRaisedAt(document, node, text, what) {
+  const alert = alertBox(document.body);
+  assert(
+    alert && alert.hidden === false && document.body.children[0] === alert,
+    what + ": the alert is shown at the top of the page",
+  );
+  const links = alertLinks(document.body);
+  assert(
+    links.length === 1 && links[0].textContent === text,
+    what + ": one row, " + text + ", got " +
+      links.map((a) => a.textContent).join(" | "),
+  );
+  assert(
+    node.classList.contains("section-failed") && node.id &&
+      links[0].href === "#" + node.id &&
+      document.getElementById(node.id) === node,
+    what + ": the row links to the failed section, got " + links[0].href,
+  );
+  links[0].click();
+  assert(node._scrolled === 1, what + ": the row scrolls to the section");
+}
+
+// audit.html: load() bound to a page holding #audit and #graph. The graph's own
+// layout needs ELK and a browser, so its stand-in only builds each node with the
+// real nodeEl, which is where a node's alert is raised.
+const AUDIT_OK = {
+  ...auditData([
+    auditRow({
+      name: "ok",
+      externalAudit: "current",
+      sourceLocAddedSinceAudit: 0,
+      sourceLocRemovedSinceAudit: 0,
+    }),
+  ]),
+  generatedAt: "2026-12-01T00:00:00Z",
+  auditGraph: {
+    nodes: [{
+      repo: "ok",
+      org: "testorg",
+      audit: "current",
+      depsKnown: true,
+      packageKnown: true,
+      staleDeps: [],
+    }],
+    edges: [],
+  },
+};
+const AUDIT_BROKEN = {
+  ...AUDIT_OK,
+  protofireAudits: [auditRow({ name: "nodrift" })],
+  auditGraph: {
+    nodes: [{ ...AUDIT_OK.auditGraph.nodes[0], packageKnown: false }],
+    edges: [],
+  },
+};
+async function auditLoadPage(fetch, data) {
+  const audit = makeEl("div");
+  audit.id = "audit";
+  const graph = makeEl("div");
+  graph.id = "graph";
+  const page = metaPage(audit, graph);
+  const el = (tag, cls, text) => {
+    const n = makeEl(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const renderAudit = bind("audit.html", "renderAudit", [
+    "document",
+    "$",
+    "data",
+    "sectionFailed",
+  ], [page.document, page.$, data, page.sectionFailed]);
+  const nodeEl = bind("audit.html", "nodeEl", ["el", "data", "sectionFailed"], [
+    el,
+    data,
+    page.sectionFailed,
+  ]);
+  const renderGraph = () => {
+    for (const n of data.auditGraph.nodes) graph.append(nodeEl(n, null));
+  };
+  await bind("audit.html", "load", [
+    "fetch",
+    "$",
+    "sectionFailed",
+    "renderAudit",
+    "renderGraph",
+    "data",
+  ], [fetch, page.$, page.sectionFailed, renderAudit, renderGraph, null])();
+  return { ...page, audit, graph };
+}
+
+Deno.test("audit: a health.json that will not load raises the alert on the meta line", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await auditLoadPage(fetch, AUDIT_OK);
+    assert(
+      p.meta.textContent === "could not load health.json",
+      what + ": the meta line keeps its reason",
+    );
+    assertRaisedAt(p.document, p.meta, "could not load health.json", what);
+  }
+});
+
+Deno.test("audit: unavailable drift and release metadata each raise a row linked to the section", async () => {
+  const p = await auditLoadPage(answers(AUDIT_BROKEN), AUDIT_BROKEN);
+  const failed = failedSections(p.document.body);
+  const want = [
+    ["nodrift — drift unavailable", "drift unavailable"],
+    [
+      "ok — release metadata unavailable",
+      "package unknown — release metadata unavailable",
+    ],
+  ];
+  const links = alertLinks(p.document.body);
+  assert(
+    links.length === want.length && failed.length === want.length,
+    "a row per failed section: " + links.map((a) => a.textContent).join(" | "),
+  );
+  for (const [row, reason] of want) {
+    const node = failed.find((n) => n._text.startsWith(reason));
+    const link = links.find((a) => a.textContent === row);
+    assert(node && link, row + ": raised, and the section keeps its reason");
+    assert(
+      link.href === "#" + node.id &&
+        p.document.getElementById(node.id) === node,
+      row + ": links to the section, got " + link.href,
+    );
+    link.click();
+    assert(node._scrolled === 1, row + ": scrolls to the section");
+  }
+  assert(alertBox(p.document.body).hidden === false, "the alert is shown");
+});
+
+Deno.test("audit: a page whose every section builds raises no alert", async () => {
+  const p = await auditLoadPage(answers(AUDIT_OK), AUDIT_OK);
+  assert(
+    collect(p.audit, "au-row").length === 1 &&
+      collect(p.graph, "gnode").length === 1,
+    "the report and the graph rendered",
+  );
+  assert(failedSections(p.document.body).length === 0, "no section failed");
+  assertNoAlert(p.document.body, "healthy audit page");
+});
+
+Deno.test("audit: reloading once the sections build clears the alert", async () => {
+  const broken = await auditLoadPage(answers(AUDIT_BROKEN), AUDIT_BROKEN);
+  assert(
+    alertLinks(broken.document.body).length === 2,
+    "the broken load raises",
+  );
+  const fixed = await auditLoadPage(answers(AUDIT_OK), AUDIT_OK);
+  assertNoAlert(fixed.document.body, "the reload");
+});
+
+// repositories.html: load(), with the summary and list renderers standing in.
+async function reposLoadPage(fetch) {
+  const page = metaPage();
+  const drawn = [];
+  await bind("repositories.html", "load", [
+    "fetch",
+    "$",
+    "sectionFailed",
+    "renderSummary",
+    "render",
+    "data",
+  ], [
+    fetch,
+    page.$,
+    page.sectionFailed,
+    () => drawn.push("summary"),
+    () => drawn.push("list"),
+    null,
+  ])();
+  return { ...page, drawn };
+}
+const REPOS_OK = { org: "testorg", generatedAt: "2026-12-01T00:00:00Z" };
+
+Deno.test("repositories: a health.json that will not load raises the alert on the meta line", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await reposLoadPage(fetch);
+    assert(
+      p.meta.textContent === "could not load health.json" &&
+        p.drawn.length === 0,
+      what + ": the meta line keeps its reason and nothing renders",
+    );
+    assertRaisedAt(p.document, p.meta, "could not load health.json", what);
+  }
+});
+
+Deno.test("repositories: a page that loads raises no alert", async () => {
+  const p = await reposLoadPage(answers(REPOS_OK));
+  assert(
+    p.drawn.join() === "summary,list" &&
+      p.meta.textContent.startsWith("testorg · scanned"),
+    "the page rendered: " + p.meta.textContent,
+  );
+  assert(!p.meta.classList.contains("section-failed"), "meta is not failed");
+  assertNoAlert(p.document.body, "loaded repositories page");
+});
+
+Deno.test("repositories: reloading once health.json loads clears the alert", async () => {
+  const broken = await reposLoadPage(LOAD_FAILURES[0][1]);
+  assert(
+    alertLinks(broken.document.body).length === 1,
+    "the failed load raises",
+  );
+  const fixed = await reposLoadPage(answers(REPOS_OK));
+  assertNoAlert(fixed.document.body, "the reload");
+});
+
+// metrics.html: loadMetrics() over the real runs.jsonl parse, with the chart,
+// tiles, controls and note renderers standing in.
+async function metricsLoadPage(fetch) {
+  const empty = makeEl("div");
+  empty.className = "pm-empty";
+  empty.id = "pmempty";
+  empty.textContent = "loading run metrics…";
+  const page = metaPage(empty);
+  const drawn = [];
+  const draw = (what) => () => drawn.push(what);
+  await bind("metrics.html", "loadMetrics", [
+    "fetch",
+    "$",
+    "document",
+    "sectionFailed",
+    "PM_URL",
+    "pmRecords",
+    "pmPartition",
+    "renderPmControls",
+    "renderPmTiles",
+    "renderPmNote",
+    "renderPmChart",
+    "pmRuns",
+    "pmSkips",
+  ], [
+    fetch,
+    page.$,
+    page.document,
+    page.sectionFailed,
+    "metrics/runs.jsonl",
+    pmRecordsReal,
+    pmPartitionReal,
+    draw("controls"),
+    draw("tiles"),
+    draw("note"),
+    draw("chart"),
+    null,
+    null,
+  ])();
+  return { ...page, empty, drawn };
+}
+const PM_FAILED = "could not load run metrics (metrics/runs.jsonl)";
+
+Deno.test("metrics: run metrics that will not load raise the alert on the chart", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await metricsLoadPage(fetch);
+    assert(
+      p.empty.textContent === PM_FAILED && p.drawn.length === 0,
+      what + ": the chart keeps its reason and nothing renders",
+    );
+    assertRaisedAt(p.document, p.empty, PM_FAILED, what);
+  }
+});
+
+Deno.test("metrics: run metrics that load raise no alert", async () => {
+  const p = await metricsLoadPage(answers(jsonl(RUN_SPLIT, RUN_SPLIT2)));
+  assert(p.drawn.includes("chart"), "the chart rendered: " + p.drawn.join());
+  assert(failedSections(p.document.body).length === 0, "no section failed");
+  assertNoAlert(p.document.body, "loaded metrics page");
+});
+
+Deno.test("metrics: reloading once run metrics load clears the alert", async () => {
+  const broken = await metricsLoadPage(LOAD_FAILURES[1][1]);
+  assert(
+    alertLinks(broken.document.body).length === 1,
+    "the failed load raises",
+  );
+  const fixed = await metricsLoadPage(answers(jsonl(RUN_SPLIT)));
+  assertNoAlert(fixed.document.body, "the reload");
+});
