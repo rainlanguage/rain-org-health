@@ -259,6 +259,9 @@ const BSC_RPCS: &[&str] = &[
     "https://bsc-dataseed1.binance.org",
 ];
 
+/// 0G mainnet's public endpoint (chainId 0x4115 = 16661).
+const ZEROG_RPCS: &[&str] = &["https://evmrpc.0g.ai"];
+
 /// The chains the scan reads production state from.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Chain {
@@ -267,6 +270,7 @@ enum Chain {
     HyperEvm,
     Robinhood,
     Bsc,
+    ZeroG,
 }
 
 impl Chain {
@@ -277,6 +281,7 @@ impl Chain {
             Chain::HyperEvm => HYPEREVM_RPCS,
             Chain::Robinhood => ROBINHOOD_RPCS,
             Chain::Bsc => BSC_RPCS,
+            Chain::ZeroG => ZEROG_RPCS,
         }
     }
 
@@ -289,6 +294,7 @@ impl Chain {
             Chain::HyperEvm => "rpc.hyperliquid.xyz/evm",
             Chain::Robinhood => "rpc.mainnet.chain.robinhood.com",
             Chain::Bsc => "bsc-dataseed.bnbchain.org",
+            Chain::ZeroG => "evmrpc.0g.ai",
         }
     }
 
@@ -306,6 +312,7 @@ impl Chain {
             "hyperevm" => Some(Chain::HyperEvm),
             "robinhood" => Some(Chain::Robinhood),
             "bsc" => Some(Chain::Bsc),
+            "zerog" => Some(Chain::ZeroG),
             _ => None,
         }
     }
@@ -539,29 +546,45 @@ fn eth_call_batch_at_via<F: Fn(&str, &str) -> Option<Vec<u8>>>(
 ) -> Vec<Option<String>> {
     let mut out: Vec<Option<String>> = Vec::with_capacity(calls.len());
     for chunk in calls.chunks(ETH_CALL_BATCH_CHUNK) {
-        let body = chunk
-            .iter()
-            .enumerate()
-            .map(|(i, (to, data))| {
-                format!(
-                    r#"{{"jsonrpc":"2.0","id":{i},"method":"eth_call","params":[{{"to":"{to}","data":"{data}"}},"{tag}"]}}"#
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(",");
-        let payload = format!("[{body}]");
-        // Ids restart per chunk, so a chunk is read entirely within itself.
-        let answered = (0..rpcs.len()).find_map(|i| {
-            post(rpcs[(cursor + i) % rpcs.len()], &payload)
-                .and_then(|b| rpc::batch_result_hex(&b, chunk.len()))
-        });
-        match answered {
-            Some(slots) => out.extend(slots),
-            None => out.extend(chunk.iter().map(|(to, data)| {
-                first_body(rpcs, cursor, &eth_call_payload_at(to, data, tag), post)
-                    .and_then(|b| rpc::result_hex(&b))
-            })),
+        let mut slots: Vec<rpc::BatchSlot> = vec![rpc::BatchSlot::Unanswered; chunk.len()];
+        let open = |s: &rpc::BatchSlot| {
+            matches!(s, rpc::BatchSlot::RateLimited | rpc::BatchSlot::Unanswered)
+        };
+        for i in 0..rpcs.len() {
+            let missing: Vec<usize> = (0..chunk.len()).filter(|&j| open(&slots[j])).collect();
+            if missing.is_empty() {
+                break;
+            }
+            let body = missing
+                .iter()
+                .enumerate()
+                .map(|(id, &j)| {
+                    let (to, data) = &chunk[j];
+                    format!(
+                        r#"{{"jsonrpc":"2.0","id":{id},"method":"eth_call","params":[{{"to":"{to}","data":"{data}"}},"{tag}"]}}"#
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(",");
+            // A batch can rate limit some ids and answer the rest, so only those go to the next endpoint.
+            if let Some(answers) = post(rpcs[(cursor + i) % rpcs.len()], &format!("[{body}]"))
+                .and_then(|b| rpc::batch_result_hex(&b, missing.len()))
+            {
+                for (j, a) in missing.into_iter().zip(answers) {
+                    slots[j] = a;
+                }
+            }
         }
+        out.extend(slots.into_iter().zip(chunk).map(|(slot, (to, data))| {
+            match slot {
+                rpc::BatchSlot::Result(h) => Some(h),
+                rpc::BatchSlot::Failed => None,
+                rpc::BatchSlot::RateLimited | rpc::BatchSlot::Unanswered => {
+                    first_body(rpcs, cursor, &eth_call_payload_at(to, data, tag), post)
+                        .and_then(|b| rpc::result_hex(&b))
+                }
+            }
+        }));
     }
     out
 }
@@ -3833,6 +3856,191 @@ mod tests {
     }
 
     #[test]
+    fn a_batch_slot_answered_with_an_error_is_asked_of_the_next_endpoint() {
+        let calls = calls(3);
+        let post = |rpc: &str, payload: &str| {
+            if !payload.starts_with('[') {
+                return None;
+            }
+            if rpc == "partial" {
+                return Some(
+                    br#"[{"jsonrpc":"2.0","id":0,"result":"0xaa"},{"jsonrpc":"2.0","id":1,"error":{"code":-32007,"message":"25/second request limit reached"}},{"jsonrpc":"2.0","id":2,"result":"0xcc"}]"#
+                        .to_vec(),
+                );
+            }
+            let v: serde_json::Value = serde_json::from_str(payload).unwrap();
+            let asked = v.as_array().unwrap();
+            assert_eq!(asked.len(), 1, "only the unanswered slot is re-asked");
+            assert_eq!(asked[0]["params"][0]["to"], calls[1].0.as_str());
+            Some(br#"[{"jsonrpc":"2.0","id":0,"result":"0xbb"}]"#.to_vec())
+        };
+        let got = eth_call_batch_via(&["partial", "answers"], 0, &calls, &post);
+        assert_eq!(
+            got,
+            vec![
+                Some("0xaa".to_string()),
+                Some("0xbb".to_string()),
+                Some("0xcc".to_string())
+            ]
+        );
+    }
+
+    #[test]
+    fn a_batch_slot_no_endpoint_answers_is_read_singly() {
+        let calls = calls(2);
+        let post = |_: &str, payload: &str| {
+            if !payload.starts_with('[') {
+                return single_answer(payload);
+            }
+            let v: serde_json::Value = serde_json::from_str(payload).unwrap();
+            let items: Vec<serde_json::Value> = v
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|q| {
+                    if q["params"][0]["to"] == calls[0].0.as_str() {
+                        serde_json::json!({"jsonrpc":"2.0","id":q["id"],"result":"0xaa"})
+                    } else {
+                        serde_json::json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":-32007,"message":"25/second request limit reached"}})
+                    }
+                })
+                .collect();
+            Some(serde_json::to_vec(&items).unwrap())
+        };
+        let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+        assert_eq!(
+            got,
+            vec![Some("0xaa".to_string()), Some(calls[1].0.clone())]
+        );
+    }
+
+    /// Every post as `(endpoint, the calls' to, batched)`.
+    type Posts = std::cell::RefCell<Vec<(String, Vec<String>, bool)>>;
+
+    /// Records every post and answers a batched call with the error `code(endpoint, to)`
+    /// names, else with its own `to`.
+    fn recorded<'a>(
+        posts: &'a Posts,
+        code: impl Fn(&str, &str) -> Option<i64> + 'a,
+    ) -> impl Fn(&str, &str) -> Option<Vec<u8>> + 'a {
+        move |rpc: &str, payload: &str| {
+            let v: serde_json::Value = serde_json::from_str(payload).unwrap();
+            let to = |q: &serde_json::Value| q["params"][0]["to"].as_str().unwrap().to_string();
+            let Some(asked) = v.as_array() else {
+                posts
+                    .borrow_mut()
+                    .push((rpc.to_string(), vec![to(&v)], false));
+                return single_answer(payload);
+            };
+            let tos: Vec<String> = asked.iter().map(to).collect();
+            posts
+                .borrow_mut()
+                .push((rpc.to_string(), tos.clone(), true));
+            let items: Vec<serde_json::Value> = asked
+                .iter()
+                .zip(&tos)
+                .map(|(q, to)| match code(rpc, to) {
+                    Some(c) => {
+                        json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":c,"message":"error"}})
+                    }
+                    None => json!({"jsonrpc":"2.0","id":q["id"],"result":to}),
+                })
+                .collect();
+            Some(serde_json::to_vec(&items).unwrap())
+        }
+    }
+
+    #[test]
+    fn a_reverted_batch_slot_is_not_asked_again() {
+        let calls = calls(2);
+        let (reverts, limited) = (calls[0].0.clone(), calls[1].0.clone());
+        for revert in [3, -32000] {
+            let posts = Posts::default();
+            let post = recorded(&posts, |_, to| {
+                if to == reverts {
+                    Some(revert)
+                } else {
+                    Some(-32005)
+                }
+            });
+            let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+            assert_eq!(got, vec![None, Some(limited.clone())], "{revert}");
+            assert_eq!(
+                posts.take(),
+                vec![
+                    (
+                        "a".to_string(),
+                        vec![reverts.clone(), limited.clone()],
+                        true
+                    ),
+                    ("b".to_string(), vec![limited.clone()], true),
+                    ("a".to_string(), vec![limited.clone()], false),
+                ],
+                "{revert}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rate_limited_batch_slot_is_asked_of_the_next_endpoint() {
+        let calls = calls(2);
+        let (answered, limited) = (calls[0].0.clone(), calls[1].0.clone());
+        for limit in [-32005, -32007] {
+            let posts = Posts::default();
+            let post = recorded(&posts, |rpc, to| {
+                (rpc == "a" && to == limited).then_some(limit)
+            });
+            let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+            assert_eq!(
+                got,
+                vec![Some(answered.clone()), Some(limited.clone())],
+                "{limit}"
+            );
+            assert_eq!(
+                posts.take(),
+                vec![
+                    (
+                        "a".to_string(),
+                        vec![answered.clone(), limited.clone()],
+                        true
+                    ),
+                    ("b".to_string(), vec![limited.clone()], true),
+                ],
+                "{limit}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rate_limited_batch_slot_no_endpoint_answers_is_asked_singly() {
+        let calls = calls(2);
+        let (answered, limited) = (calls[0].0.clone(), calls[1].0.clone());
+        for limit in [-32005, -32007] {
+            let posts = Posts::default();
+            let post = recorded(&posts, |_, to| (to == limited).then_some(limit));
+            let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+            assert_eq!(
+                got,
+                vec![Some(answered.clone()), Some(limited.clone())],
+                "{limit}"
+            );
+            assert_eq!(
+                posts.take(),
+                vec![
+                    (
+                        "a".to_string(),
+                        vec![answered.clone(), limited.clone()],
+                        true
+                    ),
+                    ("b".to_string(), vec![limited.clone()], true),
+                    ("a".to_string(), vec![limited.clone()], false),
+                ],
+                "{limit}"
+            );
+        }
+    }
+
+    #[test]
     fn a_batch_at_a_block_asks_every_call_at_that_block_batched_or_single() {
         let calls = calls(ETH_CALL_BATCH_CHUNK + 1);
         let sent = std::cell::RefCell::new(Vec::new());
@@ -3950,6 +4158,7 @@ mod tests {
             Chain::HyperEvm,
             Chain::Robinhood,
             Chain::Bsc,
+            Chain::ZeroG,
         ];
         let mut hosts = std::collections::HashSet::new();
         let mut firsts = std::collections::HashSet::new();

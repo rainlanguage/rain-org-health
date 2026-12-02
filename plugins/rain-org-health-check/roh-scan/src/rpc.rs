@@ -279,23 +279,42 @@ pub fn result_hex(body: &[u8]) -> Option<String> {
     v.get("result")?.as_str().map(str::to_string)
 }
 
-/// The `result` hex of each response in a JSON-RPC BATCH, ordered by the `id`
-/// the request used — `0..len` — rather than by position in the array.
+/// EIP-1474 "limit exceeded".
+pub const RPC_LIMIT_EXCEEDED: i64 = -32005;
+
+/// `mainnet.base.org`'s per-call "25/second request limit reached".
+pub const RPC_BASE_REQUEST_LIMIT: i64 = -32007;
+
+const RPC_RATE_LIMIT_CODES: [i64; 2] = [RPC_LIMIT_EXCEEDED, RPC_BASE_REQUEST_LIMIT];
+
+/// One call's answer inside a JSON-RPC batch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum BatchSlot {
+    Result(String),
+    /// Asking again may answer it.
+    RateLimited,
+    /// Any other error: the call's final answer.
+    Failed,
+    Unanswered,
+}
+
+/// Each response in a JSON-RPC BATCH, ordered by the `id` the request used —
+/// `0..len` — rather than by position in the array.
 ///
 /// A node may answer a batch in any order, and some reorder freely, so reading
 /// positionally attributes one address's answer to another vault. That failure
 /// is silent and it is the whole batch: every row would carry a plausible
 /// address belonging to a different contract.
 ///
-/// `None` in a slot is that call failing or the node omitting it, never a
-/// stand-in for an empty result. A body that is not a JSON array at all — an
-/// error object, or a node that does not support batching — is a refused
-/// batch, `None` overall, so the caller can retry it elsewhere.
+/// An error is classified by its JSON-RPC `code`, never its message. A body
+/// that is not a JSON array at all — an error object, or a node that does not
+/// support batching — is a refused batch, `None` overall, so the caller can
+/// retry it elsewhere.
 /// @param body The response body.
 /// @param len How many calls the batch carried.
 /// @return One slot per call, in request order; `None` if the batch was refused.
-pub fn batch_result_hex(body: &[u8], len: usize) -> Option<Vec<Option<String>>> {
-    let mut out = vec![None; len];
+pub fn batch_result_hex(body: &[u8], len: usize) -> Option<Vec<BatchSlot>> {
+    let mut out = vec![BatchSlot::Unanswered; len];
     let serde_json::Value::Array(items) = serde_json::from_slice::<serde_json::Value>(body).ok()?
     else {
         return None;
@@ -307,10 +326,20 @@ pub fn batch_result_hex(body: &[u8], len: usize) -> Option<Vec<Option<String>>> 
         let Some(slot) = out.get_mut(id as usize) else {
             continue;
         };
-        *slot = item
-            .get("result")
-            .and_then(|r| r.as_str())
-            .map(str::to_string);
+        *slot = match (
+            item.get("result").and_then(|r| r.as_str()),
+            item.get("error"),
+        ) {
+            (Some(r), _) => BatchSlot::Result(r.to_string()),
+            (None, Some(e))
+                if e.get("code")
+                    .and_then(|c| c.as_i64())
+                    .is_some_and(|c| RPC_RATE_LIMIT_CODES.contains(&c)) =>
+            {
+                BatchSlot::RateLimited
+            }
+            (None, _) => BatchSlot::Failed,
+        };
     }
     Some(out)
 }
@@ -592,23 +621,26 @@ mod tests {
         assert_eq!(
             batch_result_hex(body, 3),
             Some(vec![
-                Some("0xaa".to_string()),
-                Some("0xbb".to_string()),
-                Some("0xcc".to_string())
+                BatchSlot::Result("0xaa".to_string()),
+                BatchSlot::Result("0xbb".to_string()),
+                BatchSlot::Result("0xcc".to_string())
             ])
         );
     }
 
-    /// A per-call error MUST be `None` in its own slot, leaving the rest.
+    /// A per-call error MUST be `Failed` in its own slot, leaving the rest.
     #[test]
-    fn a_failed_call_is_none_without_losing_the_others() {
+    fn a_failed_call_is_failed_without_losing_the_others() {
         let body = br#"[
             {"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"execution reverted"}},
             {"jsonrpc":"2.0","id":1,"result":"0xbb"}
         ]"#;
         assert_eq!(
             batch_result_hex(body, 2),
-            Some(vec![None, Some("0xbb".to_string())])
+            Some(vec![
+                BatchSlot::Failed,
+                BatchSlot::Result("0xbb".to_string())
+            ])
         );
     }
 
@@ -625,7 +657,10 @@ mod tests {
         ]"#;
         assert_eq!(
             batch_result_hex(body, 2),
-            Some(vec![None, Some("0xbb".to_string())])
+            Some(vec![
+                BatchSlot::Unanswered,
+                BatchSlot::Result("0xbb".to_string())
+            ])
         );
     }
 
@@ -635,7 +670,57 @@ mod tests {
     fn a_non_array_body_is_a_refused_batch() {
         let body = br#"{"jsonrpc":"2.0","id":0,"error":{"message":"batch not supported"}}"#;
         assert_eq!(batch_result_hex(body, 2), None);
-        assert_eq!(batch_result_hex(b"[]", 2), Some(vec![None, None]));
+        assert_eq!(
+            batch_result_hex(b"[]", 2),
+            Some(vec![BatchSlot::Unanswered, BatchSlot::Unanswered])
+        );
+    }
+
+    #[test]
+    fn a_rate_limit_code_is_rate_limited() {
+        for error in [
+            r#"{"code":-32005,"message":"limit exceeded"}"#,
+            r#"{"code":-32007,"message":"25/second request limit reached"}"#,
+        ] {
+            let body = format!(r#"[{{"jsonrpc":"2.0","id":0,"error":{error}}}]"#);
+            assert_eq!(
+                batch_result_hex(body.as_bytes(), 1),
+                Some(vec![BatchSlot::RateLimited]),
+                "{error}"
+            );
+        }
+    }
+
+    /// The codeless error's message says "rate limit": only the code counts.
+    #[test]
+    fn an_error_without_a_rate_limit_code_is_failed() {
+        for error in [
+            r#"{"code":3,"message":"execution reverted","data":"0x08c379a0"}"#,
+            r#"{"code":-32000,"message":"execution reverted"}"#,
+            r#"{"message":"rate limit"}"#,
+        ] {
+            let body = format!(r#"[{{"jsonrpc":"2.0","id":0,"error":{error}}}]"#);
+            assert_eq!(
+                batch_result_hex(body.as_bytes(), 1),
+                Some(vec![BatchSlot::Failed]),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_result_beside_an_error_is_a_result() {
+        for error in [
+            r#"{"code":-32005,"message":"limit exceeded"}"#,
+            r#"{"code":3,"message":"execution reverted"}"#,
+        ] {
+            let body = format!(r#"[{{"jsonrpc":"2.0","id":0,"result":"0xaa","error":{error}}}]"#);
+            assert_eq!(
+                batch_result_hex(body.as_bytes(), 1),
+                Some(vec![BatchSlot::Result("0xaa".to_string())]),
+                "{error}"
+            );
+        }
     }
 }
 
