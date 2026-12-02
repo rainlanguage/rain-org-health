@@ -14940,3 +14940,234 @@ Deno.test("worklist: the page bootstrap renders the worklist from the fetched sn
     "bootstrap calls renderWorklist(hq, Date.now())",
   );
 });
+
+// ---- section alert: a section a page cannot build is raised page-wide ----
+
+// Every node a page marked as a section it could not build.
+function failedSections(root, out = []) {
+  for (const c of root.children || []) {
+    if (c && typeof c === "object") {
+      if (c.classList && c.classList.contains("section-failed")) out.push(c);
+      failedSections(c, out);
+    }
+  }
+  return out;
+}
+// The deployments tab a node sits in, and each tab's label on the page's sub-nav.
+const tabOfNode = (node) => {
+  for (let n = node; n; n = n.parent) {
+    if (collect({ children: [n] }, "tabpanel").includes(n)) {
+      return n.dataset.tab;
+    }
+  }
+  return null;
+};
+const tabLabels = (box) =>
+  Object.fromEntries(
+    collect(box, "subnav-btn").map((b) => [b.dataset.tab, b.textContent]),
+  );
+
+// Every section that has an unavailable form, each with its own reason.
+function brokenDeployments() {
+  const d = grantsData();
+  d.deploymentGrants.chains[1] = {
+    network: "hyperevm",
+    target: null,
+    safe: null,
+    rpcHost: null,
+    granted: 0,
+    missing: 0,
+    unknown: 5,
+    total: 5,
+    state: "unknown",
+  };
+  for (const gr of d.deploymentGrants.grantees) {
+    for (const r of gr.roles) {
+      r.chains[1] = { network: "hyperevm", address: null, status: "unknown" };
+    }
+  }
+  const off = (reason) => ({ network: "base", unavailable: true, reason });
+  return {
+    ...d,
+    deploymentOwners: {
+      repo: "st0x.deploy",
+      org: "S01-Issuer",
+      unavailable: true,
+      reason: "owners-why",
+    },
+    deploymentSafes: off("safe-why"),
+    deploymentVaultOwners: { error: "vaults-why" },
+    deploymentBeacons: off("beacons-why"),
+    deploymentTokens: off("tokens-why"),
+    deploymentListings: off("listings-why"),
+    deploymentInfra: off("infra-why"),
+    deploymentCodeTokens: off("zoltu-why"),
+    deploymentV2: off("v2-why"),
+    deploymentVerification: off("verification-why"),
+    deploymentMigrations: { unavailable: "migrations-why" },
+    deploymentRbac: { unavailable: "rbac-why" },
+    deploymentRegistry: { unavailable: "registry-why" },
+  };
+}
+const BROKEN_DEPLOYMENTS_RAISED = [
+  ["safe", "owners-why"],
+  ["historical", "owners-why"],
+  ["safe", "safe-why"],
+  ["safe", "vaults-why"],
+  ["contracts", "hyperevm — pinned grants could not be read"],
+  ["contracts", "beacons-why"],
+  ["contracts", "tokens-why"],
+  ["contracts", "listings-why"],
+  ["contracts", "infra-why"],
+  ["contracts", "zoltu-why"],
+  ["contracts", "v2-why"],
+  ["contracts", "verification-why"],
+  ["migrations", "migrations-why"],
+  ["rbac", "rbac-why"],
+  ["held", "rbac-why"],
+  ["registry", "registry-why"],
+];
+
+// Every section builds: owners, receipt vaults, grants, migrations, and the live
+// role-change, roles-held and registry reads against stand-in indexes.
+function healthyDeployments() {
+  const f = regFake();
+  f.ideal = { version: 1, chains: {} };
+  return {
+    data: {
+      ...regData(),
+      ...OWNERS,
+      ...vaultsDoc([
+        vaultChainRow("base", BASE_SAFE, BASE_TL, [
+          vrow("0xaaa", BASE_TL, "timelock", false),
+        ]),
+      ]),
+    },
+    io: f.io,
+  };
+}
+
+Deno.test("deployments: every section that cannot be built raises one alert row naming its tab and reason", () => {
+  const { box } = deploymentsRender(brokenDeployments());
+  const alert = alertBox(box);
+  assert(alert && alert.hidden === false, "the alert is shown");
+  assert(
+    box.children[0] === alert && tabOfNode(alert) === null,
+    "the alert sits above the sub-nav, outside every tab",
+  );
+  const labels = tabLabels(box);
+  const failed = failedSections(box);
+  assert(
+    failed.every((n) => tabOfNode(n) !== null),
+    "every failed section is in a tab",
+  );
+  const want = failed
+    .map((n) => `${labels[tabOfNode(n)]} — ${n._text} -> #${tabOfNode(n)}`)
+    .sort();
+  const got = alertLinks(box).map((a) => `${a.textContent} -> ${a.href}`)
+    .sort();
+  assert(
+    got.join("\n") === want.join("\n"),
+    "one row per failed section, its tab, reason and link:\n" +
+      got.join("\n") + "\nwant:\n" + want.join("\n"),
+  );
+  for (const [tab, why] of BROKEN_DEPLOYMENTS_RAISED) {
+    assert(
+      alertLinks(box).some((a) =>
+        a.textContent.startsWith(labels[tab] + " — ") &&
+        a.textContent.includes(why) && a.href === "#" + tab
+      ),
+      `${why} is raised on ${labels[tab]}: ` +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+  }
+  assert(
+    alertLinks(box).length === BROKEN_DEPLOYMENTS_RAISED.length,
+    "and nothing else: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+});
+
+Deno.test("deployments: a failed section keeps its reason in place", () => {
+  const panels = panelsByTab(deploymentsRender(brokenDeployments()).box);
+  for (const [tab, why] of BROKEN_DEPLOYMENTS_RAISED) {
+    assert(
+      failedSections(panels[tab]).some((n) => n._text.includes(why)),
+      `${tab}: the section itself says ${why}`,
+    );
+  }
+});
+
+Deno.test("deployments: an alert row opens the failed section's tab and scrolls to it", () => {
+  const { box } = deploymentsRender(brokenDeployments());
+  const panels = panelsByTab(box);
+  const labels = tabLabels(box);
+  const row = alertLinks(box).find((a) =>
+    a.textContent ===
+      `${labels.historical} — Owner data unavailable — owners-why.`
+  );
+  assert(row, "the Historical owners row is listed");
+  assert(
+    panels.historical.classList.contains("tab-hidden"),
+    "Historical starts closed",
+  );
+  row.click();
+  for (const [tab, p] of Object.entries(panels)) {
+    assert(
+      p.classList.contains("tab-hidden") === (tab !== "historical"),
+      tab + ": only Historical is open",
+    );
+  }
+  const [section] = failedSections(panels.historical);
+  assert(section._scrolled === 1, "the section is scrolled into view");
+});
+
+Deno.test("deployments: unread ideal roles raise the alert from Role changes and Roles held", async () => {
+  const f = fakeSubgraph();
+  const { box, done } = deploymentsRender(rbacData([rbacNet()]), f.io);
+  await done;
+  const labels = tabLabels(box);
+  const failed = failedSections(box);
+  for (const tab of ["rbac", "held"]) {
+    assert(
+      failed.some((n) =>
+        tabOfNode(n) === tab &&
+        n._text.includes("ideal-roles.json could not be read")
+      ),
+      tab + ": the section says ideal-roles.json could not be read",
+    );
+    assert(
+      alertLinks(box).some((a) =>
+        a.textContent.startsWith(labels[tab] + " — ") &&
+        a.textContent.includes("ideal-roles.json could not be read") &&
+        a.href === "#" + tab
+      ),
+      `raised on ${labels[tab]}: ` +
+        alertLinks(box).map((a) => a.textContent).join(" | "),
+    );
+  }
+});
+
+Deno.test("deployments: a page whose every section builds raises no alert", async () => {
+  const { data, io } = healthyDeployments();
+  const { box, done } = deploymentsRender(data, io);
+  await done;
+  assert(
+    failedSections(box).length === 0,
+    "no section failed: " + failedSections(box).map((n) => n._text).join(" | "),
+  );
+  assertNoAlert(box, "healthy deployments");
+});
+
+Deno.test("deployments: re-rendering once the sections build clears the alert", async () => {
+  const render = deploymentsPage();
+  const broken = render(brokenDeployments());
+  await broken.done;
+  assert(alertLinks(broken.box).length > 0, "the broken render raises it");
+  const { data, io } = healthyDeployments();
+  const fixed = render(data, io);
+  await fixed.done;
+  assert(fixed.box === broken.box, "the same page");
+  assert(failedSections(fixed.box).length === 0, "no section failed");
+  assertNoAlert(fixed.box, "after the sections build");
+});
