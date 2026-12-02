@@ -172,8 +172,14 @@ pub enum ExpectedError {
     NotJson,
     UnsupportedVersion(Option<u64>),
     NoChains,
-    Malformed { chain: String, field: &'static str },
-    PartialRename { chain: String, missing: &'static str },
+    Malformed {
+        chain: String,
+        field: &'static str,
+    },
+    PartialRename {
+        chain: String,
+        missing: &'static str,
+    },
 }
 
 impl std::fmt::Display for ExpectedError {
@@ -1046,7 +1052,10 @@ mod tests {
             }
         );
         assert_eq!(base.beacons[0].implementation, RECEIPT_IMPL);
-        assert_eq!(base.beacons[2].renamed_implementation.as_deref(), Some(WTV_RENAMED_IMPL));
+        assert_eq!(
+            base.beacons[2].renamed_implementation.as_deref(),
+            Some(WTV_RENAMED_IMPL)
+        );
         assert_eq!(base.beacons[2].codehash, BEACON_HASH);
         assert_eq!(base.beacons[3].codehash, ORCH_BEACON_HASH);
         assert!(base.beacons.iter().all(|b| b.owner == BASE_TIMELOCK));

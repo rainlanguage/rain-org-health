@@ -616,7 +616,16 @@ pub fn token_rows(
     live: TokenLive,
 ) -> Vec<serde_json::Value> {
     let pick = |name: &str, renamed_name: &Option<String>| {
-        renamed.map(|r| r.map(|r| if r { renamed_name.as_deref().unwrap_or(name) } else { name }.to_string()))
+        renamed.map(|r| {
+            r.map(|r| {
+                if r {
+                    renamed_name.as_deref().unwrap_or(name)
+                } else {
+                    name
+                }
+                .to_string()
+            })
+        })
     };
     let rv = t.receipt_vault.as_str();
     let wv = t.wrapped_token_vault.as_str();
@@ -1287,10 +1296,7 @@ mod tests {
         assert_eq!(original["status"], "healthy");
         assert_eq!(original["targetImpl"], b.implementation.as_str());
         assert_eq!(check(Some(true), &b.implementation)["status"], "behind");
-        assert_eq!(
-            check(Some(false), renamed_impl)["status"],
-            "behind"
-        );
+        assert_eq!(check(Some(false), renamed_impl)["status"], "behind");
         let unread = check(None, renamed_impl);
         assert_eq!(unread["status"], "unknown");
         assert!(unread["targetImpl"].is_null());
