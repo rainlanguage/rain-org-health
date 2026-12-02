@@ -3120,10 +3120,12 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         let deployment_registry = rbac::build_registry(&deployment_rbac, gh_file);
 
         let migrations_src = gh_file(deploy_org, deploy_repo, migrations::PATH);
-        let renamed_on = |c: &expected::ExpectedChain, s: Session| {
-            migrations::renamed(&migrations_src, &c.network, &c.rename_migration, &|calls| {
+        let renamed_on = |c: &expected::ExpectedChain, s: Session| match &c.rename_migration {
+            // No rename pending, so every pin is the pre-rename value.
+            None => Ok(Some(false)),
+            Some(id) => migrations::renamed(&migrations_src, &c.network, id, &|calls| {
                 eth_call_batch(s, calls)
-            })
+            }),
         };
         let deployment_migrations = migrations::build(
             deploy_org,
