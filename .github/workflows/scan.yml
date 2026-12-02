@@ -3,15 +3,42 @@ name: scan
 # any PR ever running the scan. PRs only change code/rendering; this keeps the data current.
 on:
   schedule:
-    - cron: "17 * * * *" # hourly at :17 (offset off :00 to avoid clustering with other crons)
+    # Four ticks an hour because GitHub drops scheduled runs; the `due` job keeps scans hourly.
+    - cron: "2,17,32,47 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: write # commit the regenerated health.json back to the default branch
+  actions: read # the `due` job reads this workflow's past runs
 concurrency:
   group: scan
   cancel-in-progress: false
 jobs:
+  due:
+    runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.due.outputs.run }}
+    steps:
+      - id: due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT" != schedule ]; then
+            echo run=true >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cutoff=$(date -u -d '-50 minutes' +%s)
+          for id in $(gh run list -R "$GITHUB_REPOSITORY" --workflow scan.yml --status success --limit 10 --json databaseId,createdAt --jq ".[] | select((.createdAt | fromdateiso8601) >= $cutoff) | .databaseId"); do
+            if [ -n "$(gh run view -R "$GITHUB_REPOSITORY" "$id" --json jobs --jq '.jobs[] | select(.name == "scan" and .conclusion == "success") | .name')" ]; then
+              echo "run $id scanned within the last 50 minutes; not due"
+              echo run=false >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo run=true >> "$GITHUB_OUTPUT"
   scan:
+    needs: due
+    if: needs.due.outputs.run == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
