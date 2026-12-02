@@ -400,7 +400,7 @@ function renderDeployments(document, $, data, io) {
   const sectionFailed = (cls, text, panel = sink) => {
     const tab = panel.dataset.tab;
     // An own-verify banner's glyph and weight hang off its message span.
-    const verify = /\bown-verify\b/.test(cls);
+    const verify = cls.split(/\s+/).includes("own-verify");
     const n = verify ? el("div", cls) : el("div", cls, text);
     if (verify) n.append(el("span", "own-verify-msg", text));
     n.id = `failed-${tab}-${++failures}`;
@@ -1999,10 +1999,11 @@ function renderDeployments(document, $, data, io) {
   // Who can execute a ready operation, from the timelock's EXECUTOR_ROLE
   // holders (`null`: the role read failed, so it is not known).
   const tlExecutors = (ex, chain, pins) => {
-    const line = el("span", "own-verify-src tl-exec");
     if (!ex) {
-      line.append("executor unknown — the role read failed, so who can execute it is not known");
-    } else if (ex.open) {
+      return sectionFailed("own-verify-src tl-exec", "executor unknown — the role read failed, so who can execute it is not known", panels.rbac);
+    }
+    const line = el("span", "own-verify-src tl-exec");
+    if (ex.open) {
       line.append("anyone can execute it (EXECUTOR_ROLE is open); only a cancel stops it");
     } else if (ex.holders.length === 0) {
       line.append("no address holds EXECUTOR_ROLE — nobody can execute it until one is granted");
@@ -3088,7 +3089,9 @@ function renderDeployments(document, $, data, io) {
     );
     const anyDelegate = live.length > 0;
     if (anyDelegate && !n.recognition.checked) {
-      slot.append(el("div", "own-note rbac-ideal-gap", `Delegate recognition was not checked on this network — ${n.recognition.why}.`));
+      slot.append(
+        sectionFailed("own-note rbac-ideal-gap", `Delegate recognition was not checked on this network — ${n.recognition.why}.`, panels.registry),
+      );
     } else if (anyDelegate && n.recognition.count === 0) {
       slot.append(
         el("div", "own-note rbac-ideal-gap", "The RBAC index holds no token-owner Safe or governance timelock on this network, so no delegate is recognised."),
