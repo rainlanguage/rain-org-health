@@ -345,4 +345,44 @@ mod tests {
             json!({})
         );
     }
+
+    /// Every way expected-state.json fails to parse is one `unavailable` string
+    /// carrying that error, and no network key.
+    #[test]
+    fn a_failed_parse_is_unavailable_with_its_error_and_no_network() {
+        let mut renamed_null: Value =
+            serde_json::from_str(include_str!("../testdata/expected-state.json")).unwrap();
+        *renamed_null
+            .pointer_mut("/chains/1/beacons/1/renamedImplementation")
+            .unwrap() = Value::Null;
+        for (body, why) in [
+            (String::new(), "expected-state.json could not be fetched"),
+            ("{".to_string(), "expected-state.json is not valid JSON"),
+            (
+                r#"{"chains": {}}"#.to_string(),
+                "expected-state.json has schema version none, this scanner reads 1",
+            ),
+            (
+                r#"{"version": 2, "chains": {}}"#.to_string(),
+                "expected-state.json has schema version 2, this scanner reads 1",
+            ),
+            (
+                r#"{"version": 1, "chains": {}}"#.to_string(),
+                "expected-state.json lists no chains",
+            ),
+            (
+                renamed_null.to_string(),
+                "expected-state.json chain 1 has a missing or malformed beacons[].renamedImplementation",
+            ),
+        ] {
+            let e = expected::parse(&body).unwrap_err();
+            assert_eq!(
+                unavailable(&e),
+                json!({
+                    "unavailable": format!("st0x expected-state.json could not be parsed: {why}")
+                }),
+                "{body:.40}"
+            );
+        }
+    }
 }
