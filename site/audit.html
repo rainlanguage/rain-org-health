@@ -769,7 +769,7 @@ function nodeEl(n, p) {
     // repo's tree could not be read to tell direct deps from closure-only
     // entries — so the graph cannot claim its ground is clear, and must not
     // look like it does.
-    box.append(el("span", "gn-warn", "deps unknown — manifest or tree unreadable"));
+    box.append(sectionFailed(el("span", "gn-warn", "deps unknown — manifest or tree unreadable"), `${n.repo} — dependencies unknown`));
   }
   if (n.packageKnown === false) {
     // The repo publishes a package — it has a package-release workflow — whose
