@@ -113,6 +113,13 @@ function makeEl(tag) {
     get parentNode() {
       return el.parent;
     },
+    // Text set on the node is its first child, as the DOM's text node is.
+    get firstChild() {
+      if (el.children.length) return el.children[0];
+      return el._text === undefined || el._text === ""
+        ? null
+        : String(el._text);
+    },
     // In the document when its topmost ancestor is a page's root.
     get isConnected() {
       let n = el;
@@ -15590,4 +15597,421 @@ Deno.test("metrics: reloading once run metrics load clears the alert", async () 
   );
   const fixed = await metricsLoadPage(answers(jsonl(RUN_SPLIT)));
   assertNoAlert(fixed.document.body, "the reload");
+});
+
+// ---- section alert: rows follow their sections ----
+
+Deno.test("section alert: a section's row follows its node — one row however often it is redrawn, none once it builds", async () => {
+  const a = makeEl("div");
+  const b = makeEl("div");
+  const document = pageDocument(a, b);
+  const { sectionFailed } = sectionAlert(document);
+  const fail = (slot, text) => {
+    const n = makeEl("div");
+    n.textContent = text;
+    slot.replaceChildren(sectionFailed(n, text));
+    return n;
+  };
+  for (let i = 0; i < 3; i++) fail(a, "a failed");
+  fail(b, "b failed");
+  await mutationsDelivered();
+  const texts = () => alertLinks(document.body).map((l) => l.textContent);
+  assert(
+    texts().join("|") === "a failed|b failed",
+    "one row per failed section after redraws: " + texts().join("|"),
+  );
+  a.replaceChildren(makeEl("div"));
+  await mutationsDelivered();
+  assert(
+    texts().join("|") === "b failed" &&
+      alertBox(document.body).hidden === false,
+    "a built: only b is raised: " + texts().join("|"),
+  );
+  b.textContent = "b built";
+  await mutationsDelivered();
+  assertNoAlert(document.body, "every section built");
+  const again = fail(a, "a failed again");
+  assertRaisedAt(document, again, "a failed again", "a failure after recovery");
+});
+
+Deno.test("deployments: sections redrawn as each network's read lands keep one alert row each", async () => {
+  const f = fakeSubgraph();
+  const { box, done } = deploymentsRender(
+    rbacData([
+      rbacNet(),
+      rbacNet({
+        network: "base",
+        chain: "base",
+        endpoint: "https://q.example/subgraphs/st0x-rbac-base/prod/gn",
+      }),
+    ]),
+    f.io,
+  );
+  await done;
+  await mutationsDelivered();
+  const labels = tabLabels(box);
+  const failed = failedSections(box);
+  const want = failed.map((n) =>
+    `${labels[tabOfNode(n)]} — ${failedReason(n)} -> #${tabOfNode(n)}`
+  ).sort();
+  const got = alertLinks(box).map((a) => `${a.textContent} -> ${a.href}`)
+    .sort();
+  assert(
+    got.join("\n") === want.join("\n"),
+    "one row per failed section on the page:\n" + got.join("\n") +
+      "\nwant:\n" + want.join("\n"),
+  );
+  for (const tab of ["rbac", "held"]) {
+    assert(
+      failed.filter((n) =>
+        tabOfNode(n) === tab &&
+        failedReason(n).startsWith(
+          "Ideal roles: not checked — ideal-roles.json could not be read",
+        )
+      ).length >= 2,
+      tab + ": each network's ideal-roles line is a failed section",
+    );
+  }
+});
+
+// ---- section alert: every path the page cannot build is routed ----
+
+async function deploymentsLoadPage(fetch) {
+  const deployments = makeEl("div");
+  deployments.id = "deployments";
+  deployments.textContent = "loading…";
+  const page = metaPage(deployments);
+  const drawn = [];
+  await bind("deployments.html", "load", [
+    "fetch",
+    "$",
+    "globalThis",
+    "document",
+    "renderDeployments",
+    "data",
+  ], [
+    fetch,
+    page.$,
+    { sectionFailed: page.sectionFailed },
+    page.document,
+    (_document, _$, data) => drawn.push(data),
+    null,
+  ])();
+  return { ...page, deployments, drawn };
+}
+
+Deno.test("deployments: a health.json that will not load raises the alert on the meta line", async () => {
+  for (const [what, fetch] of LOAD_FAILURES) {
+    const p = await deploymentsLoadPage(fetch);
+    assert(
+      p.meta.textContent === "could not load health.json" &&
+        p.drawn.length === 0 && textOf(p.deployments) === "",
+      what + ": the meta line keeps its reason and nothing renders",
+    );
+    assertRaisedAt(p.document, p.meta, "could not load health.json", what);
+  }
+});
+
+Deno.test("deployments: a health.json that loads raises no alert from the meta line", async () => {
+  const p = await deploymentsLoadPage(answers(REPOS_OK));
+  assert(
+    p.drawn.length === 1 && p.meta.textContent.startsWith("testorg · scanned"),
+    "the page rendered: " + p.meta.textContent,
+  );
+  assert(!p.meta.classList.contains("section-failed"), "meta is not failed");
+  assertNoAlert(p.document.body, "loaded deployments page");
+});
+
+// The Role changes tab's network banner for one index answer, its message, and
+// whether the alert names it from Role changes.
+async function rbacBannerAlert(over) {
+  const f = fakeSubgraph(over);
+  const { box, done } = deploymentsRender(rbacData([rbacNet()]), f.io);
+  await done;
+  await mutationsDelivered();
+  const [banner] = rbacBanners(panelsByTab(box).rbac);
+  const msg = collect(banner, "own-verify-msg").map(textOf).join("");
+  const row = `${tabLabels(box).rbac} — ${msg}`;
+  return {
+    banner,
+    msg,
+    failed: banner.classList.contains("section-failed"),
+    raised:
+      alertLinks(box).filter((a) => a.textContent === row && a.href === "#rbac")
+        .length,
+  };
+}
+
+Deno.test("deployments: a missing, unreachable or erroring index raises the alert from its banner", async () => {
+  const cases = [
+    [
+      "missing",
+      { meta: { error: "subgraph name/version error" } },
+      "No subgraph",
+    ],
+    ["unreachable", { meta: null }, "No readable answer"],
+    ["error", { meta: "<html>", status: 502 }, "answered HTTP 502"],
+    [
+      "error mid-read",
+      { raw: { roleHolders: { errors: [{ message: "boom" }] } } },
+      "roleHolders: boom",
+    ],
+  ];
+  for (const [what, over, phrase] of cases) {
+    const r = await rbacBannerAlert(over);
+    assert(r.msg.includes(phrase), what + ": says " + r.msg);
+    assert(r.failed, what + ": the banner is a failed section");
+    assert(
+      r.raised === 1,
+      what + ": one row from Role changes, got " + r.raised,
+    );
+  }
+});
+
+Deno.test("deployments: a synced, syncing or indexing-errors index shows its data and raises nothing", async () => {
+  const cases = [
+    ["synced", {}, "current"],
+    ["syncing", { now: (RBAC_TS + 7200) * 1000 }, "Still syncing"],
+    [
+      "indexing-errors",
+      {
+        meta: {
+          data: {
+            _meta: {
+              block: { number: 900, timestamp: RBAC_TS },
+              hasIndexingErrors: true,
+            },
+          },
+        },
+      },
+      "Indexing errors",
+    ],
+  ];
+  for (const [what, over, phrase] of cases) {
+    const r = await rbacBannerAlert(over);
+    assert(r.msg.includes(phrase), what + ": says " + r.msg);
+    assert(!r.failed && r.raised === 0, what + ": not a failed section");
+  }
+  const f = fakeSubgraph();
+  const { box, done } = deploymentsRender(rbacData([rbacNet()]), f.io);
+  const [loading] = rbacBanners(panelsByTab(box).rbac);
+  assert(
+    textOf(loading).includes("Reading the index") &&
+      !loading.classList.contains("section-failed"),
+    "loading: not a failed section",
+  );
+  await done;
+});
+
+// rbacBanner as renderDeployments defines it, for index states no answer the
+// page reads can produce. Its sectionFailed records each routed banner.
+function rbacBannerFn() {
+  const m = /^ {2}const rbacBanner = [\s\S]*?^ {2}\};$/m.exec(
+    pageScript("deployments.html"),
+  );
+  assert(m, "rbacBanner found in deployments.html");
+  const document = stubDocument();
+  const el = (tag, cls, text) => {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  };
+  const routed = [];
+  const sectionFailed = (cls, text, panel) => {
+    routed.push({ cls, text, panel });
+    const n = el("div", cls);
+    n.append(el("span", "own-verify-msg", text));
+    return n;
+  };
+  const fn = new Function(
+    "el",
+    "utc",
+    "ago",
+    "sectionFailed",
+    m[0] + "\nreturn rbacBanner;",
+  )(el, () => "utc", () => "ago", sectionFailed);
+  return { fn, routed };
+}
+
+Deno.test("deployments: every index state but loading, synced, syncing and indexing-errors is a failed section", () => {
+  const panel = makeEl("div");
+  const shown = ["loading", "synced", "syncing", "indexing-errors"];
+  const failing = ["missing", "unreachable", "error", "paused", undefined];
+  for (const state of [...shown, ...failing]) {
+    const { fn, routed } = rbacBannerFn();
+    const b = fn(
+      { state, indexedBlock: 900, indexedTimestamp: 1, ageSeconds: 1 },
+      RBAC_URL,
+      "st0x-rbac-mainnet/prod",
+      panel,
+    );
+    const msgs = collect(b, "own-verify-msg");
+    assert(msgs.length === 1, state + ": one message span");
+    if (shown.includes(state)) {
+      assert(routed.length === 0, state + ": not routed");
+      continue;
+    }
+    assert(
+      routed.length === 1 && routed[0].panel === panel &&
+        routed[0].text === textOf(msgs[0]),
+      state + ": routed once from its panel with its message",
+    );
+  }
+  const { fn, routed } = rbacBannerFn();
+  fn({ state: "paused" }, RBAC_URL, "p", panel);
+  assert(
+    routed[0].text ===
+      'Unrecognised index state "paused" — nothing is shown for it.',
+    routed[0].text,
+  );
+});
+
+Deno.test("deployments: the registry tab's index banner raises the alert from Root registry", async () => {
+  const f = regFake({ meta: { error: "subgraph name/version error" } });
+  const { box, done } = deploymentsRender(regData(), f.io);
+  await done;
+  await mutationsDelivered();
+  const [banner] = collect(collect(regTab(box), "rbac-net")[0], "own-verify");
+  const msg = textOf(collect(banner, "own-verify-msg")[0]);
+  assert(msg.startsWith("No subgraph"), msg);
+  assert(banner.classList.contains("section-failed"), "a failed section");
+  const row = `${tabLabels(box).registry} — ${msg}`;
+  assert(
+    alertLinks(box).filter((a) =>
+      a.textContent === row && a.href === "#registry"
+    )
+      .length === 1,
+    "raised from Root registry: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+});
+
+Deno.test("deployments: unreadable timelock operations raise the alert from Role changes; an unindexed version does not", async () => {
+  const { box, done } = deploymentsRender(
+    rbacData([rbacNet()]),
+    tlFake({ schema: null }).io,
+  );
+  await done;
+  await mutationsDelivered();
+  const [err] = collect(panelsByTab(box).rbac, "tl-error");
+  const msg = textOf(collect(err, "own-verify-msg")[0]);
+  assert(
+    msg.startsWith(
+      "Timelock operations unreadable — no readable answer to the schema probe.",
+    ),
+    msg,
+  );
+  assert(err.classList.contains("section-failed"), "a failed section");
+  assert(
+    alertLinks(box).filter((a) =>
+      a.textContent === `${tabLabels(box).rbac} — ${msg}` && a.href === "#rbac"
+    ).length === 1,
+    "raised from Role changes: " +
+      alertLinks(box).map((a) => a.textContent).join(" | "),
+  );
+  const absent = deploymentsRender(rbacData([rbacNet()]), fakeSubgraph().io);
+  await absent.done;
+  await mutationsDelivered();
+  assert(
+    collect(absent.box, "tl-absent").length === 1 &&
+      !collect(absent.box, "tl-absent")[0].classList.contains("section-failed"),
+    "an unindexed version is not a failed section",
+  );
+  assert(
+    !alertLinks(absent.box).some((a) => a.textContent.includes("Timelock")),
+    "and raises nothing",
+  );
+});
+
+Deno.test("deployments: a failed own-verify banner keeps one message span, ahead of what follows it", () => {
+  const box = deploymentsBox(brokenDeployments());
+  const banners = failedSections(box).filter((n) =>
+    n.className.split(" ").includes("own-verify")
+  );
+  for (
+    const want of [
+      "Receipt vaults unavailable — vaults-why.",
+      "hyperevm — pinned grants could not be read",
+    ]
+  ) {
+    assert(
+      banners.some((n) => failedReason(n).startsWith(want)),
+      want + ": a failed own-verify banner: " +
+        banners.map(failedReason).join(" | "),
+    );
+  }
+  for (const b of banners) {
+    const msgs = collect(b, "own-verify-msg");
+    assert(
+      msgs.length === 1 && b.children[0] === msgs[0] &&
+        b.firstChild === msgs[0] && textOf(msgs[0]) !== "",
+      failedReason(b) + ": its message is its one leading span",
+    );
+  }
+});
+
+Deno.test("graph node: unknown deps raise the alert, linked to the node's warning", () => {
+  const { node, document } = graphNodePage({
+    repo: "unread",
+    org: "o",
+    audit: "never",
+    depsKnown: false,
+    packageKnown: true,
+  }, null);
+  const [warn] = failedSections(node);
+  assert(
+    failedSections(node).length === 1 &&
+      warn._text === "deps unknown — manifest or tree unreadable",
+    "the node's warning is the failed section: " + textOf(node),
+  );
+  assertRaisedAt(
+    document,
+    warn,
+    "unread — dependencies unknown",
+    "deps unknown",
+  );
+  const known = graphNodePage({
+    repo: "read",
+    org: "o",
+    audit: "never",
+    depsKnown: true,
+    packageKnown: true,
+  }, null);
+  assert(failedSections(known.node).length === 0, "known deps: no failure");
+  assertNoAlert(known.document.body, "known deps");
+});
+
+// ---- section alert: failed sections are styled on every page ----
+
+Deno.test("section alert: every page with a script loads the shared helper first, which styles failed sections on it", () => {
+  const pages = [...Deno.readDirSync(new URL("../site/", import.meta.url))]
+    .map((e) => e.name)
+    .filter((n) => n.endsWith(".html"))
+    .filter((n) =>
+      Deno.readTextFileSync(new URL("../site/" + n, import.meta.url))
+        .includes('<script type="module">')
+    );
+  assert(pages.length >= 5, "the dashboard pages: " + pages.join());
+  for (const page of pages) {
+    const html = Deno.readTextFileSync(
+      new URL("../site/" + page, import.meta.url),
+    );
+    const helper = html.indexOf('<script src="section-alert.js"></script>');
+    assert(
+      helper >= 0 && helper < html.indexOf('<script type="module">'),
+      page + ": loads section-alert.js ahead of its module",
+    );
+    assert(
+      /\bsectionFailed\(/.test(pageScript(page)),
+      page + ": routes its failures through sectionFailed",
+    );
+  }
+  const document = pageDocument();
+  sectionAlert(document);
+  const css = document.head.children.filter((c) => c.tagName === "style")
+    .map(textOf).join("");
+  for (const rule of [".section-failed {", ".section-alert {"]) {
+    assert(css.includes(rule), rule + " is styled: " + css);
+  }
 });
