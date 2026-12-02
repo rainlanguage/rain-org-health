@@ -193,14 +193,13 @@ function collect(root, cls, out = []) {
   return out;
 }
 
-// Flattened text of a stub subtree (leaf textContent + interleaved string nodes).
+// Flattened text of a stub subtree (textContent + interleaved string nodes). Text
+// set on a node stays ahead of whatever is appended after it, as in the DOM.
 function textOf(node) {
-  let s = "";
+  let s = node._text !== undefined ? String(node._text) : "";
   for (const c of node.children || []) {
     if (typeof c === "string") s += c;
-    else if (c && typeof c === "object") {
-      s += c._text !== undefined ? c._text : textOf(c);
-    }
+    else if (c && typeof c === "object") s += textOf(c);
   }
   return s;
 }
