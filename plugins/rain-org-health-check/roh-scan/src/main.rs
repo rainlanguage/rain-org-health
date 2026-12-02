@@ -546,9 +546,12 @@ fn eth_call_batch_at_via<F: Fn(&str, &str) -> Option<Vec<u8>>>(
 ) -> Vec<Option<String>> {
     let mut out: Vec<Option<String>> = Vec::with_capacity(calls.len());
     for chunk in calls.chunks(ETH_CALL_BATCH_CHUNK) {
-        let mut slots: Vec<Option<String>> = vec![None; chunk.len()];
+        let mut slots: Vec<rpc::BatchSlot> = vec![rpc::BatchSlot::Unanswered; chunk.len()];
+        let open = |s: &rpc::BatchSlot| {
+            matches!(s, rpc::BatchSlot::RateLimited | rpc::BatchSlot::Unanswered)
+        };
         for i in 0..rpcs.len() {
-            let missing: Vec<usize> = (0..chunk.len()).filter(|&j| slots[j].is_none()).collect();
+            let missing: Vec<usize> = (0..chunk.len()).filter(|&j| open(&slots[j])).collect();
             if missing.is_empty() {
                 break;
             }
@@ -563,7 +566,7 @@ fn eth_call_batch_at_via<F: Fn(&str, &str) -> Option<Vec<u8>>>(
                 })
                 .collect::<Vec<_>>()
                 .join(",");
-            // A batch can answer some ids with an error object (a per-call rate limit), so only those go to the next endpoint.
+            // A batch can rate limit some ids and answer the rest, so only those go to the next endpoint.
             if let Some(answers) = post(rpcs[(cursor + i) % rpcs.len()], &format!("[{body}]"))
                 .and_then(|b| rpc::batch_result_hex(&b, missing.len()))
             {
@@ -572,13 +575,14 @@ fn eth_call_batch_at_via<F: Fn(&str, &str) -> Option<Vec<u8>>>(
                 }
             }
         }
-        for (slot, (to, data)) in slots.iter_mut().zip(chunk) {
-            if slot.is_none() {
-                *slot = first_body(rpcs, cursor, &eth_call_payload_at(to, data, tag), post)
-                    .and_then(|b| rpc::result_hex(&b));
+        out.extend(slots.into_iter().zip(chunk).map(|(slot, (to, data))| match slot {
+            rpc::BatchSlot::Result(h) => Some(h),
+            rpc::BatchSlot::Failed => None,
+            rpc::BatchSlot::RateLimited | rpc::BatchSlot::Unanswered => {
+                first_body(rpcs, cursor, &eth_call_payload_at(to, data, tag), post)
+                    .and_then(|b| rpc::result_hex(&b))
             }
-        }
-        out.extend(slots);
+        }));
     }
     out
 }
@@ -3858,7 +3862,7 @@ mod tests {
             }
             if rpc == "partial" {
                 return Some(
-                    br#"[{"jsonrpc":"2.0","id":0,"result":"0xaa"},{"jsonrpc":"2.0","id":1,"error":{"code":-32016,"message":"over rate limit"}},{"jsonrpc":"2.0","id":2,"result":"0xcc"}]"#
+                    br#"[{"jsonrpc":"2.0","id":0,"result":"0xaa"},{"jsonrpc":"2.0","id":1,"error":{"code":-32007,"message":"25/second request limit reached"}},{"jsonrpc":"2.0","id":2,"result":"0xcc"}]"#
                         .to_vec(),
                 );
             }
@@ -3895,7 +3899,7 @@ mod tests {
                     if q["params"][0]["to"] == calls[0].0.as_str() {
                         serde_json::json!({"jsonrpc":"2.0","id":q["id"],"result":"0xaa"})
                     } else {
-                        serde_json::json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":-32016,"message":"over rate limit"}})
+                        serde_json::json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":-32007,"message":"25/second request limit reached"}})
                     }
                 })
                 .collect();
