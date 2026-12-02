@@ -628,9 +628,9 @@ mod tests {
         );
     }
 
-    /// A per-call error MUST be `None` in its own slot, leaving the rest.
+    /// A per-call error MUST be `Failed` in its own slot, leaving the rest.
     #[test]
-    fn a_failed_call_is_none_without_losing_the_others() {
+    fn a_failed_call_is_failed_without_losing_the_others() {
         let body = br#"[
             {"jsonrpc":"2.0","id":0,"error":{"code":-32000,"message":"execution reverted"}},
             {"jsonrpc":"2.0","id":1,"result":"0xbb"}
@@ -674,6 +674,53 @@ mod tests {
             batch_result_hex(b"[]", 2),
             Some(vec![BatchSlot::Unanswered, BatchSlot::Unanswered])
         );
+    }
+
+    #[test]
+    fn a_rate_limit_code_is_rate_limited() {
+        for error in [
+            r#"{"code":-32005,"message":"limit exceeded"}"#,
+            r#"{"code":-32007,"message":"25/second request limit reached"}"#,
+        ] {
+            let body = format!(r#"[{{"jsonrpc":"2.0","id":0,"error":{error}}}]"#);
+            assert_eq!(
+                batch_result_hex(body.as_bytes(), 1),
+                Some(vec![BatchSlot::RateLimited]),
+                "{error}"
+            );
+        }
+    }
+
+    /// The codeless error's message says "rate limit": only the code counts.
+    #[test]
+    fn an_error_without_a_rate_limit_code_is_failed() {
+        for error in [
+            r#"{"code":3,"message":"execution reverted","data":"0x08c379a0"}"#,
+            r#"{"code":-32000,"message":"execution reverted"}"#,
+            r#"{"message":"rate limit"}"#,
+        ] {
+            let body = format!(r#"[{{"jsonrpc":"2.0","id":0,"error":{error}}}]"#);
+            assert_eq!(
+                batch_result_hex(body.as_bytes(), 1),
+                Some(vec![BatchSlot::Failed]),
+                "{error}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_result_beside_an_error_is_a_result() {
+        for error in [
+            r#"{"code":-32005,"message":"limit exceeded"}"#,
+            r#"{"code":3,"message":"execution reverted"}"#,
+        ] {
+            let body = format!(r#"[{{"jsonrpc":"2.0","id":0,"result":"0xaa","error":{error}}}]"#);
+            assert_eq!(
+                batch_result_hex(body.as_bytes(), 1),
+                Some(vec![BatchSlot::Result("0xaa".to_string())]),
+                "{error}"
+            );
+        }
     }
 }
 

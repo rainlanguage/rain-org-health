@@ -3914,6 +3914,104 @@ mod tests {
         );
     }
 
+    /// Every post as `(endpoint, the calls' to, batched)`.
+    type Posts = std::cell::RefCell<Vec<(String, Vec<String>, bool)>>;
+
+    /// Records every post and answers a batched call with the error `code(endpoint, to)`
+    /// names, else with its own `to`.
+    fn recorded<'a>(
+        posts: &'a Posts,
+        code: impl Fn(&str, &str) -> Option<i64> + 'a,
+    ) -> impl Fn(&str, &str) -> Option<Vec<u8>> + 'a {
+        move |rpc: &str, payload: &str| {
+            let v: serde_json::Value = serde_json::from_str(payload).unwrap();
+            let to = |q: &serde_json::Value| q["params"][0]["to"].as_str().unwrap().to_string();
+            let Some(asked) = v.as_array() else {
+                posts.borrow_mut().push((rpc.to_string(), vec![to(&v)], false));
+                return single_answer(payload);
+            };
+            let tos: Vec<String> = asked.iter().map(to).collect();
+            posts.borrow_mut().push((rpc.to_string(), tos.clone(), true));
+            let items: Vec<serde_json::Value> = asked
+                .iter()
+                .zip(&tos)
+                .map(|(q, to)| match code(rpc, to) {
+                    Some(c) => json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":c,"message":"error"}}),
+                    None => json!({"jsonrpc":"2.0","id":q["id"],"result":to}),
+                })
+                .collect();
+            Some(serde_json::to_vec(&items).unwrap())
+        }
+    }
+
+    #[test]
+    fn a_reverted_batch_slot_is_not_asked_again() {
+        let calls = calls(2);
+        let (reverts, limited) = (calls[0].0.clone(), calls[1].0.clone());
+        for revert in [3, -32000] {
+            let posts = Posts::default();
+            let post = recorded(&posts, |_, to| {
+                if to == reverts {
+                    Some(revert)
+                } else {
+                    Some(-32005)
+                }
+            });
+            let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+            assert_eq!(got, vec![None, Some(limited.clone())], "{revert}");
+            assert_eq!(
+                posts.take(),
+                vec![
+                    ("a".to_string(), vec![reverts.clone(), limited.clone()], true),
+                    ("b".to_string(), vec![limited.clone()], true),
+                    ("a".to_string(), vec![limited.clone()], false),
+                ],
+                "{revert}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rate_limited_batch_slot_is_asked_of_the_next_endpoint() {
+        let calls = calls(2);
+        let (answered, limited) = (calls[0].0.clone(), calls[1].0.clone());
+        for limit in [-32005, -32007] {
+            let posts = Posts::default();
+            let post = recorded(&posts, |rpc, to| (rpc == "a" && to == limited).then_some(limit));
+            let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+            assert_eq!(got, vec![Some(answered.clone()), Some(limited.clone())], "{limit}");
+            assert_eq!(
+                posts.take(),
+                vec![
+                    ("a".to_string(), vec![answered.clone(), limited.clone()], true),
+                    ("b".to_string(), vec![limited.clone()], true),
+                ],
+                "{limit}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_rate_limited_batch_slot_no_endpoint_answers_is_asked_singly() {
+        let calls = calls(2);
+        let (answered, limited) = (calls[0].0.clone(), calls[1].0.clone());
+        for limit in [-32005, -32007] {
+            let posts = Posts::default();
+            let post = recorded(&posts, |_, to| (to == limited).then_some(limit));
+            let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
+            assert_eq!(got, vec![Some(answered.clone()), Some(limited.clone())], "{limit}");
+            assert_eq!(
+                posts.take(),
+                vec![
+                    ("a".to_string(), vec![answered.clone(), limited.clone()], true),
+                    ("b".to_string(), vec![limited.clone()], true),
+                    ("a".to_string(), vec![limited.clone()], false),
+                ],
+                "{limit}"
+            );
+        }
+    }
+
     #[test]
     fn a_batch_at_a_block_asks_every_call_at_that_block_batched_or_single() {
         let calls = calls(ETH_CALL_BATCH_CHUNK + 1);
