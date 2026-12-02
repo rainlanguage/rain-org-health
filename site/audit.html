@@ -918,6 +918,11 @@ function zoomBtnDisabled(scale, fit) {
 async function renderGraph() {
   const g = data.auditGraph;
   const box = $("graph");
+  if (typeof data.auditGraphOmitted === "string") {
+    const msg = `No dependency graph — the scan left it out: ${data.auditGraphOmitted}.`;
+    sectionFailed($("graphempty"), msg).textContent = msg;
+    return;
+  }
   if (!g || !g.nodes || g.nodes.length === 0) {
     $("graphempty").textContent = "No dependency graph in health.json yet.";
     return;
