@@ -25,7 +25,8 @@ pub struct ExpectedBeacon {
     pub address: String,
     pub codehash: String,
     pub implementation: String,
-    pub renamed_implementation: String,
+    /// `None` when the file pins no upgrade target.
+    pub renamed_implementation: Option<String>,
     pub owner: String,
 }
 
@@ -34,7 +35,11 @@ impl ExpectedBeacon {
     /// `None` (unread) pins nothing.
     pub fn expected_implementation(&self, renamed: Option<bool>) -> Option<&str> {
         match renamed {
-            Some(true) => Some(&self.renamed_implementation),
+            Some(true) => Some(
+                self.renamed_implementation
+                    .as_deref()
+                    .unwrap_or(&self.implementation),
+            ),
             Some(false) => Some(&self.implementation),
             None => None,
         }
@@ -299,10 +304,10 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                     address: f.nonzero(&b["beacon"], "beacons[].beacon")?,
                     codehash: f.codehash(&b["codehash"], "beacons[].codehash")?,
                     implementation: f.nonzero(&b["implementation"], "beacons[].implementation")?,
-                    renamed_implementation: f.nonzero(
-                        &b["renamedImplementation"],
-                        "beacons[].renamedImplementation",
-                    )?,
+                    renamed_implementation: b
+                        .get("renamedImplementation")
+                        .map(|r| f.nonzero(r, "beacons[].renamedImplementation"))
+                        .transpose()?,
                     owner: f.nonzero(&b["owner"], "beacons[].owner")?,
                 })
             })
@@ -991,12 +996,12 @@ mod tests {
                 address: BASE_RECEIPT_VAULT_BEACON.into(),
                 codehash: BEACON_HASH.into(),
                 implementation: RECEIPT_VAULT_IMPL.into(),
-                renamed_implementation: RECEIPT_VAULT_RENAMED_IMPL.into(),
+                renamed_implementation: Some(RECEIPT_VAULT_RENAMED_IMPL.into()),
                 owner: BASE_TIMELOCK.into(),
             }
         );
         assert_eq!(base.beacons[0].implementation, RECEIPT_IMPL);
-        assert_eq!(base.beacons[2].renamed_implementation, WTV_RENAMED_IMPL);
+        assert_eq!(base.beacons[2].renamed_implementation.as_deref(), Some(WTV_RENAMED_IMPL));
         assert_eq!(base.beacons[2].codehash, BEACON_HASH);
         assert_eq!(base.beacons[3].codehash, ORCH_BEACON_HASH);
         assert!(base.beacons.iter().all(|b| b.owner == BASE_TIMELOCK));
@@ -2127,7 +2132,7 @@ mod tests {
         assert_eq!(
             base.beacons
                 .iter()
-                .map(|b| b.renamed_implementation.as_str())
+                .map(|b| b.renamed_implementation.as_deref().unwrap())
                 .collect::<Vec<_>>(),
             [
                 RECEIPT_IMPL,

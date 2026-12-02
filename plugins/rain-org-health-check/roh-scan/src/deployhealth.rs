@@ -1260,7 +1260,8 @@ mod tests {
     fn a_base_beacon_is_checked_against_the_implementation_the_rename_picks() {
         let c = base();
         let b = &c.beacons[1];
-        assert_ne!(b.implementation, b.renamed_implementation);
+        let renamed_impl = b.renamed_implementation.as_deref().unwrap();
+        assert_ne!(b.implementation, renamed_impl);
         let owners = BeaconOwners {
             expected: &b.owner,
             safe: Some(c.safe.address.as_str()),
@@ -1277,20 +1278,20 @@ mod tests {
                 Some(live_impl.to_lowercase()),
             )
         };
-        let renamed = check(Some(true), &b.renamed_implementation);
+        let renamed = check(Some(true), renamed_impl);
         assert_eq!(renamed["status"], "healthy");
         assert_eq!(renamed["implVersion"], "expected");
         assert_eq!(renamed["ownerLabel"], "timelock");
-        assert_eq!(renamed["targetImpl"], b.renamed_implementation.as_str());
+        assert_eq!(renamed["targetImpl"], renamed_impl);
         let original = check(Some(false), &b.implementation);
         assert_eq!(original["status"], "healthy");
         assert_eq!(original["targetImpl"], b.implementation.as_str());
         assert_eq!(check(Some(true), &b.implementation)["status"], "behind");
         assert_eq!(
-            check(Some(false), &b.renamed_implementation)["status"],
+            check(Some(false), renamed_impl)["status"],
             "behind"
         );
-        let unread = check(None, &b.renamed_implementation);
+        let unread = check(None, renamed_impl);
         assert_eq!(unread["status"], "unknown");
         assert!(unread["targetImpl"].is_null());
         assert!(unread["atTarget"].is_null());
@@ -1411,7 +1412,7 @@ mod tests {
         for (owner, imp, label, version) in [
             (
                 Some(b.owner.as_str()),
-                Some(b.renamed_implementation.as_str()),
+                b.renamed_implementation.as_deref(),
                 "timelock",
                 "unknown",
             ),
