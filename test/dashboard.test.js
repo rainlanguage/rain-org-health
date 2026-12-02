@@ -13687,7 +13687,7 @@ async function regScanAssert(f, data, net, { gaps, missing, empty, banner }) {
   const label = net + ": ";
   assert(
     textOf(s).includes(
-      "No registry subgraph indexes this network; root's approvals were read by the scan with approvedUnscopedV5.",
+      "No registry subgraph indexes this network; root's approvals here come from the scan's approvedUnscopedV5 eth_calls (health.json deploymentApprovals).",
     ),
     label + textOf(s),
   );
