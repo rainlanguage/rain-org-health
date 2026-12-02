@@ -2836,9 +2836,11 @@ function renderDeployments(document, $, data, io) {
         continue;
       }
       seen.add(`${r.registryName} ${r.role}`);
-      const m = { kind: r.registryName, registry: r.registry, root: r.root, delegate: r.delegate, as: r.role };
+      // Lowercase like the subgraph-read networks, so one address prints one way on every network.
+      const low = (v) => (typeof v === "string" ? v.toLowerCase() : v);
+      const m = { kind: r.registryName, registry: low(r.registry), root: low(r.root), delegate: low(r.delegate), as: r.role };
       if (r.approved === false) missing.push(m);
-      else if (r.approved !== true) why.push(`the read of the ${REG_EXPECTED[r.role]} ${r.delegate} in ${r.registryName} ${r.registry} failed`);
+      else if (r.approved !== true) why.push(`the read of the ${REG_EXPECTED[r.role]} ${m.delegate} in ${m.kind} ${m.registry} failed`);
     }
     for (const reg of regs) for (const role of Object.keys(REG_EXPECTED)) if (!seen.has(`${reg} ${role}`)) why.push(`the scan did not read the ${REG_EXPECTED[role]} in ${reg}`);
     return { missing, why };
