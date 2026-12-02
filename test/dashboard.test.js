@@ -144,6 +144,11 @@ function makeEl(tag) {
       el.children = [];
     },
   });
+  Object.defineProperty(el, "childElementCount", {
+    get() {
+      return el.children.filter((c) => c && typeof c === "object").length;
+    },
+  });
   return el;
 }
 
@@ -2007,13 +2012,18 @@ function deploymentsBox(data, io = NO_NETWORK) {
 }
 // renderDeployments takes (document, $, data, io) as its own params, so bind
 // with no injected free vars and call the returned function with the stubs.
-// Returns the rendered box and the promise the live role-change read settles
-// with.
+// Returns the rendered box, the page-wide #reg-alert banner (hidden, as the
+// page's markup starts it) and the promise the live reads settle with.
 function deploymentsRender(data, io = NO_NETWORK) {
   const box = makeEl("div");
+  const alert = makeEl("div");
+  alert.id = "reg-alert";
+  alert.className = "own-verify own-verify-roll";
+  alert.hidden = true;
   const document = {
     createElement: (t) => makeEl(t),
     createTextNode: (t) => t,
+    getElementById: (id) => (id === alert.id ? alert : null),
   };
   const $ = (id) => (id === "deployments" ? box : makeEl("div"));
   const done = bind("deployments.html", "renderDeployments", [], [])(
@@ -2022,7 +2032,7 @@ function deploymentsRender(data, io = NO_NETWORK) {
     data,
     io,
   );
-  return { box, done };
+  return { box, alert, done };
 }
 
 const OWNERS = {
