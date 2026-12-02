@@ -3927,16 +3927,22 @@ mod tests {
             let v: serde_json::Value = serde_json::from_str(payload).unwrap();
             let to = |q: &serde_json::Value| q["params"][0]["to"].as_str().unwrap().to_string();
             let Some(asked) = v.as_array() else {
-                posts.borrow_mut().push((rpc.to_string(), vec![to(&v)], false));
+                posts
+                    .borrow_mut()
+                    .push((rpc.to_string(), vec![to(&v)], false));
                 return single_answer(payload);
             };
             let tos: Vec<String> = asked.iter().map(to).collect();
-            posts.borrow_mut().push((rpc.to_string(), tos.clone(), true));
+            posts
+                .borrow_mut()
+                .push((rpc.to_string(), tos.clone(), true));
             let items: Vec<serde_json::Value> = asked
                 .iter()
                 .zip(&tos)
                 .map(|(q, to)| match code(rpc, to) {
-                    Some(c) => json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":c,"message":"error"}}),
+                    Some(c) => {
+                        json!({"jsonrpc":"2.0","id":q["id"],"error":{"code":c,"message":"error"}})
+                    }
                     None => json!({"jsonrpc":"2.0","id":q["id"],"result":to}),
                 })
                 .collect();
@@ -3962,7 +3968,11 @@ mod tests {
             assert_eq!(
                 posts.take(),
                 vec![
-                    ("a".to_string(), vec![reverts.clone(), limited.clone()], true),
+                    (
+                        "a".to_string(),
+                        vec![reverts.clone(), limited.clone()],
+                        true
+                    ),
                     ("b".to_string(), vec![limited.clone()], true),
                     ("a".to_string(), vec![limited.clone()], false),
                 ],
@@ -3977,13 +3987,23 @@ mod tests {
         let (answered, limited) = (calls[0].0.clone(), calls[1].0.clone());
         for limit in [-32005, -32007] {
             let posts = Posts::default();
-            let post = recorded(&posts, |rpc, to| (rpc == "a" && to == limited).then_some(limit));
+            let post = recorded(&posts, |rpc, to| {
+                (rpc == "a" && to == limited).then_some(limit)
+            });
             let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
-            assert_eq!(got, vec![Some(answered.clone()), Some(limited.clone())], "{limit}");
+            assert_eq!(
+                got,
+                vec![Some(answered.clone()), Some(limited.clone())],
+                "{limit}"
+            );
             assert_eq!(
                 posts.take(),
                 vec![
-                    ("a".to_string(), vec![answered.clone(), limited.clone()], true),
+                    (
+                        "a".to_string(),
+                        vec![answered.clone(), limited.clone()],
+                        true
+                    ),
                     ("b".to_string(), vec![limited.clone()], true),
                 ],
                 "{limit}"
@@ -3999,11 +4019,19 @@ mod tests {
             let posts = Posts::default();
             let post = recorded(&posts, |_, to| (to == limited).then_some(limit));
             let got = eth_call_batch_via(&["a", "b"], 0, &calls, &post);
-            assert_eq!(got, vec![Some(answered.clone()), Some(limited.clone())], "{limit}");
+            assert_eq!(
+                got,
+                vec![Some(answered.clone()), Some(limited.clone())],
+                "{limit}"
+            );
             assert_eq!(
                 posts.take(),
                 vec![
-                    ("a".to_string(), vec![answered.clone(), limited.clone()], true),
+                    (
+                        "a".to_string(),
+                        vec![answered.clone(), limited.clone()],
+                        true
+                    ),
                     ("b".to_string(), vec![limited.clone()], true),
                     ("a".to_string(), vec![limited.clone()], false),
                 ],
