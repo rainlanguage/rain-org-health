@@ -13770,6 +13770,47 @@ Deno.test("root registry: a timelock the scan reads as not approved on a network
   }
 });
 
+// REG_SAFE and RBAC_TL as roh-scan prints them (EIP-55).
+const REG_SAFE_CHECKSUM = "0x5a5A5a5a5A5a5a5a5a5A5a5A5A5a5a5A5A5A5A5A";
+const RBAC_TL_CHECKSUM = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+
+Deno.test("root registry: a scan network's checksummed approvals print root, delegate and registry as a subgraph network's do, in the banner and the tab", async () => {
+  const checksum = {
+    [REG_SAFE]: REG_SAFE_CHECKSUM,
+    [RBAC_TL]: RBAC_TL_CHECKSUM,
+  };
+  const rows = regApprovalRows([false, false, false, false]).map((r) => ({
+    ...r,
+    delegate: checksum[r.delegate],
+  }));
+  const { f, data } = regScanApprovals({ zerog: rows }, ["zerog"], []);
+  const nets = ["base", "zerog"];
+  const delegates = [
+    ["token-owner Safe", REG_SAFE],
+    ["governance timelock", RBAC_TL],
+  ];
+  const { p } = await regScanAssert(f, data, "zerog", {
+    gaps: [],
+    missing: 4,
+    empty: "",
+    banner: nets.flatMap((net) =>
+      REG_KINDS.flatMap(([kind, registry]) =>
+        delegates.map(([role, delegate]) =>
+          `${net}: root ${REG_ROOT} has NOT approved the ${role} ${delegate} in ${kind} ${registry.id}`
+        )
+      )
+    ),
+  });
+  const [base, zerog] = nets.map((net) =>
+    collect(regSection(p, net), "reg-missing").map(textOf)
+  );
+  assert(base.length === 4, "base: " + base.join(" | "));
+  assert(
+    zerog.join(" | ") === base.join(" | "),
+    "zerog: " + zerog.join(" | ") + " base: " + base.join(" | "),
+  );
+});
+
 Deno.test("root registry: a scan read that is not true or false is not checked, never approved, and gives no all-clear", async () => {
   const gap =
     `the read of the governance timelock ${RBAC_TL} in ConfigRegistry ${REG_CONFIG.id} failed`;
