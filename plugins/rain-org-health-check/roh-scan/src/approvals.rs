@@ -368,10 +368,9 @@ mod tests {
         );
     }
 
-    /// Every way expected-state.json fails to parse is one `unavailable` string
-    /// carrying that error, and no network key.
-    #[test]
-    fn a_failed_parse_is_unavailable_with_its_error_and_no_network() {
+    /// One real `expected::parse` failure per `ExpectedError` variant, with the exact
+    /// `unavailable` reason it must give.
+    fn failures() -> Vec<(String, &'static str)> {
         let mut renamed_null: Value =
             serde_json::from_str(include_str!("../testdata/expected-state.json")).unwrap();
         *renamed_null
@@ -386,38 +385,113 @@ mod tests {
             .unwrap()
             .remove("renameMigration")
             .unwrap();
-        for (body, why) in [
-            (String::new(), "expected-state.json could not be fetched"),
-            ("{".to_string(), "expected-state.json is not valid JSON"),
+        vec![
+            (String::new(), "st0x expected-state.json could not be fetched"),
+            (
+                "{".to_string(),
+                "st0x expected-state.json could not be parsed: expected-state.json is not valid JSON",
+            ),
             (
                 r#"{"chains": {}}"#.to_string(),
-                "expected-state.json has schema version none, this scanner reads 1",
+                "st0x expected-state.json could not be parsed: expected-state.json has schema version none, this scanner reads 1",
             ),
             (
                 r#"{"version": 2, "chains": {}}"#.to_string(),
-                "expected-state.json has schema version 2, this scanner reads 1",
+                "st0x expected-state.json could not be parsed: expected-state.json has schema version 2, this scanner reads 1",
             ),
             (
                 r#"{"version": 1, "chains": {}}"#.to_string(),
-                "expected-state.json lists no chains",
+                "st0x expected-state.json could not be parsed: expected-state.json lists no chains",
             ),
             (
                 renamed_null.to_string(),
-                "expected-state.json chain 1 has a missing or malformed beacons[].renamedImplementation",
+                "st0x expected-state.json could not be parsed: expected-state.json chain 1 has a missing or malformed beacons[].renamedImplementation",
             ),
             (
                 partial_rename.to_string(),
-                "expected-state.json chain 1 has some rename fields but no renameMigration; they are all-or-nothing",
+                "st0x expected-state.json could not be parsed: expected-state.json chain 1 has some rename fields but no renameMigration; they are all-or-nothing",
             ),
-        ] {
+        ]
+    }
+
+    #[test]
+    fn the_failures_cover_every_expected_error_variant() {
+        let variants: Vec<&str> = failures()
+            .iter()
+            .map(|(body, _)| match expected::parse(body).unwrap_err() {
+                ExpectedError::Empty => "Empty",
+                ExpectedError::NotJson => "NotJson",
+                ExpectedError::UnsupportedVersion(None) => "UnsupportedVersion(None)",
+                ExpectedError::UnsupportedVersion(Some(_)) => "UnsupportedVersion(Some)",
+                ExpectedError::NoChains => "NoChains",
+                ExpectedError::Malformed { .. } => "Malformed",
+                ExpectedError::PartialRename { .. } => "PartialRename",
+            })
+            .collect();
+        assert_eq!(
+            variants,
+            [
+                "Empty",
+                "NotJson",
+                "UnsupportedVersion(None)",
+                "UnsupportedVersion(Some)",
+                "NoChains",
+                "Malformed",
+                "PartialRename",
+            ]
+        );
+    }
+
+    /// A blank body was never fetched; any other failure is a parse error carrying its
+    /// message. Either way one `unavailable` string and no network key.
+    #[test]
+    fn unavailable_words_a_blank_body_as_unfetched_and_any_other_failure_as_unparsed() {
+        for (body, why) in failures() {
             let e = expected::parse(&body).unwrap_err();
-            assert_eq!(
-                unavailable(&e),
-                json!({
-                    "unavailable": format!("st0x expected-state.json could not be parsed: {why}")
-                }),
-                "{body:.40}"
-            );
+            assert_eq!(unavailable(&e), json!({ "unavailable": why }), "{body:.40}");
+        }
+    }
+
+    #[test]
+    fn from_expected_on_a_parsed_state_is_builds_map() {
+        let chain = Fake::new(vec![
+            (CONFIG, ROOT_BASE_SAFE, Some(TRUE)),
+            (CONFIG, ROOT_BASE_TIMELOCK, Some(FALSE)),
+            (MIGRATION, ROOT_BASE_SAFE, Some(TRUE)),
+            (MIGRATION, ROOT_BASE_TIMELOCK, None),
+        ]);
+        let lines = [line("base", ROOT), line("zerog", ROOT)];
+        let cs = chains();
+        let got = from_expected(&lines, Ok(cs.as_slice()), &|n, c| chain.answer(n, c));
+        assert_eq!(
+            got,
+            json!({
+                "base": [
+                    row(CONFIG, "ConfigRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
+                    row(CONFIG, "ConfigRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", json!(false)),
+                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_SAFE, "TOKEN_OWNER_SAFE", json!(true)),
+                    row(MIGRATION, "MigrationRegistry", ROOT, BASE_TIMELOCK, "GOVERNANCE_TIMELOCK", Value::Null),
+                ]
+            })
+        );
+        assert_eq!(got, build(&lines, &cs, &|n, c| chain.answer(n, c)));
+        let networks: Vec<String> = chain
+            .asked
+            .borrow()
+            .iter()
+            .map(|(n, _)| n.clone())
+            .collect();
+        assert_eq!(networks, ["base", "base"]);
+    }
+
+    #[test]
+    fn from_expected_on_a_failed_state_is_unavailable_and_reads_nothing() {
+        for (body, why) in failures() {
+            let e = expected::parse(&body).unwrap_err();
+            let got = from_expected(&[line("base", ROOT)], Err(&e), &|_, _| {
+                panic!("read on an unusable expected state")
+            });
+            assert_eq!(got, json!({ "unavailable": why }), "{body:.40}");
         }
     }
 }
