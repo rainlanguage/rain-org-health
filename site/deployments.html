@@ -2480,7 +2480,8 @@ function renderDeployments(document, $, data, io) {
       const [cls, label, detail] = heldState(n.res);
       const row = el("div", "own-row");
       const about = el("div");
-      about.append(el("div", "own-note", detail), idealLine(n.check, panels.held));
+      const note = label === "not read" ? sectionFailed("own-note", `${n.title}: ${detail}`, panels.held) : el("div", "own-note", detail);
+      about.append(note, idealLine(n.check, panels.held));
       row.append(el("div", "own-role", n.title), about, el("span", `own-chip own-chip-${cls}`, label));
       status.append(row);
     }
@@ -2489,11 +2490,9 @@ function renderDeployments(document, $, data, io) {
     if (!whole.length) {
       const reading = nets.some((n) => !n.res || n.res.state === "loading");
       slot.append(
-        el(
-          "div",
-          "rbac-empty",
-          reading ? "Reading the indexes…" : "No index could be read. No holdings are shown, which is not the same as none held.",
-        ),
+        reading
+          ? el("div", "rbac-empty", "Reading the indexes…")
+          : sectionFailed("rbac-empty", "No index could be read. No holdings are shown, which is not the same as none held.", panels.held),
       );
       return;
     }
