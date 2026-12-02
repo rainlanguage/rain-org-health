@@ -2782,13 +2782,15 @@ function renderDeployments(document, $, data, io) {
     const out = [];
     if (!Array.isArray(n.expected)) out.push((n.recognition && n.recognition.why) || "the RBAC index was not read");
     else for (const as of Object.keys(REG_EXPECTED)) if (!n.expected.some(([, k]) => k === as)) out.push(`the RBAC index holds no ${REG_EXPECTED[as]}`);
-    if (!Array.isArray(n.roots) || n.roots.length === 0) out.push("the scan has no migration line on this chain, so no root is known");
+    if (!Array.isArray(n.roots)) out.push("no root is known on this chain");
     if (typeof n.config !== "string") out.push("the ConfigRegistry address is unknown");
     if (typeof n.declared !== "string") out.push("the MigrationRegistry address is unknown");
     return out;
   };
   // Page-wide so a missing root approval is seen from every tab.
   const regAlerts = new Map();
+  // Without the migration data no network has a root, so nothing could be checked.
+  let regMigWhy = null;
   const regAlert = (net, n) => {
     const missing = Array.isArray(n.delegates) ? regMissing(n) : [];
     // No migration line means no root, so nothing is expected on this network.
@@ -2806,6 +2808,7 @@ function renderDeployments(document, $, data, io) {
         box.append(el("div", "own-verify-msg", `${name}: root ${m.root} has NOT approved the ${REG_EXPECTED[m.as]} ${m.delegate} in ${m.kind} ${m.registry}`));
       }
     }
+    if (regMigWhy !== null) box.append(el("div", "own-verify-msg", `root approvals not checked: the migration data could not be read (${regMigWhy})`));
     for (const name of names) {
       for (const w of regAlerts.get(name).why) box.append(el("div", "own-verify-msg", `approvals not checked on ${name}: ${w}`));
     }
@@ -2821,16 +2824,20 @@ function renderDeployments(document, $, data, io) {
     if (!Array.isArray(rows) || rows.length === 0) return { missing: [], why: ["the scan did not read root's approvals on this chain"] };
     const missing = [];
     const why = [];
+    const regs = ["ConfigRegistry", "MigrationRegistry"];
+    const seen = new Set();
     for (const r of rows) {
-      const ok = r && typeof r === "object" && Object.prototype.hasOwnProperty.call(REG_EXPECTED, r.role);
+      const ok = r && typeof r === "object" && Object.prototype.hasOwnProperty.call(REG_EXPECTED, r.role) && regs.includes(r.registryName);
       if (!ok) {
         why.push("the scan returned an unrecognised approval entry");
         continue;
       }
+      seen.add(`${r.registryName} ${r.role}`);
       const m = { kind: r.registryName, registry: r.registry, root: r.root, delegate: r.delegate, as: r.role };
       if (r.approved === false) missing.push(m);
       else if (r.approved !== true) why.push(`the read of the ${REG_EXPECTED[r.role]} ${r.delegate} in ${r.registryName} ${r.registry} failed`);
     }
+    for (const reg of regs) for (const role of Object.keys(REG_EXPECTED)) if (!seen.has(`${reg} ${role}`)) why.push(`the scan did not read the ${REG_EXPECTED[role]} in ${reg}`);
     return { missing, why };
   };
   const regMissingRow = (m, chain, pins) => {
@@ -3178,15 +3185,21 @@ function renderDeployments(document, $, data, io) {
         return row;
       },
     );
-    const unchecked = regUnchecked(n);
+    // No migration line means no root, so nothing is expected on this network.
+    const noRoot = Array.isArray(n.roots) && n.roots.length === 0;
+    const unchecked = noRoot ? [] : regUnchecked(n);
     for (const w of unchecked) slot.append(el("div", "own-verify own-verify-roll", `approvals not checked on ${chain}: ${w}`));
     const missing = regMissing(n);
     section(
       `Missing root approvals — ${missing.length}`,
       missing,
-      unchecked.length === 0
-        ? "Root has approved every token-owner Safe and governance timelock in both registries."
-        : "No all-clear: the approval check above was not completed.",
+      noRoot
+        ? regMigWhy !== null
+          ? "No all-clear: the migration data could not be read."
+          : "Nothing expected: there is no migration line on this network, so no root is known."
+        : unchecked.length === 0
+          ? "Root has approved every token-owner Safe and governance timelock in both registries."
+          : "No all-clear: the approval check above was not completed.",
       (m) => regMissingRow(m, chain, pins),
     );
     const anyDelegate = live.length > 0;
@@ -3329,6 +3342,13 @@ function renderDeployments(document, $, data, io) {
   // Returns a promise that settles once every network has rendered.
   const renderRegistry = (r, migrations, rbac, approvals) => {
     sink.append(el("h2", null, "Root registry — delegations and config changes, per network"));
+    regMigWhy =
+      migrations && typeof migrations === "object" && Array.isArray(migrations.networks) && migrations.networks.length > 0
+        ? null
+        : migrations && typeof migrations.unavailable === "string"
+          ? migrations.unavailable
+          : "the scan produced no migration data";
+    if (regMigWhy !== null) sink.append(el("div", "own-verify own-verify-roll", `root approvals not checked: the migration data could not be read (${regMigWhy})`));
     // A network with a migration line that no registry subgraph indexes takes root's approvals from the scan.
     const scanNets = (covered) => {
       const ap = approvals && typeof approvals === "object" ? approvals : {};
