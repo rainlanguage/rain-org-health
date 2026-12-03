@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-03T18:25:55Z",
+  "generatedAt": "2026-12-03T19:19:44Z",
   "auditGraph": {
     "nodes": [
       {
@@ -456,23 +456,7 @@
           "rain.vats",
           "rainlang"
         ],
-        "staleDeps": [
-          {
-            "repo": "rain.flare",
-            "pinned": "0.1.10",
-            "latest": "0.1.13"
-          },
-          {
-            "repo": "rain.math.fixedpoint",
-            "pinned": "0.2.5",
-            "latest": "0.2.6"
-          },
-          {
-            "repo": "rain.vats",
-            "pinned": "0.2.24",
-            "latest": "0.2.26"
-          }
-        ]
+        "staleDeps": []
       },
       {
         "repo": "rain.verify",
@@ -571,13 +555,7 @@
           "raindex.interface",
           "rainlang"
         ],
-        "staleDeps": [
-          {
-            "repo": "raindex.interface",
-            "pinned": "0.1.17",
-            "latest": "0.1.18"
-          }
-        ]
+        "staleDeps": []
       },
       {
         "repo": "raindex.interface",
@@ -629,7 +607,12 @@
         "depsKnown": true,
         "lastAudit": null,
         "openAuditIssues": 0,
-        "lastMutation": null,
+        "lastMutation": {
+          "timestamp": "2026-12-03T18:09:51Z",
+          "commit": "33754ba67c379e37a3bd9b689b7ada6520bf3beb",
+          "skillVersion": "0.35.0",
+          "scope": "pr:45: src/lib/LibLiteralTable.sol and RainlangInterpreter.opcodeFunctionPointers (opcode function pointer table built from PUSH literals)"
+        },
         "blockedBy": [
           "rain.deploy",
           "rain.extrospection",
@@ -640,28 +623,7 @@
           "rain.tofu.erc20-decimals.deploy",
           "rainlang"
         ],
-        "staleDeps": [
-          {
-            "repo": "rain.deploy",
-            "pinned": "0.1.38",
-            "latest": "0.1.47"
-          },
-          {
-            "repo": "rain.extrospection",
-            "pinned": "0.1.31",
-            "latest": "0.1.33"
-          },
-          {
-            "repo": "rain.tofu.erc20-decimals.deploy",
-            "pinned": "0.1.9",
-            "latest": "0.1.10"
-          },
-          {
-            "repo": "rainlang",
-            "pinned": "0.2.40",
-            "latest": "0.2.42"
-          }
-        ]
+        "staleDeps": []
       },
       {
         "repo": "st0x.deploy",
@@ -1516,22 +1478,22 @@
       {
         "from": "rain.vats.flare",
         "to": "rain.flare",
-        "stale": true,
-        "pinned": "0.1.10",
+        "stale": false,
+        "pinned": "0.1.13",
         "latest": "0.1.13"
       },
       {
         "from": "rain.vats.flare",
         "to": "rain.math.fixedpoint",
-        "stale": true,
-        "pinned": "0.2.5",
+        "stale": false,
+        "pinned": "0.2.6",
         "latest": "0.2.6"
       },
       {
         "from": "rain.vats.flare",
         "to": "rain.vats",
-        "stale": true,
-        "pinned": "0.2.24",
+        "stale": false,
+        "pinned": "0.2.26",
         "latest": "0.2.26"
       },
       {
@@ -1663,8 +1625,8 @@
       {
         "from": "raindex.governance",
         "to": "raindex.interface",
-        "stale": true,
-        "pinned": "0.1.17",
+        "stale": false,
+        "pinned": "0.1.18",
         "latest": "0.1.18"
       },
       {
@@ -1775,15 +1737,15 @@
       {
         "from": "rainlang.deploy",
         "to": "rain.deploy",
-        "stale": true,
-        "pinned": "0.1.38",
+        "stale": false,
+        "pinned": "0.1.47",
         "latest": "0.1.47"
       },
       {
         "from": "rainlang.deploy",
         "to": "rain.extrospection",
-        "stale": true,
-        "pinned": "0.1.31",
+        "stale": false,
+        "pinned": "0.1.33",
         "latest": "0.1.33"
       },
       {
@@ -1817,15 +1779,15 @@
       {
         "from": "rainlang.deploy",
         "to": "rain.tofu.erc20-decimals.deploy",
-        "stale": true,
-        "pinned": "0.1.9",
+        "stale": false,
+        "pinned": "0.1.10",
         "latest": "0.1.10"
       },
       {
         "from": "rainlang.deploy",
         "to": "rainlang",
-        "stale": true,
-        "pinned": "0.2.40",
+        "stale": false,
+        "pinned": "0.2.42",
         "latest": "0.2.42"
       },
       {
@@ -2121,11 +2083,11 @@
         "target": "0x66566cc91dEAf818859bD4b09B7903ac48998157",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
         "rpcHost": "ethereum-rpc.publicnode.com",
-        "granted": 6,
+        "granted": 5,
         "missing": 0,
-        "unknown": 0,
+        "unknown": 1,
         "total": 6,
-        "state": "live",
+        "state": "partial",
         "safeKept": []
       },
       {
@@ -2333,7 +2295,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE",
-                "status": "granted",
+                "status": "unknown",
                 "safeHolds": null
               },
               {
@@ -2621,7 +2583,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
-                "status": "granted",
+                "status": "unknown",
                 "safeHolds": null
               },
               {
@@ -2714,7 +2676,7 @@
               {
                 "network": "ethereum",
                 "address": "0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE",
-                "status": "unknown",
+                "status": "granted",
                 "safeHolds": null
               },
               {
@@ -3921,7 +3883,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 144,
-        "discoveredAtBlock": 65660285
+        "discoveredAtBlock": 65676658
       },
       {
         "network": "ethereum",
@@ -4478,7 +4440,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 67,
-        "discoveredAtBlock": 26551404
+        "discoveredAtBlock": 26551677
       },
       {
         "network": "bsc",
@@ -5347,7 +5309,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 106,
-        "discoveredAtBlock": 137236970
+        "discoveredAtBlock": 137244225
       },
       {
         "network": "hyperevm",
@@ -5888,7 +5850,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 52933125
+        "discoveredAtBlock": 52936455
       },
       {
         "network": "robinhood",
@@ -6429,7 +6391,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 129195536
+        "discoveredAtBlock": 129227925
       },
       {
         "network": "zerog",
@@ -31965,7 +31927,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 26551404,
+            "headBlock": 26551676,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -32364,7 +32326,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 137236954,
+            "headBlock": 137244211,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -32763,7 +32725,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 52933120,
+            "headBlock": 52936449,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33162,7 +33124,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 129195425,
+            "headBlock": 129227864,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33561,7 +33523,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 65660305,
+            "headBlock": 65676679,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -33960,7 +33922,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 52219510,
+            "headBlock": 52223161,
             "head": "0xd0116b2b7c586191807fe957ae044549c829f1722aeda499735e07cb51eb232f"
           }
         ]
@@ -34133,7 +34095,7 @@
       "timelockOwner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
       "source": "expected-state.json",
       "total": 4,
-      "healthy": 4,
+      "healthy": 3,
       "beacons": [
         {
           "name": "Orchestrator beacon",
@@ -34164,14 +34126,14 @@
         {
           "name": "Receipt-vault beacon",
           "address": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
-          "owner": "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b",
-          "ownerLabel": "timelock",
+          "owner": null,
+          "ownerLabel": "unknown",
           "implementation": "0x52174538a83b18462c5cf898016539b086c920c7",
           "implVersion": "expected",
           "targetImpl": "0x52174538a83b18462c5cF898016539B086c920C7",
           "targetOwner": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
           "atTarget": true,
-          "status": "healthy",
+          "status": "unknown",
           "reason": null
         },
         {
@@ -34581,7 +34543,7 @@
       "rpcHost": "ethereum-rpc.publicnode.com",
       "source": "expected-state.json",
       "total": 14,
-      "healthy": 14,
+      "healthy": 13,
       "rows": [
         {
           "component": "beaconSetDeployer",
@@ -34652,8 +34614,8 @@
           "field": "beacon codehash",
           "address": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "expected": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
-          "live": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
-          "status": "healthy"
+          "live": null,
+          "status": "unknown"
         },
         {
           "component": "orchestrator",
@@ -88495,9 +88457,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 216,
-      "verified": 212,
-      "unverified": 4,
-      "unknown": 0,
+      "verified": 141,
+      "unverified": 3,
+      "unknown": 72,
       "rows": [
         {
           "address": "0x2191981Ca2477B745870cC307cbEB4cB2967ACe3",
@@ -88531,9 +88493,9 @@
           "components": [
             "Wrapped-token-vault beacon"
           ],
-          "contractName": "UpgradeableBeacon",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
@@ -88758,18 +88720,18 @@
           "components": [
             "token tTSLA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x219A8d384a10BF19b9f24cB5cC53F79Dd0e5A03D",
           "components": [
             "token tTSLA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x660923230fAA859622711a5fC80f532dd588b125",
@@ -88803,18 +88765,18 @@
           "components": [
             "token tCOIN"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8Fdf41116F755771Bfe0747D5F8C3711D5DEbfBb",
           "components": [
             "token tSPYM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x31C2C14134e6E3B7ef9478297F199331133Fc2d8",
@@ -88848,18 +88810,18 @@
           "components": [
             "token tSIVR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x053F52109a3439b4F292056D2DceC0486B544e82",
           "components": [
             "token tSIVR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x38Eb797892ED71Da69bDc27A456A7c83Ff813b52",
@@ -88893,18 +88855,18 @@
           "components": [
             "token tNVDA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xFb5B41acdbA20a3230F84BE995173CFb98b8D6E7",
           "components": [
             "token tNVDA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8Dd4c6f08E446075879310AFae8167CC4DE2f805",
@@ -88938,18 +88900,18 @@
           "components": [
             "token tIAU"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1f17523b147CcC2A2328c0F014f6d49c479ea063",
           "components": [
             "token tPPLT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x82f5BAEE1076334357a34A19E04f7c282D51cE47",
@@ -88983,9 +88945,9 @@
           "components": [
             "token tAMZN"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3C4895df971e5c1fDCa81bF74aDb8eeE94F24721",
@@ -89019,9 +88981,9 @@
           "components": [
             "token tBMNR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3c0F093aa1eD511910279b2C8d56eF5c96f1a6cF",
@@ -89055,18 +89017,18 @@
           "components": [
             "token tSGOV"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x78c31580c97101694C70022c83D570150c11e935",
           "components": [
             "token tSGOV"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5c28F1Dd98dC2D61F289545c3be85cafdb4cB111",
@@ -89100,9 +89062,9 @@
           "components": [
             "token tQQQM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0acFea6833c4a3f41BF2FBD736aa9eEa547D90Ee",
@@ -89136,9 +89098,9 @@
           "components": [
             "token tARKK"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9FfF48B4535AF3765Ac9E1b164720EDc01DF8EE7",
@@ -89172,18 +89134,18 @@
           "components": [
             "token tSPCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xba81B21F8a22bD99900E00Ed1373EC77C0772F55",
           "components": [
             "token tSPCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9a5D3cAeC90b0332b18C0B93fEF42F3F8C918289",
@@ -89217,9 +89179,9 @@
           "components": [
             "token tDRAM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1A91Df4a970EBaB1bB4AF32Eb6d10509028eE4b8",
@@ -89253,18 +89215,18 @@
           "components": [
             "token tTSM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6553f9A5352ec3ca808138eaB56FE4cC496eA5A9",
           "components": [
             "token tTSM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4DBA41f0feb390F208a85e96168fF5d8aC2b6F5c",
@@ -89298,18 +89260,18 @@
           "components": [
             "token tASML"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8200c6d9AB9E02A25D7F2099244C476d99a085ef",
           "components": [
             "token tASML"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x17021e305D28c4CfA8ec02817ad22B2ef432dC85",
@@ -89343,18 +89305,18 @@
           "components": [
             "token tMU"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x50b5225409A55B873fD6C2Fd5880AF5a11acE9b1",
           "components": [
             "token tAMD"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x648042Acd8638E12fEfd51C2b25A9f993f21a612",
@@ -89388,18 +89350,18 @@
           "components": [
             "token tAVGO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x36e3612554857751c78FC70A31a9a40B130168c4",
           "components": [
             "token tAVGO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x98C02B58b7E65EF5a4262d9536162949e3B2E141",
@@ -89433,18 +89395,18 @@
           "components": [
             "token tLRCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x328B9aFFa511fE26673edBb4fEa37eDaF908A3bc",
           "components": [
             "token tLRCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDa588aceE0E45F29dfF1E48988D5108122491388",
@@ -89478,18 +89440,18 @@
           "components": [
             "token tTTWO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xf6744Fd94e27c2f58F6110aa9fDC77A87e41766B",
           "components": [
             "token tRKLB"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xF4f8c66085910d583c01f3b4e44Bf731D4e2c565",
@@ -89523,18 +89485,18 @@
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x85ac79F639C692B2f1290d0994c79eEffF350D00",
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xD36056a4a03707D3743fCE4e9C08852820ADcfdC",
@@ -89568,18 +89530,18 @@
           "components": [
             "token tMSFT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x515A3Ac2a6aB590bDFa970caFFFd7fAdC680886E",
           "components": [
             "token tMSFT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6862e34dE9AFE099ca19934fC768A8eB9a906b90",
@@ -89613,18 +89575,18 @@
           "components": [
             "token tLLY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb6021810971714cD48572af527307Acc324ecF61",
           "components": [
             "token tPTY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb6D779A79E7493ed821a65D52bA419F0F6D5dD0a",
@@ -89658,18 +89620,18 @@
           "components": [
             "token tINTC"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xAFEd850e458d331EF2A13569547258A84e2e42D2",
           "components": [
             "token tINTC"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5cEfd886dD05001c2Fc32c313E05360D07f37d8f",
@@ -89703,18 +89665,18 @@
           "components": [
             "token tORCL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xCB9571aB96aA47374eF30D8E9ACCC1cD51064726",
           "components": [
             "token tORCL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xBaf83f5D1dbC8CF4D5F5BCb93EfE23d0E333223f",
@@ -89748,18 +89710,18 @@
           "components": [
             "token tSMCI"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6B8fa7288dBEc7C1c62BfE59Cbd7Bec7EBF846C5",
           "components": [
             "token tBABA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7e5cc7eAe0455A07Ab4abf354E0f5657BA2888BD",
@@ -89793,18 +89755,18 @@
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x81eFD642eBb942D725C4B035e7C3Cad154a37FAF",
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x51D5C8C8040358686952A30fAC116aAC32390d6A",
@@ -89838,18 +89800,18 @@
           "components": [
             "token tCBRS"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xB457cfBF31995d3aAAa704dA9999cC0b011820ca",
           "components": [
             "token tCBRS"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xAe8aD2340aa19749A0b935C7F2245823fC4F14FB",
@@ -89883,18 +89845,18 @@
           "components": [
             "token tMCD"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x88C3F4E2E0a977Fed97ed246c70BFD7A01070246",
           "components": [
             "token tNKE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0883f32d23Ed5535057a4B5E3eB1970FE08606AF",
@@ -89928,18 +89890,18 @@
           "components": [
             "token tGRND"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xca4495d2fe8e82951DEbda1102A1dCf09DB7Bba6",
           "components": [
             "token tGRND"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6C2b6Ed57d4d9e93F3E4975FAc70eE4B180F4Eb9",
@@ -89973,18 +89935,18 @@
           "components": [
             "token tPLBY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x35fDe767dBFAa610D12cf99914bCd6CFEda73B7B",
           "components": [
             "token tPLBY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5978B2FA7B3DDA36847eb7D2003EC7AE112258AA",
@@ -90018,18 +89980,18 @@
           "components": [
             "token tTR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xedA4df511dEA07b6529db2196998B30E03791d87",
           "components": [
             "token tWEN"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x31Fa821F8B1BDea7Db357ec9622d1A2f6aFE903d",
@@ -90063,18 +90025,18 @@
           "components": [
             "token tFGI"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x46b25F089fFf268E28286C0d7A837c2f13Ad0952",
           "components": [
             "token tFGI"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x22E99389f5ef6FA110317e2Aec0a95d8AA39eFD4",
@@ -90108,18 +90070,18 @@
           "components": [
             "token tSPY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9Aa9c5a24e976096A6A7aB44986DAE8230fa5b27",
           "components": [
             "token tSPY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1113A5DCAe56f5C7320024780079C9c79767DDb8",
@@ -90153,18 +90115,18 @@
           "components": [
             "token tSNES"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x31F55e6dCF09E706Ba10e4cBB455dE0Fbf932BcA",
           "components": [
             "token tWMT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc7370cb84159df9760F87ef7092B97cB850AD9d4",
@@ -90198,18 +90160,18 @@
           "components": [
             "token tMC"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xC3fD55A007CB7e4549A4b5064691c75609b1411b",
           "components": [
             "token tMC"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x40584fBad768FF46f299Cf50cAe5b3D437E213Fa",
@@ -90243,18 +90205,18 @@
           "components": [
             "token tIFX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x339ad5e0d1Cc8B014eB6aCacbE8991214C5A9325",
           "components": [
             "token tIFX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2cE6d030a8D32BCE36B4502870eEf59c7DBf8588",
@@ -90288,9 +90250,9 @@
           "components": [
             "token tSOI"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x37a2B2D6Fe9cFC474692a3a0016519332BD49509",
@@ -90324,18 +90286,18 @@
           "components": [
             "qsep"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x311aA382B864799b3dE5C69478f841229D353B78",
           "components": [
             "qsep"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x849E389982209F901B7B9ffCA57ae4c9EeB11c0d",
@@ -90397,9 +90359,9 @@
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultBeaconSetDeployer"
           ],
-          "contractName": "OffchainAssetReceiptVaultBeaconSetDeployer",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xBFB3D7Baece65D1f1640986CdA313177F1160C70",
@@ -90407,17 +90369,17 @@
             "zoltu StoxWrappedTokenVaultBeaconSetDeployer"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x667d2Ab75908c7d7983008aDbF558332F381a5f5",
           "components": [
             "zoltu StoxOffchainAssetReceiptVaultAuthorizerV1"
           ],
-          "contractName": "OffchainAssetReceiptVaultAuthorizerV1",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x72b2a394E129ede556b4024aCe939a964bA0a876",
@@ -90455,9 +90417,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 218,
-      "verified": 217,
+      "verified": 121,
       "unverified": 1,
-      "unknown": 0,
+      "unknown": 96,
       "rows": [
         {
           "address": "0xd64246e6b25F745f005E6233e050C9B879E660Dc",
@@ -90465,18 +90427,18 @@
             "beaconSetDeployer",
             "zoltu stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_1"
           ],
-          "contractName": "StoxOffchainAssetReceiptVaultBeaconSetDeployer",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xAcE121AE30D754536863a546f41b147bE11202db",
           "components": [
             "Receipt beacon"
           ],
-          "contractName": "UpgradeableBeacon",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
@@ -90512,9 +90474,9 @@
           "components": [
             "timelock"
           ],
-          "contractName": "TimelockController",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
@@ -90522,18 +90484,18 @@
             "orchestrator",
             "zoltu stox-orchestrator-beacon-set-deployer@0_1_30"
           ],
-          "contractName": "ST0xOrchestratorBeaconSetDeployer",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
           "components": [
             "orchestrator"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x66566cc91dEAf818859bD4b09B7903ac48998157",
@@ -90702,27 +90664,27 @@
           "components": [
             "token tTSLA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x550499e28A3CE8cb1dB3e3Db23fDD0357eD3ff48",
           "components": [
             "token tTSLA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3a3E00d6fb65E686941f77DD375ca677Ad7772c2",
           "components": [
             "token tTSLA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5100ED387Ab3ED37667199aD8f9F6D963157d28e",
@@ -90756,27 +90718,27 @@
           "components": [
             "token tSPYM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7dF3ad1ECC10DBF0296D05F91a697e4A059771c2",
           "components": [
             "token tSPYM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xB023d277f4a50cE056Dd921C28fF7e27F56B3445",
           "components": [
             "token tSPYM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc6100518997004eFb0701Da3c56000B3d093470a",
@@ -90810,27 +90772,27 @@
           "components": [
             "token tCRCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x25Ab6926BA171e1618b214cda774104B2f6ec884",
           "components": [
             "token tCRCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDf228279B380e8445970a3B4162B9509D4339520",
           "components": [
             "token tCRCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xf6A89b0c9FF897000E37bBD06397992278FfC50d",
@@ -90864,18 +90826,18 @@
           "components": [
             "token tIAU"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x33f3a6401ce08f705eE4B8a03fc37F298395b720",
           "components": [
             "token tIAU"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9003CAc529d1299891C2aaa08b4c810b81F49488",
@@ -90909,27 +90871,27 @@
           "components": [
             "token tPPLT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6615f3D82989949fa7d167b40FEc0Ef30cdbA476",
           "components": [
             "token tAMZN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4404E24629a33b85FC1E2D7beA673Cd283054594",
           "components": [
             "token tAMZN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xA583addaA69142E8588D9ffE3767Dbb0F23fd516",
@@ -90963,27 +90925,27 @@
           "components": [
             "token tBMNR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x36b30F5B5D1AcD3D8135Afe7a5516A300021f139",
           "components": [
             "token tIBHG"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x03bBb4148ba82d63993D32fB8E6Eff8Cc51A56f2",
           "components": [
             "token tIBHG"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8e05CB17994Ee9B207e87993717F6Fb2ee7D0bD3",
@@ -91017,18 +90979,18 @@
           "components": [
             "token tSGOV"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5Aa65dfF455C7f18C21370086EaFaEe4f2b63608",
           "components": [
             "token tQQQM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x63fDfe9cf53cB1FD5d98fE7537B881B86aE04A31",
@@ -91062,18 +91024,18 @@
           "components": [
             "token tVWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1A09A154E2ae3890d1e18507a37bC3e2FCfA10cc",
           "components": [
             "token tVWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDf406836D5A092894ee5d5bdC7F58e5bdc8D196A",
@@ -91107,27 +91069,27 @@
           "components": [
             "token tSPCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xC32C8166164E2cA18BB5fbf3E82CB776943d97FB",
           "components": [
             "token tSPCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x46dC08972b1d5D5876d244292c551dbbbC7d7e80",
           "components": [
             "token tSPCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6240E93f1A08d43002e52b210cD49c54C813D780",
@@ -91161,18 +91123,18 @@
           "components": [
             "token tDRAM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7e1263f1e1EeF7eCe7fA7e568842f213a6CEa956",
           "components": [
             "token tDRAM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xbD4Fa8Fd2643b46eADC499b5A468108817988830",
@@ -91206,27 +91168,27 @@
           "components": [
             "token tTSM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa3a7BEcF428b250Ec1b88Dbc65F579a9570670c7",
           "components": [
             "token tSKHY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xD13bBc46C4582246656868d32227A99A538D97E1",
           "components": [
             "token tSKHY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xd3150728FFDb338eFd9b07ae90A7D5e688bc3B20",
@@ -91260,27 +91222,27 @@
           "components": [
             "token tASML"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2C845ed32c5fDE012eb14508d0d24BD3300B1D71",
           "components": [
             "token tMU"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xF01523C4ca52dF88f07938D4Fb32FCBb6b159867",
           "components": [
             "token tMU"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x98A3887f51AA93079978D265Cb20E215AfEB8b0f",
@@ -91314,27 +91276,27 @@
           "components": [
             "token tAMD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x503a69b2918DFA152eb0e0803174ed90ba5be756",
           "components": [
             "token tAVGO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xCee4981Fc273C105e2b9eA1fD19031Aa9a6cf113",
           "components": [
             "token tAVGO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x607991FE92F9476eBedA4761295E5E2cc37e2834",
@@ -91368,27 +91330,27 @@
           "components": [
             "token tAMAT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe68A46547CdBBB181587B32cCD1A505Bedf0a994",
           "components": [
             "token tLRCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xD1c1D974837d3f79A92E14048993AD28a6228831",
           "components": [
             "token tLRCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2630CA3D952b265F88C189f3679FA985dF34A93D",
@@ -91422,27 +91384,27 @@
           "components": [
             "token tTTWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xED0c085d92C262FB46937CB0B3C9763Af7fCCf30",
           "components": [
             "token tRKLB"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8FC87Be766C0cB6f254F1FDc9351D4B85B560FB3",
           "components": [
             "token tRKLB"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xFf5b15a4f478F296893b0b244D9b118Be87bCda2",
@@ -91476,27 +91438,27 @@
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb526Bf49DAB7F72B772FEF4B6D572C254A454ef7",
           "components": [
             "token tAAPL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4E3600f48C61eF4513c72923ab50851bD546FFA9",
           "components": [
             "token tAAPL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5f1DBfBf9345f3185C52aC3c080a0EDDb4f540c2",
@@ -91530,27 +91492,27 @@
           "components": [
             "token tMSFT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1eE2cE9654FFa008029e8e328a95f45EBfB3bC63",
           "components": [
             "token tLLY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa6890e89D99Fd4F275c016d89A28ec24A428846D",
           "components": [
             "token tLLY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9a288A27a9898f145AF9575b46617bB1DF705106",
@@ -91584,18 +91546,18 @@
           "components": [
             "token tPTY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x06aE3f6CFaE124039902a79Da44ad2a4A4489250",
           "components": [
             "token tINTC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xd702276d50fdCf58b0E41b3f1f9651faBC1141f4",
@@ -91629,18 +91591,18 @@
           "components": [
             "token tHOOD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9e2C9bE59aEB0D9ea7bF070B37fc02AF8a5af239",
           "components": [
             "token tHOOD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xC982730643321f3643436Eb4a6E910219Caa55f0",
@@ -91674,27 +91636,27 @@
           "components": [
             "token tSMCI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8DdAEC53399E5324BbC60a368eA853c713629B1d",
           "components": [
             "token tSMCI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1B5df34bD6397Ba7d9A365263692A006e7a2972a",
           "components": [
             "token tSMCI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x15d415952a36D4cE80671e918B2531bdB25274E5",
@@ -91728,18 +91690,18 @@
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x04eE4ED5FF6643eA955503f966012b684f479966",
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x58916AC4e186ad201376288a6655Ea46b55b8ac5",
@@ -91773,27 +91735,27 @@
           "components": [
             "token tFTF"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x75E0d127794b9C26eE35c55fbaBcc41c53Ccb37C",
           "components": [
             "token tCBRS"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x15925E1c19c0F0d392F6FCb40FdE9144Dd823962",
           "components": [
             "token tCBRS"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8Ea1ba9Fc0CF7338B41DdDa5B778a9118274AEA8",
@@ -91827,18 +91789,18 @@
           "components": [
             "token tMCD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5e6e803242E52451FfdA82Fd7b5Ce4967B95C76E",
           "components": [
             "token tNKE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8fe134109A9Eb38D3f071a9Df4911081B4aa0814",
@@ -91872,27 +91834,27 @@
           "components": [
             "token tGRND"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9765A993735a639191ea2AAd2ac92eb122Bd394c",
           "components": [
             "token tGRND"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4a88c84AA04a5151997e8E503BEe7fD92E0918A9",
           "components": [
             "token tDNUT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb7fC2b7881cceeB73D8DEccf69B6AcB8aC2E0826",
@@ -91926,27 +91888,27 @@
           "components": [
             "token tPLBY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xea8AF911CE3582d8fB5d6F1cd4695Ba115d1BdCA",
           "components": [
             "token tPLBY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xF88e511a3c762eE7E9ddd348a417F8e8db45BDEE",
           "components": [
             "token tTR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1abADE2601DA2617f441e2c2B3Fff870445FEfd1",
@@ -91980,18 +91942,18 @@
           "components": [
             "token tWEN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8231910EA52Ce2753C70D07545cEBfe476a609bA",
           "components": [
             "token tWEN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xfEa217600e2b00bBB2172a99345016a0cEb7d29f",
@@ -92025,27 +91987,27 @@
           "components": [
             "token tBIRD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe93A1Bb48e797dDa936f405A7A253f55040584D5",
           "components": [
             "token tBIRD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x34a8386fd0a943D4c1F182e9eb6b5e125509dFF2",
           "components": [
             "token tBIRD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x76D34283ec6d29b1b07E0e6077f5c436AD163B9c",
@@ -92079,18 +92041,18 @@
           "components": [
             "token tSNES"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x06096908dBC38fc54509024674E4fd1891B5F7CA",
           "components": [
             "token tSNES"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4ed13d2C1f545FA73f53bE8c0BB82D279738C10f",
@@ -92124,27 +92086,27 @@
           "components": [
             "token tWMT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4d4D633bf04ABF6e4cF152C7c5c1ecD906Ab3de4",
           "components": [
             "token tMC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5Ce8b84756dDdE011734F04dC4bA2930C981B443",
           "components": [
             "token tMC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9835e52FAFA9A92678C8A9420034706B1edD431e",
@@ -92178,27 +92140,27 @@
           "components": [
             "token tDIS"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x89857176e95973FDC8f365532CF4c162b3EE11f0",
           "components": [
             "token tIFX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x88c10BEcFf283c21e9253d688ec06804359cF795",
           "components": [
             "token tIFX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe509C440B68c4FBf95e24d7476d3e5Bc8b25a8BB",
@@ -92232,27 +92194,27 @@
           "components": [
             "token tSOI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb4e960909A3fe9179Ed7e0FBC6ABF3301Ce85536",
           "components": [
             "token tTPRO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5d6775Cb5b22faF47471986e99265C1a4846d845",
           "components": [
             "token tTPRO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe26C011A6dcFd8286a3Cf47718F14299d33f9478",
@@ -92286,18 +92248,18 @@
           "components": [
             "token tAIR.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6872cEe8E1a07Dd8C1154755f7e215F2973caE52",
           "components": [
             "token tBMW.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x36FE4dc30b3b4906c9A64D5C957D49388E8d38E8",
@@ -92331,27 +92293,27 @@
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc562dB7c3B8A41cBF8B84D3C057787723BD13d2F",
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x269CA594b6463F0D94086fb2D77dFaad32d1c6C4",
           "components": [
             "token tSIE.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x08A85a5AcE300e881e7c8828412A3Bdfd6F99054",
@@ -92385,27 +92347,27 @@
           "components": [
             "token tMBG.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5536F0308E969C2DB0e52dBe99CB6871cC9E35f4",
           "components": [
             "token tMBG.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8790337c4Ce51b66CBa179129d830A3683780ff6",
           "components": [
             "token tRHM.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x24ae429A29882b06898afCBAef20BfDb93f67e20",
@@ -92434,9 +92396,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 218,
-      "verified": 196,
-      "unverified": 16,
-      "unknown": 6,
+      "verified": 108,
+      "unverified": 10,
+      "unknown": 100,
       "rows": [
         {
           "address": "0xd64246e6b25F745f005E6233e050C9B879E660Dc",
@@ -92454,8 +92416,8 @@
             "Receipt beacon"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x24e98B8f8f951b1868DF88762Cef589AEdBC01eB",
@@ -92463,8 +92425,8 @@
             "Receipt-vault beacon"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
@@ -92510,9 +92472,9 @@
           "components": [
             "orchestrator"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x66566cc91dEAf818859bD4b09B7903ac48998157",
@@ -92520,8 +92482,8 @@
             "authoriser"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8Fc06579571A105C5a699FA11d95b9c73747f8eb",
@@ -92529,8 +92491,8 @@
             "euAuthoriser"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -92538,8 +92500,8 @@
             "zoltu stox-receipt@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
@@ -92565,8 +92527,8 @@
             "zoltu stox-receipt-vault@0_1_30"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
@@ -92583,8 +92545,8 @@
             "zoltu stox-unified-deployer@0_1_1"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xbe5f05C4576e6D3e7bCCb4E64f08fc4F46Adf0cA",
@@ -92610,8 +92572,8 @@
             "zoltu stox-offchain-asset-receipt-vault-authorizer@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
@@ -92619,8 +92581,8 @@
             "zoltu stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x51f78B77EdffDB62b8AeB753066C318a46D05D74",
@@ -92628,8 +92590,8 @@
             "zoltu stox-corporate-actions-facet@0_1_1"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xad6219d71cCF6904C0633e3a8a8C423F54036fd1",
@@ -92637,8 +92599,8 @@
             "zoltu stox-corporate-actions-facet@0_1_30"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72",
@@ -92646,8 +92608,8 @@
             "zoltu stox-orchestrator@0_1_30"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x75E0d127794b9C26eE35c55fbaBcc41c53Ccb37C",
@@ -92672,27 +92634,27 @@
           "components": [
             "token tMSTR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4Da175A70020EeEFa71C36d710307ed0803Aed60",
           "components": [
             "token tTSLA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc3bc6EEf91FfAeBACB13f4c48aC0515C820d2b0c",
           "components": [
             "token tTSLA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9452c603A552f35003206f9001C51007C36F530F",
@@ -92726,27 +92688,27 @@
           "components": [
             "token tCOIN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xaE7115d434c84F2f4a1196BaD67415d479804af1",
           "components": [
             "token tSPYM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xeaA6da57f120D5a0acB9Ff4807F7990EfBbE303a",
           "components": [
             "token tSPYM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc562dB7c3B8A41cBF8B84D3C057787723BD13d2F",
@@ -92780,27 +92742,27 @@
           "components": [
             "token tSIVR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xA1768baE756058fE00dD281C405DDe1C48B00F3B",
           "components": [
             "token tCRCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6a73364EaE305199B62585C4486C24f3b72b2C72",
           "components": [
             "token tCRCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5536F0308E969C2DB0e52dBe99CB6871cC9E35f4",
@@ -92834,18 +92796,18 @@
           "components": [
             "token tNVDA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xC04160F3e18e120C2259f3FE33864823bF3b9015",
           "components": [
             "token tIAU"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe26b53fb8B0819682432d27C88D6505883cabafF",
@@ -92879,18 +92841,18 @@
           "components": [
             "token tPPLT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6884986776e2e221B7Cd5c566bBD9338051F24fB",
           "components": [
             "token tPPLT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xdca06fddf5320870C8E9D0534aa102677C36bCc4",
@@ -92924,27 +92886,27 @@
           "components": [
             "token tBMNR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb7fC2b7881cceeB73D8DEccf69B6AcB8aC2E0826",
           "components": [
             "token tBMNR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0eE9d8bB4D7d035b5Dc33937573Cc03BDb419c6e",
           "components": [
             "token tBMNR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4a18036Dce22168D8891919a1c75aC2CAf9a08AB",
@@ -92978,27 +92940,27 @@
           "components": [
             "token tSGOV"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1abADE2601DA2617f441e2c2B3Fff870445FEfd1",
           "components": [
             "token tSGOV"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xEb36fc7B191b8358c0Cc839A873fCe1108fc36d1",
           "components": [
             "token tSGOV"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6c6f1CBe2fA860b1a15A02922d97A2d614db4923",
@@ -93032,18 +92994,18 @@
           "components": [
             "token tVWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x685DFd386968B58D895F934485820C479C79a8bB",
           "components": [
             "token tVWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7B3aA82Ca4Ef0eE146C32183366f3dED77400E0c",
@@ -93077,18 +93039,18 @@
           "components": [
             "token tARKK"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x76D34283ec6d29b1b07E0e6077f5c436AD163B9c",
           "components": [
             "token tSPCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xfBA650082205E5807a5eAF28BdcC8E851bB2f753",
@@ -93122,27 +93084,27 @@
           "components": [
             "token tCEG"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4ed13d2C1f545FA73f53bE8c0BB82D279738C10f",
           "components": [
             "token tCEG"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xfAE9AfE275E57759f8Fbae5f252c65aDBF1b773F",
           "components": [
             "token tDRAM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x23A0944e82766242dA76cb0f77e0b7812e5487EA",
@@ -93176,18 +93138,18 @@
           "components": [
             "token tTSM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9835e52FAFA9A92678C8A9420034706B1edD431e",
           "components": [
             "token tTSM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xd78025Aa344E549A1D76eCE1591c481cC7Bc3548",
@@ -93221,27 +93183,27 @@
           "components": [
             "token tASML"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x88c10BEcFf283c21e9253d688ec06804359cF795",
           "components": [
             "token tASML"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe509C440B68c4FBf95e24d7476d3e5Bc8b25a8BB",
           "components": [
             "token tASML"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xdab834808F67f8aC69642996A28571D4B2aD484E",
@@ -93275,18 +93237,18 @@
           "components": [
             "token tAMD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5d6775Cb5b22faF47471986e99265C1a4846d845",
           "components": [
             "token tAMD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe26C011A6dcFd8286a3Cf47718F14299d33f9478",
@@ -93302,9 +93264,9 @@
           "components": [
             "token tAVGO"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xF4a7b2f0D02C488099e80874Bb035A5490fBB063",
@@ -93320,27 +93282,27 @@
           "components": [
             "token tAVGO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x516d6c697C40E24De9D17811e642a07a6D70Cf07",
           "components": [
             "token tAMAT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xFF4d9a957868fAa99c8E46B16614527806BF9Df5",
           "components": [
             "token tAMAT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x53405346fc8a6235408083FE612bbc41703a32e2",
@@ -93374,27 +93336,27 @@
           "components": [
             "token tLRCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe319e212860ef85c4082B3B73641bD25721c88B2",
           "components": [
             "token tTTWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5A61EF0b15e4B2805aE066848f63ECA646988129",
           "components": [
             "token tTTWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xd06c1c388769FFeB47BDE408B0C5BBb071797aE1",
@@ -93428,27 +93390,27 @@
           "components": [
             "token tRKLB"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x925eB169Ed82889a7AFE5292D97998acb26B6233",
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc7f956fc103bDD062C01B9cAaa1829a55fC9dE9F",
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xCe5a91f916A91e005fC0a87CFf161B560e608e42",
@@ -93482,18 +93444,18 @@
           "components": [
             "token tAAPL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb9c3a133e2425eeC6D8a1dAD9A0D78308BE79a5E",
           "components": [
             "token tMSFT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2CFe46d386Ea8D7E4cDAE588C933560674BB9085",
@@ -93527,18 +93489,18 @@
           "components": [
             "token tLLY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x698E03e7504dcACF0D526d79713f51F363e961D4",
           "components": [
             "token tLLY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xD170Ed7698508f228bB5A67D0f4548eeeA6f15CB",
@@ -93572,18 +93534,18 @@
           "components": [
             "token tINTC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x73d02c80d3611FB1E33fa61E9c99B4FD732418F3",
           "components": [
             "token tINTC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x58535e864CD6C9174b26b90B8F3da82A6c5b976c",
@@ -93617,18 +93579,18 @@
           "components": [
             "token tHOOD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x683dd1C36169b25355c8c110942A820f395FFB7d",
           "components": [
             "token tORCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDE616a1935C6292Bcbe650b701C9abE300DEd13B",
@@ -93662,27 +93624,27 @@
           "components": [
             "token tSMCI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0d685C1A795059Ed93873b80FE87617B99D01897",
           "components": [
             "token tSMCI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xcb8b0c80560a66c96A25297cc98b23fa1d7ACC6A",
           "components": [
             "token tBABA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDE6d3a82B44ac3a5618e348646591d72448Ae7e0",
@@ -93716,27 +93678,27 @@
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xfAC9480634A8CD16d4ad0DA795fC2bd9fef9e9A5",
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x162d65E4E4313b88D7eFc37F9c8110b334110406",
           "components": [
             "token tFTF"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xd6c50a60b46eeF15ae2E8dbeFC417A6F0F154bc5",
@@ -93770,27 +93732,27 @@
           "components": [
             "token tCBRS"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xdEa3AA3Ad91C7989Dd9986b8E5558d0e9889d718",
           "components": [
             "token tCBRS"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1169CDA99AeC045f9A42227D32DF005650Bc0d9D",
           "components": [
             "token tMCD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xf0FA8bC5ca94BeE5074dA2467dF3c8057a2D0502",
@@ -93824,18 +93786,18 @@
           "components": [
             "token tNKE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x883588E050768B90eacf49e24C1fb0554815B133",
           "components": [
             "token tNKE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4fdCE96b5EB6545C157619f835DA16dc71DE5E2e",
@@ -93869,18 +93831,18 @@
           "components": [
             "token tDNUT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x52f2718831848dC72867198d73bA7a53737019e8",
           "components": [
             "token tDNUT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8E6176f684Ed70A790B86B69F1F7Fa5ac45Ce299",
@@ -93914,18 +93876,18 @@
           "components": [
             "token tPLBY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc67038BbFf91F2568B902ff171E9f9C06ed98815",
           "components": [
             "token tTR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xCf819a3E3746B543343D268B092BaB5244F8fE12",
@@ -93959,27 +93921,27 @@
           "components": [
             "token tWEN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8c7D787e6377B1f07bf5f644fB6A5629506FEA3e",
           "components": [
             "token tWEN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x042Dfd33De6766a8858f188DFcf207D311da6488",
           "components": [
             "token tFGI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5A5c3b64907823b1c5ea9d75D5AF44dFD06b03ea",
@@ -94013,18 +93975,18 @@
           "components": [
             "token tBIRD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6cFDdBddbCe10Cda74329F5B85FAa01d9d8081F8",
           "components": [
             "token tBIRD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x788E2fEE2EDa979739a7E4b3EBfC2AeB7E4f3A12",
@@ -94058,27 +94020,27 @@
           "components": [
             "token tSNES"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xbF85d4451CcB77B497532dBc4ACa58d10b5DC192",
           "components": [
             "token tSNES"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x800144a27098164095d7BaAaba1700aB23bb29C7",
           "components": [
             "token tSNES"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xcc23Ef9e1e74c22ab2A9B73E253Af01531385b08",
@@ -94112,18 +94074,18 @@
           "components": [
             "token tMC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x69e93548C38132B8bcfA41BbA521Ae5A87c568B4",
           "components": [
             "token tMC"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xcf829819FDD164A8B6566d404E67bdFd92F169c2",
@@ -94157,18 +94119,18 @@
           "components": [
             "token tDIS"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2C5374933D1e7208B2184fA1A45119FDCac13123",
           "components": [
             "token tIFX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xC107f1A341F131bac29123B9c80067C728F51a2f",
@@ -94202,27 +94164,27 @@
           "components": [
             "token tSOI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa1A82D3907C3175b62FE3001ADC9d82d753965f8",
           "components": [
             "token tSOI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x21ebe855F15c2e1BAdea603c1cB07B964096A616",
           "components": [
             "token tTPRO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8626f71cFB43D7e14a26728ba74a5dc5170d7794",
@@ -94256,18 +94218,18 @@
           "components": [
             "token tAIR.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x079E9711E66b8e7A206ef23737374F4eD2Ff821b",
           "components": [
             "token tAIR.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x710645EE06D013581617f9fDbCcFbcc8D891D43a",
@@ -94301,18 +94263,18 @@
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x20BAdF51225A689B3C5b17eAA71927c1D3C1d481",
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5c5957E4bDCE3845D21fa33a71F425D57da8e1a2",
@@ -94346,27 +94308,27 @@
           "components": [
             "token tSIE.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa814255182F68cd5176bdb356A57411340F87d84",
           "components": [
             "token tMBG.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3ef1367B12A4099caa73A003a4DB273Dd9a11E18",
           "components": [
             "token tMBG.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x22122e8717ef11FE544495e700a1Fba8B5aF3d07",
@@ -94400,9 +94362,9 @@
           "components": [
             "token tRHM.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         }
       ]
     },
@@ -94413,9 +94375,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 218,
-      "verified": 217,
-      "unverified": 1,
-      "unknown": 0,
+      "verified": 137,
+      "unverified": 0,
+      "unknown": 81,
       "rows": [
         {
           "address": "0xd64246e6b25F745f005E6233e050C9B879E660Dc",
@@ -94423,9 +94385,9 @@
             "beaconSetDeployer",
             "zoltu stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_1"
           ],
-          "contractName": "StoxOffchainAssetReceiptVaultBeaconSetDeployer",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xAcE121AE30D754536863a546f41b147bE11202db",
@@ -94462,17 +94424,17 @@
             "orchestrator"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
           "components": [
             "timelock"
           ],
-          "contractName": "TimelockController",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
@@ -94480,9 +94442,9 @@
             "orchestrator",
             "zoltu stox-orchestrator-beacon-set-deployer@0_1_30"
           ],
-          "contractName": "ST0xOrchestratorBeaconSetDeployer",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
@@ -94669,18 +94631,18 @@
           "components": [
             "token tTSLA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3a3E00d6fb65E686941f77DD375ca677Ad7772c2",
           "components": [
             "token tTSLA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5100ED387Ab3ED37667199aD8f9F6D963157d28e",
@@ -94714,18 +94676,18 @@
           "components": [
             "token tSPYM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7dF3ad1ECC10DBF0296D05F91a697e4A059771c2",
           "components": [
             "token tSPYM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xB023d277f4a50cE056Dd921C28fF7e27F56B3445",
@@ -94759,18 +94721,18 @@
           "components": [
             "token tSIVR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xeF63EdB9F39Dcd03C103A11e2e7E1878308b9586",
           "components": [
             "token tCRCL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x25Ab6926BA171e1618b214cda774104B2f6ec884",
@@ -94804,18 +94766,18 @@
           "components": [
             "token tNVDA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xA26C89357e6cb53Bf670db2e0e939f5489Ba26A8",
           "components": [
             "token tNVDA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb9A1D1822F57f52959b8c5097A8322D534bceDEe",
@@ -94849,18 +94811,18 @@
           "components": [
             "token tPPLT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xCbD06C802BFe993de94d0d635AB5B1fa764519D8",
           "components": [
             "token tPPLT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x216cbEeC16cF7e4dBd53e6e3D8B54b7dA23BE146",
@@ -94894,18 +94856,18 @@
           "components": [
             "token tAMZN"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x00472aA0D0611F933c22b8148F02B0cDd1Ae5fbc",
           "components": [
             "token tBMNR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x35e1D3d3Fa6D43438641d2b8f63cBf84C84435c0",
@@ -94939,18 +94901,18 @@
           "components": [
             "token tIBHG"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8e05CB17994Ee9B207e87993717F6Fb2ee7D0bD3",
           "components": [
             "token tIBHG"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x344147366F648640076d363FAF659c214788E99d",
@@ -94984,18 +94946,18 @@
           "components": [
             "token tQQQM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x63fDfe9cf53cB1FD5d98fE7537B881B86aE04A31",
           "components": [
             "token tQQQM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1Eb9583d1BB2b00B3CB5ead921d021b445F77dBc",
@@ -95029,18 +94991,18 @@
           "components": [
             "token tVWO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDf406836D5A092894ee5d5bdC7F58e5bdc8D196A",
           "components": [
             "token tARKK"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5D80cAcaABCe0ab4C1541493ceB25D97970D250a",
@@ -95074,18 +95036,18 @@
           "components": [
             "token tSPCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x46dC08972b1d5D5876d244292c551dbbbC7d7e80",
           "components": [
             "token tSPCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6240E93f1A08d43002e52b210cD49c54C813D780",
@@ -95119,18 +95081,18 @@
           "components": [
             "token tDRAM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7e1263f1e1EeF7eCe7fA7e568842f213a6CEa956",
           "components": [
             "token tDRAM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xbD4Fa8Fd2643b46eADC499b5A468108817988830",
@@ -95164,18 +95126,18 @@
           "components": [
             "token tTSM"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa3a7BEcF428b250Ec1b88Dbc65F579a9570670c7",
           "components": [
             "token tSKHY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xD13bBc46C4582246656868d32227A99A538D97E1",
@@ -95209,18 +95171,18 @@
           "components": [
             "token tASML"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6AEBd84df448d2E25080590797075b399Ca43549",
           "components": [
             "token tASML"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2C845ed32c5fDE012eb14508d0d24BD3300B1D71",
@@ -95254,18 +95216,18 @@
           "components": [
             "token tAMD"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb904955bC71FE6c8e6aBE676ACca640Abc771622",
           "components": [
             "token tAMD"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0e257A952817ef779407aA27E5CD5F27863883Aa",
@@ -95299,18 +95261,18 @@
           "components": [
             "token tAVGO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x26139195f7a82a52c62C4047F843C99c61Ed9a5E",
           "components": [
             "token tAMAT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x44DE27A07B33CD708A49fa79629fAC1df03C56d3",
@@ -95344,18 +95306,18 @@
           "components": [
             "token tLRCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2630CA3D952b265F88C189f3679FA985dF34A93D",
           "components": [
             "token tLRCX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb62E913f0cC881862527Fa7e41e1C98eEf09cedD",
@@ -95389,18 +95351,18 @@
           "components": [
             "token tRKLB"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8FC87Be766C0cB6f254F1FDc9351D4B85B560FB3",
           "components": [
             "token tRKLB"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xFf5b15a4f478F296893b0b244D9b118Be87bCda2",
@@ -95434,18 +95396,18 @@
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb526Bf49DAB7F72B772FEF4B6D572C254A454ef7",
           "components": [
             "token tAAPL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4E3600f48C61eF4513c72923ab50851bD546FFA9",
@@ -95479,18 +95441,18 @@
           "components": [
             "token tMSFT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x824eA918F35821a72E34b4eaD257AF60603cb20C",
           "components": [
             "token tMSFT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1eE2cE9654FFa008029e8e328a95f45EBfB3bC63",
@@ -95524,18 +95486,18 @@
           "components": [
             "token tPTY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc80730995D2C53114BAaFd2736E02f4E274D5B83",
           "components": [
             "token tPTY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7b66449B3d7cD6569F1e235f6E4A664C24538EA8",
@@ -95569,18 +95531,18 @@
           "components": [
             "token tINTC"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDA52106FC0D44096Fd500E096b9045FdAc1d27B9",
           "components": [
             "token tHOOD"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3209384FB852E7D0510aFa896236f3f866c3876f",
@@ -95614,18 +95576,18 @@
           "components": [
             "token tORCL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xE3D23D83a750789D6c4150B70013D896e623c948",
           "components": [
             "token tORCL"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3b3936b5Ec170Cdb5823012dBF4dF1d56Cfa1ba5",
@@ -95659,18 +95621,18 @@
           "components": [
             "token tBABA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x908266E3C3bFBb603d2EdF295deBE37C88985239",
           "components": [
             "token tBABA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xB7D42b94A8E51b098270ac92ceD23fDC8042FDB3",
@@ -95704,18 +95666,18 @@
           "components": [
             "token tTQQQ"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x334ccaD2e7D774F5e6A13437977dD0878926deF8",
           "components": [
             "token tFTF"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x710A14a41a8Ea2e25376124C48bf9cAdc1E69be5",
@@ -95749,18 +95711,18 @@
           "components": [
             "token tCBRS"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8Ea1ba9Fc0CF7338B41DdDa5B778a9118274AEA8",
           "components": [
             "token tCBRS"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xC04160F3e18e120C2259f3FE33864823bF3b9015",
@@ -95794,18 +95756,18 @@
           "components": [
             "token tNKE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8fe134109A9Eb38D3f071a9Df4911081B4aa0814",
           "components": [
             "token tNKE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6884986776e2e221B7Cd5c566bBD9338051F24fB",
@@ -95839,18 +95801,18 @@
           "components": [
             "token tGRND"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x4a88c84AA04a5151997e8E503BEe7fD92E0918A9",
           "components": [
             "token tDNUT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb7fC2b7881cceeB73D8DEccf69B6AcB8aC2E0826",
@@ -95884,18 +95846,18 @@
           "components": [
             "token tPLBY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xea8AF911CE3582d8fB5d6F1cd4695Ba115d1BdCA",
           "components": [
             "token tPLBY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xF88e511a3c762eE7E9ddd348a417F8e8db45BDEE",
@@ -95929,18 +95891,18 @@
           "components": [
             "token tWEN"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x441Eaae749B7BA0C4462F2b19a47fBe8De0DFac2",
           "components": [
             "token tWEN"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8231910EA52Ce2753C70D07545cEBfe476a609bA",
@@ -95974,18 +95936,18 @@
           "components": [
             "token tFGI"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2E04C503ebd584C3c0Bb1d57E0C51E7B7EaE28E1",
           "components": [
             "token tBIRD"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe93A1Bb48e797dDa936f405A7A253f55040584D5",
@@ -96019,18 +95981,18 @@
           "components": [
             "token tSPY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc3f3EAfCc5927C645cdb22CEEB68844D53AA7C7C",
           "components": [
             "token tSPY"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xF8bF43D61E4Cd2a5b5DfaD01BaC84693d7B95e51",
@@ -96064,18 +96026,18 @@
           "components": [
             "token tWMT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x23A0944e82766242dA76cb0f77e0b7812e5487EA",
           "components": [
             "token tWMT"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x395717EE8201419b21B40A400ea959a7D7d43A36",
@@ -96109,18 +96071,18 @@
           "components": [
             "token tMC"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xd78025Aa344E549A1D76eCE1591c481cC7Bc3548",
           "components": [
             "token tDIS"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x81f40cbCFAE7A1aD1f4474eD95A210DfA3B90B0f",
@@ -96154,18 +96116,18 @@
           "components": [
             "token tIFX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe509C440B68c4FBf95e24d7476d3e5Bc8b25a8BB",
           "components": [
             "token tIFX"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xdab834808F67f8aC69642996A28571D4B2aD484E",
@@ -96199,18 +96161,18 @@
           "components": [
             "token tTPRO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5d6775Cb5b22faF47471986e99265C1a4846d845",
           "components": [
             "token tTPRO"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe26C011A6dcFd8286a3Cf47718F14299d33f9478",
@@ -96244,18 +96206,18 @@
           "components": [
             "token tAIR.PA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6872cEe8E1a07Dd8C1154755f7e215F2973caE52",
           "components": [
             "token tBMW.DE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x36FE4dc30b3b4906c9A64D5C957D49388E8d38E8",
@@ -96289,18 +96251,18 @@
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc562dB7c3B8A41cBF8B84D3C057787723BD13d2F",
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x269CA594b6463F0D94086fb2D77dFaad32d1c6C4",
@@ -96334,18 +96296,18 @@
           "components": [
             "token tMBG.DE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x6a73364EaE305199B62585C4486C24f3b72b2C72",
           "components": [
             "token tMBG.DE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x5536F0308E969C2DB0e52dBe99CB6871cC9E35f4",
@@ -96379,9 +96341,9 @@
           "components": [
             "token tRHM.DE"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         }
       ]
     },
@@ -118985,7 +118947,12 @@
       "org": "rainlanguage",
       "lastAudit": null,
       "openAuditIssues": 0,
-      "lastMutation": null
+      "lastMutation": {
+        "timestamp": "2026-12-03T18:09:51Z",
+        "commit": "33754ba67c379e37a3bd9b689b7ada6520bf3beb",
+        "skillVersion": "0.35.0",
+        "scope": "pr:45: src/lib/LibLiteralTable.sol and RainlangInterpreter.opcodeFunctionPointers (opcode function pointer table built from PUSH literals)"
+      }
     },
     {
       "name": "rainlang.xyz",
@@ -119870,7 +119837,7 @@
       "latestTagIso": null,
       "isStale": null,
       "sourceLocChangedSinceAudit": null,
-      "fullSourceLoc": 3085,
+      "fullSourceLoc": 3096,
       "sourceLocAddedSinceAudit": null,
       "sourceLocRemovedSinceAudit": null,
       "filesChangedSinceAudit": null,
@@ -121391,7 +121358,7 @@
       "org": "rainlanguage",
       "state": "analyzed",
       "externalFunctions": 5,
-      "testFiles": 17,
+      "testFiles": 19,
       "sourcesUnparsed": 0,
       "untested": []
     },
