@@ -294,6 +294,7 @@
     <a href="https://github.com/rainlanguage/rain-org-health" rel="noopener noreferrer" target="_blank">source</a>.
   </footer>
 </div>
+<script src="section-alert.js"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 // Theme toggle: default follows the OS; the button stamps data-theme to override.
@@ -1042,9 +1043,12 @@ function renderPmNote(last, skips = [], runs = []) {
 // it would render the pause as the unexplained dead stretch it exists to
 // explain. pmPartition then keeps it out of every run statistic.
 function pmRecords(text) {
+  const lines = text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const parsed = lines.map((l) => { try { return JSON.parse(l); } catch { return null; } });
+  // Lines with none readable is a broken file, not an empty one.
+  if (lines.length && parsed.every((r) => r === null)) throw new Error("no readable line");
   return collapseRuns(
-    text.split("\n").map((l) => l.trim()).filter(Boolean)
-      .map((l) => { try { return JSON.parse(l); } catch { return null; } })
+    parsed
       .filter((r) =>
         r && r.role === "producer" &&
         (isSkip(r) || typeof r.startupPct === "number" || typeof r.bootMs === "number")
@@ -1060,7 +1064,8 @@ async function loadMetrics() {
     if (!res.ok) throw new Error(res.status);
     ({ runs, skips } = pmPartition(pmRecords(await res.text())));
   } catch (e) {
-    if (empty) empty.textContent = "could not load run metrics (metrics/runs.jsonl)";
+    const msg = "could not load run metrics (metrics/runs.jsonl)";
+    sectionFailed(empty, msg).textContent = msg;
     return;
   }
   pmRuns = runs;

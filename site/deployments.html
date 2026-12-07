@@ -272,6 +272,7 @@
     <a href="https://github.com/rainlanguage/rain-org-health" rel="noopener noreferrer" target="_blank">source</a>.
   </footer>
 </div>
+<script src="section-alert.js"></script>
 <script type="module">
 const $ = (id) => document.getElementById(id);
 // Theme toggle: default follows the OS; the button stamps data-theme to override.
@@ -384,12 +385,31 @@ function renderDeployments(document, $, data, io) {
     });
     subnav.append(b);
   }
-  box.append(subnav, ...TABS.map(([id]) => panels[id]));
+  // Above the tabs so a section that could not be built is seen from every tab.
+  const alertBox = el("div", "section-alert");
+  alertBox.id = "section-alert";
+  alertBox.hidden = true;
+  box.append(alertBox, subnav, ...TABS.map(([id]) => panels[id]));
 
   // Where the section renderers append. Reassigned between groups rather than
   // threaded through every renderer as an argument, so a section moves tab by
   // moving one line instead of changing a signature.
   let sink = panels.safe;
+  // Every section the page renders in place of data goes through here, so none can fail quietly.
+  let failures = 0;
+  const sectionFailed = (cls, text, panel = sink) => {
+    const tab = panel.dataset.tab;
+    // An own-verify banner's glyph and weight hang off its message span.
+    const verify = cls.split(/\s+/).includes("own-verify");
+    const n = verify ? el("div", cls) : el("div", cls, text);
+    if (verify) n.append(el("span", "own-verify-msg", text));
+    n.id = `failed-${tab}-${++failures}`;
+    return globalThis.sectionFailed(n, `${TABS.find(([t]) => t === tab)[1]} — ${text}`, {
+      href: `#${tab}`,
+      open: () => show(tab),
+      alertBox,
+    });
+  };
   // On-chain health of a pinned suite: each contract deployed at its pinned
   // address with the live runtime code AND keccak codehash both matching.
   const renderHealth = (health) => {
@@ -451,8 +471,7 @@ function renderDeployments(document, $, data, io) {
     if (b.unavailable || !Array.isArray(b.beacons) || b.beacons.length === 0) {
       sink.append(el("h2", null, `Beacons — ${b.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `Beacon data unavailable — ${b.reason ?? "the scan produced no beacons for this chain"}${b.rpcHost ? ` (via ${b.rpcHost})` : ""}.`,
         ),
@@ -547,8 +566,7 @@ function renderDeployments(document, $, data, io) {
     if (f.unavailable || !Array.isArray(f.rows) || f.rows.length === 0) {
       sink.append(el("h2", null, `${title} — ${f.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `${title} data unavailable — ${f.reason ?? "the scan produced no rows for this chain"}${f.rpcHost ? ` (via ${f.rpcHost})` : ""}.`,
         ),
@@ -628,8 +646,7 @@ function renderDeployments(document, $, data, io) {
     if (f.unavailable || !Array.isArray(f.rows) || f.rows.length === 0) {
       sink.append(el("h2", null, `Explorer verification — ${f.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `Explorer verification unavailable — ${f.reason ?? "the scan produced no contracts for this chain"}.`,
         ),
@@ -703,7 +720,7 @@ function renderDeployments(document, $, data, io) {
       sink.append(sub);
       if (r.unavailable) {
         sink.append(
-          el("div", "own-verify own-verify-drift", `Registry reconciliation unavailable — ${r.reason}.`),
+          sectionFailed("own-verify own-verify-drift", `Registry reconciliation unavailable — ${r.reason}.`),
         );
         continue;
       }
@@ -748,7 +765,7 @@ function renderDeployments(document, $, data, io) {
     for (const r of Array.isArray(f) ? f : f ? [f] : []) {
       sink.append(el("h2", null, `Listing facts — ${r.network ?? "all chains"}`));
       if (r.unavailable) {
-        sink.append(el("div", "own-verify own-verify-drift", `Listing check unavailable — ${r.reason}.`));
+        sink.append(sectionFailed("own-verify own-verify-drift", `Listing check unavailable — ${r.reason}.`));
         continue;
       }
       const rows = Array.isArray(r.rows) ? r.rows : [];
@@ -780,8 +797,7 @@ function renderDeployments(document, $, data, io) {
     if (f.unavailable || !Array.isArray(f.facts) || f.facts.length === 0) {
       sink.append(el("h2", null, `Safe — ${f.network ?? "all chains"}`));
       sink.append(
-        el(
-          "div",
+        sectionFailed(
           "own-sub",
           `Safe data unavailable — ${f.reason ?? "the scan produced no Safe facts for this chain"}${f.rpcHost ? ` (via ${f.rpcHost})` : ""}.`,
         ),
@@ -910,7 +926,7 @@ function renderDeployments(document, $, data, io) {
       const why = v && typeof v.error === "string" && v.error
         ? v.error
         : "the scan read no receipt vaults";
-      sink.append(vaultBanner("error", `Receipt vaults unavailable — ${why}.`));
+      sink.append(sectionFailed("own-verify own-verify-error", `Receipt vaults unavailable — ${why}.`));
       return;
     }
     const sub = el("div", "own-sub");
@@ -1155,8 +1171,9 @@ function renderDeployments(document, $, data, io) {
             ? " (no RPC endpoint configured for this chain)"
             : " (the on-chain read did not answer)"
         }; unread, not revoked.`;
-      const b = el("div", `own-verify own-verify-${cls}`);
-      b.append(el("span", "own-verify-msg", msg));
+      const unread = !["live", "partial", "unprovisioned"].includes(st);
+      const b = unread ? sectionFailed(`own-verify own-verify-${cls}`, msg) : el("div", `own-verify own-verify-${cls}`);
+      if (!unread) b.append(el("span", "own-verify-msg", msg));
       if (c.target) {
         const src = el("span", "own-verify-src");
         src.append(`${contract} `);
@@ -1875,7 +1892,7 @@ function renderDeployments(document, $, data, io) {
     box.append(addrNode("own-addr", address, chain));
     return box;
   };
-  const rbacBanner = (n, endpoint, published) => {
+  const rbacBanner = (n, endpoint, published, panel) => {
     const at = typeof n.indexedBlock === "number" ? n.indexedBlock : null;
     const atText = at === null ? "" : `block ${at} (${utc(n.indexedTimestamp)})`;
     const age = typeof n.ageSeconds === "number" ? ago(n.ageSeconds) : "of unknown age";
@@ -1919,8 +1936,10 @@ function renderDeployments(document, $, data, io) {
         cls = "down";
         msg = `Unrecognised index state "${String(n.state)}" — nothing is shown for it.`;
     }
-    const b = el("div", `own-verify own-verify-${cls}`);
-    b.append(el("span", "own-verify-msg", msg));
+    const b = ["loading", "synced", "syncing", "indexing-errors"].includes(n.state)
+      ? el("div", `own-verify own-verify-${cls}`)
+      : sectionFailed(`own-verify own-verify-${cls}`, msg, panel);
+    if (!b.firstChild) b.append(el("span", "own-verify-msg", msg));
     if (typeof endpoint === "string") b.append(el("span", "own-verify-src", endpoint));
     return b;
   };
@@ -1980,10 +1999,11 @@ function renderDeployments(document, $, data, io) {
   // Who can execute a ready operation, from the timelock's EXECUTOR_ROLE
   // holders (`null`: the role read failed, so it is not known).
   const tlExecutors = (ex, chain, pins) => {
-    const line = el("span", "own-verify-src tl-exec");
     if (!ex) {
-      line.append("executor unknown — the role read failed, so who can execute it is not known");
-    } else if (ex.open) {
+      return sectionFailed("own-verify-src tl-exec", "executor unknown — the role read failed, so who can execute it is not known", panels.rbac);
+    }
+    const line = el("span", "own-verify-src tl-exec");
+    if (ex.open) {
       line.append("anyone can execute it (EXECUTOR_ROLE is open); only a cancel stops it");
     } else if (ex.holders.length === 0) {
       line.append("no address holds EXECUTOR_ROLE — nobody can execute it until one is granted");
@@ -2122,15 +2142,13 @@ function renderDeployments(document, $, data, io) {
       return;
     }
     if (t.state !== "ok") {
-      const b = el("div", "own-verify own-verify-drift tl-error");
-      b.append(
-        el(
-          "span",
-          "own-verify-msg",
+      sec.append(
+        sectionFailed(
+          "own-verify own-verify-drift tl-error",
           `Timelock operations unreadable — ${t.detail || "no detail"}. None are shown, which is not the same as none pending.`,
+          panels.rbac,
         ),
       );
-      sec.append(b);
       slot.append(sec);
       return;
     }
@@ -2265,7 +2283,7 @@ function renderDeployments(document, $, data, io) {
   };
   const notExpected = (check, contract, roleId, account) =>
     check.state === "checked" && check.unexpected.has(pairKey(contract, roleId, account));
-  const idealLine = (check) => {
+  const idealLine = (check, panel) => {
     const line = (cls, text) => el("div", `own-note rbac-ideal${cls ? " " + cls : ""}`, `Ideal roles: ${text}`);
     switch (check.state) {
       case "loading":
@@ -2273,7 +2291,7 @@ function renderDeployments(document, $, data, io) {
       case "reading":
         return line("", "waiting for the index…");
       case "unavailable":
-        return line("", "not checked — ideal-roles.json could not be read.");
+        return sectionFailed("own-note rbac-ideal", "Ideal roles: not checked — ideal-roles.json could not be read.", panel);
       case "undeclared":
         return line("rbac-ideal-gap", "not checked — ideal-roles.json declares nothing for this network.");
       case "unread":
@@ -2292,7 +2310,7 @@ function renderDeployments(document, $, data, io) {
   };
   // One network's banner and, where the read is whole, its contracts.
   const rbacBody = (slot, n, chain, endpoint, published, pins, check) => {
-    slot.replaceChildren(rbacBanner(n, endpoint, published), idealLine(check));
+    slot.replaceChildren(rbacBanner(n, endpoint, published, panels.rbac), idealLine(check, panels.rbac));
     if (n.timelock) tlSection(slot, n.timelock, chain, pins);
     if (!Array.isArray(n.contracts)) return;
     if (n.contracts.length === 0) {
@@ -2463,7 +2481,8 @@ function renderDeployments(document, $, data, io) {
       const [cls, label, detail] = heldState(n.res);
       const row = el("div", "own-row");
       const about = el("div");
-      about.append(el("div", "own-note", detail), idealLine(n.check));
+      const note = label === "not read" ? sectionFailed("own-note", `${n.title}: ${detail}`, panels.held) : el("div", "own-note", detail);
+      about.append(note, idealLine(n.check, panels.held));
       row.append(el("div", "own-role", n.title), about, el("span", `own-chip own-chip-${cls}`, label));
       status.append(row);
     }
@@ -2472,11 +2491,9 @@ function renderDeployments(document, $, data, io) {
     if (!whole.length) {
       const reading = nets.some((n) => !n.res || n.res.state === "loading");
       slot.append(
-        el(
-          "div",
-          "rbac-empty",
-          reading ? "Reading the indexes…" : "No index could be read. No holdings are shown, which is not the same as none held.",
-        ),
+        reading
+          ? el("div", "rbac-empty", "Reading the indexes…")
+          : sectionFailed("rbac-empty", "No index could be read. No holdings are shown, which is not the same as none held.", panels.held),
       );
       return;
     }
@@ -2555,8 +2572,8 @@ function renderDeployments(document, $, data, io) {
     sink.append(el("h2", null, "Role changes — every grant and revoke, per network"));
     heldBox.append(el("h2", null, "Roles held — current roles, per address"));
     const off = (why) => {
-      sink.append(el("div", "rbac-empty", `Role history unavailable — ${why}.`));
-      heldBox.append(el("div", "rbac-empty", `Roles held unavailable — ${why}.`));
+      sink.append(sectionFailed("rbac-empty", `Role history unavailable — ${why}.`));
+      heldBox.append(sectionFailed("rbac-empty", `Roles held unavailable — ${why}.`, panels.held));
       return Promise.resolve();
     };
     if (!r || typeof r !== "object") return off("this scan carries no RBAC subgraph location");
@@ -2575,7 +2592,9 @@ function renderDeployments(document, $, data, io) {
         "changes. Addresses with a role to grant or one not expected first, then unrecognised holders, then pinned addresses that hold a role, then pinned addresses that hold none.",
     );
     heldBox.append(heldSub);
-    const nets = Array.isArray(r.networks) ? r.networks : [];
+    if (!Array.isArray(r.networks)) return off("the scan's subgraph location carries no network list");
+    const nets = r.networks;
+    // The scan read networks.json and it has no keys: nothing to read, not a failed read.
     if (nets.length === 0) {
       sink.append(el("div", "rbac-empty", "The subgraph declares no networks."));
       heldBox.append(el("div", "rbac-empty", "The subgraph declares no networks."));
@@ -2617,15 +2636,15 @@ function renderDeployments(document, $, data, io) {
     heldBox.append(...namesNotes());
     const repoName = `${r.org}/${r.repo}`;
     let ideal = null;
-    const idealNotes = () => {
+    const idealNotes = (panel) => {
       if (!ideal) return [el("div", "own-sub", `Reading ${repoName}'s ideal-roles.json…`)];
       if (!ideal.byNetwork) {
         return [
-          el(
-            "div",
+          sectionFailed(
             "own-sub rbac-ideal-gap",
             `Discrepancies unknown — ${repoName}'s ideal-roles.json could not be read: ${ideal.unavailable}. ` +
               "None is marked, which is not the same as none.",
+            panel,
           ),
         ];
       }
@@ -2645,11 +2664,13 @@ function renderDeployments(document, $, data, io) {
         el("div", "own-sub rbac-ideal-gap", `Not checked: ideal-roles.json declares ${stray.join(", ")}, which the subgraph does not index.`),
       ];
     };
-    const idealBoxes = [el("div"), el("div")];
-    sink.append(idealBoxes[0]);
-    heldBox.append(idealBoxes[1]);
+    const idealBoxes = [
+      [el("div"), sink],
+      [el("div"), heldBox],
+    ];
+    for (const [box, panel] of idealBoxes) panel.append(box);
     const showIdeal = () => {
-      for (const box of idealBoxes) box.replaceChildren(...idealNotes());
+      for (const [box, panel] of idealBoxes) box.replaceChildren(...idealNotes(panel));
     };
     showIdeal();
     const heldSlot = el("div", "rbac-held-body");
@@ -2963,7 +2984,7 @@ function renderDeployments(document, $, data, io) {
   };
   const regBody = (slot, n, chain, endpoint, published, pins, base) => {
     const labels = { ...base, ...(n && n.preimages) };
-    slot.replaceChildren(rbacBanner(n, endpoint, published));
+    slot.replaceChildren(rbacBanner(n, endpoint, published, panels.registry));
     if (n.absent) {
       slot.append(el("div", "rbac-empty", "This version of the index does not read the registries; nothing is shown for them."));
       return;
@@ -3070,7 +3091,9 @@ function renderDeployments(document, $, data, io) {
     );
     const anyDelegate = live.length > 0;
     if (anyDelegate && !n.recognition.checked) {
-      slot.append(el("div", "own-note rbac-ideal-gap", `Delegate recognition was not checked on this network — ${n.recognition.why}.`));
+      slot.append(
+        sectionFailed("own-note rbac-ideal-gap", `Delegate recognition was not checked on this network — ${n.recognition.why}.`, panels.registry),
+      );
     } else if (anyDelegate && n.recognition.count === 0) {
       slot.append(
         el("div", "own-note rbac-ideal-gap", "The RBAC index holds no token-owner Safe or governance timelock on this network, so no delegate is recognised."),
@@ -3209,7 +3232,7 @@ function renderDeployments(document, $, data, io) {
   const renderRegistry = (r, migrations, rbac) => {
     sink.append(el("h2", null, "Root registry — delegations and config changes, per network"));
     const off = (why) => {
-      sink.append(el("div", "rbac-empty", `Registry history unavailable — ${why}.`));
+      sink.append(sectionFailed("rbac-empty", `Registry history unavailable — ${why}.`));
       return Promise.resolve();
     };
     if (!r || typeof r !== "object") return off("this scan carries no subgraph location");
@@ -3232,8 +3255,12 @@ function renderDeployments(document, $, data, io) {
       if (typeof m.endpoint !== "string" || !m.endpoint.startsWith("https://")) return { why: "the scan gave no https endpoint for the RBAC index" };
       return { endpoint: m.endpoint };
     };
-    const nets = Array.isArray(r.networks) ? r.networks : [];
-    if (nets.length === 0) return off("the subgraph declares no networks");
+    if (!Array.isArray(r.networks)) return off("the scan's subgraph location carries no network list");
+    const nets = r.networks;
+    if (nets.length === 0) {
+      sink.append(el("div", "rbac-empty", "The subgraph declares no networks."));
+      return Promise.resolve();
+    }
     const labels = {};
     const g = migrations && typeof migrations === "object" ? migrations.genesis : null;
     const genesis = typeof g === "string" && /^0x[0-9a-fA-F]{64}$/.test(g) ? g.toLowerCase() : null;
@@ -3302,7 +3329,7 @@ function renderDeployments(document, $, data, io) {
     if (!v || typeof v !== "object" || !Array.isArray(v.networks) || v.networks.length === 0) {
       const why =
         v && typeof v.unavailable === "string" ? v.unavailable : "the scan produced no migration data";
-      sink.append(el("div", "mig-empty", `Migrations unavailable — ${why}.`));
+      sink.append(sectionFailed("mig-empty", `Migrations unavailable — ${why}.`));
       return;
     }
     const str = (s) => (typeof s === "string" && s ? s : null);
@@ -3452,8 +3479,8 @@ function renderDeployments(document, $, data, io) {
   sink.append(el("h2", null, "Known owners"));
   if (!owners || !Array.isArray(owners.groups) || owners.groups.length === 0) {
     const why = owners?.unavailable === true ? owners.reason : "the scan produced no owner groups";
-    sink.append(el("div", "empty", `Owner data unavailable — ${why}.`));
-    panels.historical.append(el("div", "empty", `Owner data unavailable — ${why}.`));
+    sink.append(sectionFailed("empty", `Owner data unavailable — ${why}.`));
+    panels.historical.append(sectionFailed("empty", `Owner data unavailable — ${why}.`, panels.historical));
     // The grant map is parsed independently of the owner constants, so it can
     // still be readable when they are not — and it is the half of this page
     // that says who can move value.
@@ -3544,7 +3571,7 @@ async function load() {
     if (!r.ok) throw new Error(r.status);
     data = await r.json();
   } catch (e) {
-    $("meta").textContent = "could not load health.json";
+    globalThis.sectionFailed($("meta"), "could not load health.json").textContent = "could not load health.json";
     $("deployments").textContent = "";
     return;
   }
