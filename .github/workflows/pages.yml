@@ -20,8 +20,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    # On a scan completion, only deploy if the scan succeeded (a failed scan
-    # leaves health.json unchanged); push and manual dispatch always deploy.
+    # Every successful scan tick, not-due ones included, redeploys main, so a failed deploy is retried next tick.
     if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
     environment:
       name: github-pages
