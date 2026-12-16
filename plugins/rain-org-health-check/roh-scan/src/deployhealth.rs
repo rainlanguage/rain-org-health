@@ -1954,6 +1954,7 @@ mod tests {
             orchestrator_instance_beacon: v(11),
             authoriser_codehash: v(12),
             eu_authoriser_codehash: v(13),
+            beacon_binding_values: Vec::new(),
         };
         let pinned = |j: usize| Some(want[j].3.to_lowercase());
         let statuses = |rows: &[serde_json::Value]| {
