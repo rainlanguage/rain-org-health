@@ -334,6 +334,8 @@ pub struct InfraLive {
     pub orchestrator_instance_beacon: Option<String>,
     pub authoriser_codehash: Option<String>,
     pub eu_authoriser_codehash: Option<String>,
+    /// Each binding's live `getV5` value, in `ExpectedChain.beacon_bindings` order.
+    pub beacon_binding_values: Vec<Option<String>>,
 }
 
 /// Every infra row `c` pins, against `live`.
@@ -423,6 +425,16 @@ pub fn infra_rows(c: &ExpectedChain, live: InfraLive) -> Vec<serde_json::Value> 
             live.eu_authoriser_codehash,
         ),
     ]);
+    let mut binding_values = live.beacon_binding_values.into_iter();
+    for b in &c.beacon_bindings {
+        rows.push(infra_row(
+            &format!("beaconBinding {}", b.name),
+            "value",
+            Some(&b.registry),
+            Some(&b.value),
+            binding_values.next().flatten(),
+        ));
+    }
     rows
 }
 

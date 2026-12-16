@@ -21,6 +21,7 @@ sol! {
     function authorizer() external view returns (address);
     function appliedV5(address writer, bytes32 namespace, bytes32 migration) external view returns (uint256);
     function headV5(address writer, bytes32 namespace) external view returns (bytes32);
+    function getV5(address authority, bytes32 name) external view returns (bytes memory, uint256, bytes32);
     function isCertificationExpired() external view returns (bool);
     function getMinDelay() external view returns (uint256);
     function receipt() external view returns (address);
@@ -217,6 +218,30 @@ pub fn head_v5_calldata(writer: &str, namespace: &str) -> Option<String> {
         }
         .abi_encode(),
     ))
+}
+
+/// `None` unless `authority` is an address and `name` is 32-byte hex.
+pub fn get_v5_calldata(authority: &str, name: &str) -> Option<String> {
+    Some(to_hex(
+        getV5Call {
+            authority: authority.parse().ok()?,
+            name: name.parse().ok()?,
+        }
+        .abi_encode(),
+    ))
+}
+
+/// The value a `getV5` return binds, as an address when it is one ABI-encoded
+/// address word, else as raw hex.
+pub fn decode_get_v5_value(result_hex: &str) -> Option<String> {
+    let bytes = result_bytes(result_hex)?;
+    let value = getV5Call::abi_decode_returns(&bytes, false).ok()?._0;
+    match value.len() {
+        32 if value[..12].iter().all(|b| *b == 0) => {
+            Some(Address::from_slice(&value[12..]).to_checksum(None))
+        }
+        _ => Some(format!("0x{}", hex::encode(&value))),
+    }
 }
 
 /// Decode a `string` return (`name()` / `symbol()`).

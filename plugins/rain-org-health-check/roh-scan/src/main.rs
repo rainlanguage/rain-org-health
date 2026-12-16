@@ -3372,6 +3372,15 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
                     .and_then(|h| rpc::decode_address(&h)),
                     authoriser_codehash: codehash(&c.authoriser.address),
                     eu_authoriser_codehash: codehash(&c.eu_authoriser.address),
+                    beacon_binding_values: c
+                        .beacon_bindings
+                        .iter()
+                        .map(|b| {
+                            rpc::get_v5_calldata(&b.authority, &b.name)
+                                .and_then(|data| eth_call(s, &b.registry, &data))
+                                .and_then(|h| rpc::decode_get_v5_value(&h))
+                        })
+                        .collect(),
                 };
                 deployhealth::build_infra(
                     deploy_org,

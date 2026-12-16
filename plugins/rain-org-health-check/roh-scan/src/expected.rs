@@ -145,6 +145,17 @@ pub struct ExpectedChain {
     pub qsep: Option<ExpectedQsep>,
     /// In file order.
     pub tokens: Vec<ExpectedToken>,
+    /// In file order; empty when the file predates them.
+    pub beacon_bindings: Vec<ExpectedBeaconBinding>,
+}
+
+/// One ConfigRegistry binding a new token's `initialize` reads.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ExpectedBeaconBinding {
+    pub registry: String,
+    pub authority: String,
+    pub name: String,
+    pub value: String,
 }
 
 /// tQSEP: outside the production token list, on the shared reference-network beacons.
@@ -567,6 +578,25 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                 authoriser: f.nonzero(&q["authoriser"], "qsep.authoriser")?,
             }),
         };
+        let beacon_bindings = match &c["beaconBindings"] {
+            serde_json::Value::Null => Vec::new(),
+            v => list(v, "beaconBindings")?
+                .iter()
+                .map(|b| {
+                    let name = b["name"]
+                        .as_str()
+                        .filter(|s| is_bytes32(s) && !is_zero(s))
+                        .map(str::to_string)
+                        .ok_or_else(|| f.bad("beaconBindings[].name"))?;
+                    Ok(ExpectedBeaconBinding {
+                        registry: f.nonzero(&b["registry"], "beaconBindings[].registry")?,
+                        authority: f.nonzero(&b["authority"], "beaconBindings[].authority")?,
+                        name,
+                        value: f.nonzero(&b["value"], "beaconBindings[].value")?,
+                    })
+                })
+                .collect::<Result<Vec<_>, ExpectedError>>()?,
+        };
         out.push(ExpectedChain {
             chain_id,
             network,
@@ -581,6 +611,7 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
             rename_migration,
             qsep,
             tokens,
+            beacon_bindings,
         });
     }
     out.sort_by_key(|c| (c.network != REFERENCE_NETWORK, c.chain_id));
