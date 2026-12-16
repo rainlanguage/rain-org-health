@@ -408,14 +408,16 @@ mod tests {
         let authority = "0x2222222222222222222222222222222222222222";
         let name = "0x3333333333333333333333333333333333333333333333333333333333333333";
         let data = get_v5_calldata(authority, name).unwrap();
-        let sel = &keccak256_hex(&format!("0x{}", hex::encode("getV5(address,bytes32)")))
-            .unwrap()[..10];
+        let sel =
+            &keccak256_hex(&format!("0x{}", hex::encode("getV5(address,bytes32)"))).unwrap()[..10];
         assert_eq!(&data[..10], sel);
         assert!(data.ends_with(&name[2..]));
         assert_eq!(get_v5_calldata("nope", name), None);
         assert_eq!(get_v5_calldata(authority, "0x12"), None);
 
-        let value: Address = "0x4444444444444444444444444444444444444444".parse().unwrap();
+        let value: Address = "0x4444444444444444444444444444444444444444"
+            .parse()
+            .unwrap();
         let ret = |v: Vec<u8>| {
             to_hex(getV5Call::abi_encode_returns(&(
                 alloy_primitives::Bytes::from(v),
@@ -442,10 +444,14 @@ mod tests {
             r#"{{"jsonrpc":"2.0","id":1,"error":{{"code":3,"message":"execution reverted","data":"0x{selector}{}"}}}}"#,
             "00".repeat(64)
         );
-        assert_eq!(get_v5_reply_value(unbound.as_bytes()).as_deref(), Some(UNBOUND));
+        assert_eq!(
+            get_v5_reply_value(unbound.as_bytes()).as_deref(),
+            Some(UNBOUND)
+        );
         let other = br#"{"jsonrpc":"2.0","id":1,"error":{"code":3,"message":"execution reverted","data":"0x08c379a0"}}"#;
         assert_eq!(get_v5_reply_value(other), None);
-        let bare = br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"execution reverted"}}"#;
+        let bare =
+            br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"execution reverted"}}"#;
         assert_eq!(get_v5_reply_value(bare), None);
         let mut word = vec![0u8; 12];
         word.extend_from_slice(&[0x44; 20]);
@@ -456,7 +462,9 @@ mod tests {
         )));
         let ok = format!(r#"{{"jsonrpc":"2.0","id":1,"result":"{result}"}}"#);
         assert_eq!(
-            get_v5_reply_value(ok.as_bytes()).map(|v| v.to_lowercase()).as_deref(),
+            get_v5_reply_value(ok.as_bytes())
+                .map(|v| v.to_lowercase())
+                .as_deref(),
             Some("0x4444444444444444444444444444444444444444")
         );
         assert_eq!(get_v5_reply_value(b"not json"), None);

@@ -3377,7 +3377,9 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
                         .iter()
                         .map(|b| {
                             rpc::get_v5_calldata(&b.authority, &b.name)
-                                .and_then(|data| curl_json(s, &eth_call_payload(&b.registry, &data)))
+                                .and_then(|data| {
+                                    curl_json(s, &eth_call_payload(&b.registry, &data))
+                                })
                                 .and_then(|body| rpc::get_v5_reply_value(&body))
                         })
                         .collect(),
