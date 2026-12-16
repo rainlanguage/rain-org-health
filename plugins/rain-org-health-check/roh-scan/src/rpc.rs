@@ -386,6 +386,38 @@ mod tests {
     }
 
     #[test]
+    fn get_v5_encodes_its_args_and_decodes_an_address_value() {
+        let authority = "0x2222222222222222222222222222222222222222";
+        let name = "0x3333333333333333333333333333333333333333333333333333333333333333";
+        let data = get_v5_calldata(authority, name).unwrap();
+        let sel = &keccak256_hex(&format!("0x{}", hex::encode("getV5(address,bytes32)")))
+            .unwrap()[..10];
+        assert_eq!(&data[..10], sel);
+        assert!(data.ends_with(&name[2..]));
+        assert_eq!(get_v5_calldata("nope", name), None);
+        assert_eq!(get_v5_calldata(authority, "0x12"), None);
+
+        let value: Address = "0x4444444444444444444444444444444444444444".parse().unwrap();
+        let ret = |v: Vec<u8>| {
+            to_hex(getV5Call::abi_encode_returns(&(
+                alloy_primitives::Bytes::from(v),
+                U256::from(1u64),
+                FixedBytes::<32>::ZERO,
+            )))
+        };
+        let mut word = vec![0u8; 12];
+        word.extend_from_slice(value.as_slice());
+        assert_eq!(
+            decode_get_v5_value(&ret(word)).unwrap().to_lowercase(),
+            "0x4444444444444444444444444444444444444444"
+        );
+        assert_eq!(decode_get_v5_value(&ret(vec![0xab])).unwrap(), "0xab");
+        let mut dirty = vec![1u8; 12];
+        dirty.extend_from_slice(value.as_slice());
+        assert!(decode_get_v5_value(&ret(dirty)).unwrap().len() == 66);
+    }
+
+    #[test]
     fn keccak256_of_empty_is_the_known_vector() {
         assert_eq!(
             keccak256_hex("0x").unwrap(),

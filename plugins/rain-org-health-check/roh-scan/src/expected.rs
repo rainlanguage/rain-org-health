@@ -1058,6 +1058,61 @@ mod tests {
         }
     }
 
+    const BINDING_REGISTRY: &str = "0x1111111111111111111111111111111111111111";
+    const BINDING_AUTHORITY: &str = "0x2222222222222222222222222222222222222222";
+    const BINDING_NAME: &str =
+        "0x3333333333333333333333333333333333333333333333333333333333333333";
+    const BINDING_VALUE: &str = "0x4444444444444444444444444444444444444444";
+
+    fn binding() -> Value {
+        json!({
+            "registry": BINDING_REGISTRY,
+            "authority": BINDING_AUTHORITY,
+            "name": BINDING_NAME,
+            "value": BINDING_VALUE,
+        })
+    }
+
+    #[test]
+    fn parses_beacon_bindings_and_an_absent_list_is_empty() {
+        let got = parse(&with("/chains/8453/beaconBindings", json!([binding()])).to_string())
+            .unwrap();
+        assert_eq!(
+            got[0].beacon_bindings,
+            [ExpectedBeaconBinding {
+                registry: BINDING_REGISTRY.into(),
+                authority: BINDING_AUTHORITY.into(),
+                name: BINDING_NAME.into(),
+                value: BINDING_VALUE.into(),
+            }]
+        );
+        assert!(got[1].beacon_bindings.is_empty());
+        let old = parse(&good().to_string()).unwrap();
+        assert!(old.iter().all(|c| c.beacon_bindings.is_empty()));
+    }
+
+    #[test]
+    fn rejects_a_malformed_beacon_binding_by_name() {
+        let at = |field: &str, v: Value| {
+            let mut b = binding();
+            b[field] = v;
+            malformed(&with("/chains/8453/beaconBindings", json!([b])))
+        };
+        let zero_addr = json!("0x0000000000000000000000000000000000000000");
+        let zero_word =
+            json!("0x0000000000000000000000000000000000000000000000000000000000000000");
+        assert_eq!(at("registry", zero_addr.clone()), "beaconBindings[].registry");
+        assert_eq!(at("authority", zero_addr.clone()), "beaconBindings[].authority");
+        assert_eq!(at("value", zero_addr), "beaconBindings[].value");
+        assert_eq!(at("name", zero_word), "beaconBindings[].name");
+        assert_eq!(at("name", json!(BINDING_VALUE)), "beaconBindings[].name");
+        assert_eq!(at("value", Value::Null), "beaconBindings[].value");
+        assert_eq!(
+            malformed(&with("/chains/8453/beaconBindings", json!({}))),
+            "beaconBindings"
+        );
+    }
+
     #[test]
     fn parses_every_expectation_base_first() {
         let got = parse(&good().to_string()).unwrap();
