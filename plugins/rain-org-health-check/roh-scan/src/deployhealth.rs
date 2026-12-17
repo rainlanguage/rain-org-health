@@ -1825,12 +1825,7 @@ mod tests {
         );
         let bound: Vec<_> = rows
             .iter()
-            .filter(|r| {
-                r["component"]
-                    .as_str()
-                    .unwrap()
-                    .ends_with(" binding")
-            })
+            .filter(|r| r["component"].as_str().unwrap().ends_with(" binding"))
             .collect();
         assert_eq!(bound.len(), 2);
         assert_eq!(bound[0]["component"], "st0x.receipt-beacon.v1 binding");
@@ -1846,18 +1841,12 @@ mod tests {
         let unread = infra_rows(&c, InfraLive::default());
         assert!(unread
             .iter()
-            .filter(|r| r["component"]
-                .as_str()
-                .unwrap()
-                .ends_with(" binding"))
+            .filter(|r| r["component"].as_str().unwrap().ends_with(" binding"))
             .all(|r| r["status"] == "unknown"));
         c.beacon_bindings.clear();
         assert!(!infra_rows(&c, InfraLive::default())
             .iter()
-            .any(|r| r["component"]
-                .as_str()
-                .unwrap()
-                .ends_with(" binding")));
+            .any(|r| r["component"].as_str().unwrap().ends_with(" binding")));
     }
 
     /// A row is healthy only on a case-insensitive match to a pin; no pin or no
