@@ -334,6 +334,8 @@ pub struct InfraLive {
     pub orchestrator_instance_beacon: Option<String>,
     pub authoriser_codehash: Option<String>,
     pub eu_authoriser_codehash: Option<String>,
+    /// Each binding's live `getV5` value, in `ExpectedChain.beacon_bindings` order.
+    pub beacon_binding_values: Vec<Option<String>>,
 }
 
 /// Every infra row `c` pins, against `live`.
@@ -423,6 +425,16 @@ pub fn infra_rows(c: &ExpectedChain, live: InfraLive) -> Vec<serde_json::Value> 
             live.eu_authoriser_codehash,
         ),
     ]);
+    let mut binding_values = live.beacon_binding_values.into_iter();
+    for b in &c.beacon_bindings {
+        rows.push(infra_row(
+            &format!("{} binding", b.label),
+            "value",
+            Some(&b.registry),
+            Some(&b.value),
+            binding_values.next().flatten(),
+        ));
+    }
     rows
 }
 
@@ -1782,6 +1794,61 @@ mod tests {
         assert_eq!(pin("euAuthoriser"), c.eu_authoriser.codehash.as_str());
     }
 
+    /// Each binding is one row labelled by its label, checked against its own read.
+    #[test]
+    fn beacon_binding_rows_check_each_live_value() {
+        let mut c = base();
+        let b = |name: &str, label: &str, value: &str| crate::expected::ExpectedBeaconBinding {
+            registry: "0x1111111111111111111111111111111111111111".into(),
+            authority: "0x2222222222222222222222222222222222222222".into(),
+            name: name.into(),
+            label: label.into(),
+            value: value.into(),
+        };
+        let n1 = "0x3333333333333333333333333333333333333333333333333333333333333333";
+        let n2 = "0x5555555555555555555555555555555555555555555555555555555555555555";
+        let v1 = "0x4444444444444444444444444444444444444444";
+        let v2 = "0x6666666666666666666666666666666666666666";
+        c.beacon_bindings = vec![
+            b(n1, "st0x.receipt-beacon.v1", v1),
+            b(n2, "st0x.vault-beacon.v1", v2),
+        ];
+        let rows = infra_rows(
+            &c,
+            InfraLive {
+                beacon_binding_values: vec![
+                    Some(v1.to_uppercase().replace("0X", "0x")),
+                    Some(v1.into()),
+                ],
+                ..InfraLive::default()
+            },
+        );
+        let bound: Vec<_> = rows
+            .iter()
+            .filter(|r| r["component"].as_str().unwrap().ends_with(" binding"))
+            .collect();
+        assert_eq!(bound.len(), 2);
+        assert_eq!(bound[0]["component"], "st0x.receipt-beacon.v1 binding");
+        assert_eq!(bound[0]["field"], "value");
+        assert_eq!(
+            bound[0]["address"],
+            "0x1111111111111111111111111111111111111111"
+        );
+        assert_eq!(bound[0]["expected"], v1);
+        assert_eq!(bound[0]["status"], "healthy");
+        assert_eq!(bound[1]["component"], "st0x.vault-beacon.v1 binding");
+        assert_eq!(bound[1]["status"], "drift");
+        let unread = infra_rows(&c, InfraLive::default());
+        assert!(unread
+            .iter()
+            .filter(|r| r["component"].as_str().unwrap().ends_with(" binding"))
+            .all(|r| r["status"] == "unknown"));
+        c.beacon_bindings.clear();
+        assert!(!infra_rows(&c, InfraLive::default())
+            .iter()
+            .any(|r| r["component"].as_str().unwrap().ends_with(" binding")));
+    }
+
     /// A row is healthy only on a case-insensitive match to a pin; no pin or no
     /// live read is unknown, never healthy.
     #[test]
@@ -1897,6 +1964,7 @@ mod tests {
             orchestrator_instance_beacon: v(11),
             authoriser_codehash: v(12),
             eu_authoriser_codehash: v(13),
+            beacon_binding_values: Vec::new(),
         };
         let pinned = |j: usize| Some(want[j].3.to_lowercase());
         let statuses = |rows: &[serde_json::Value]| {

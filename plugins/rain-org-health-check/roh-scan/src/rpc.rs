@@ -5,7 +5,7 @@
 //! and is unit-tested against known encodings.
 
 use alloy_primitives::{hex, keccak256, Address, FixedBytes, U256};
-use alloy_sol_types::{sol, SolCall};
+use alloy_sol_types::{sol, SolCall, SolError};
 
 sol! {
     function hasRole(bytes32 role, address account) external view returns (bool);
@@ -21,6 +21,8 @@ sol! {
     function authorizer() external view returns (address);
     function appliedV5(address writer, bytes32 namespace, bytes32 migration) external view returns (uint256);
     function headV5(address writer, bytes32 namespace) external view returns (bytes32);
+    function getV5(address authority, bytes32 name) external view returns (bytes memory, uint256, bytes32);
+    error NameNotRegistered(address authority, bytes32 name);
     function isCertificationExpired() external view returns (bool);
     function getMinDelay() external view returns (uint256);
     function receipt() external view returns (address);
@@ -219,6 +221,47 @@ pub fn head_v5_calldata(writer: &str, namespace: &str) -> Option<String> {
     ))
 }
 
+/// `None` unless `authority` is an address and `name` is 32-byte hex.
+pub fn get_v5_calldata(authority: &str, name: &str) -> Option<String> {
+    Some(to_hex(
+        getV5Call {
+            authority: authority.parse().ok()?,
+            name: name.parse().ok()?,
+        }
+        .abi_encode(),
+    ))
+}
+
+/// The value a `getV5` return binds, as an address when it is one ABI-encoded
+/// address word, else as raw hex.
+pub fn decode_get_v5_value(result_hex: &str) -> Option<String> {
+    let bytes = result_bytes(result_hex)?;
+    let value = getV5Call::abi_decode_returns(&bytes, false).ok()?._0;
+    match value.len() {
+        32 if value[..12].iter().all(|b| *b == 0) => {
+            Some(Address::from_slice(&value[12..]).to_checksum(None))
+        }
+        _ => Some(format!("0x{}", hex::encode(&value))),
+    }
+}
+
+/// The marker a `getV5` reply carries when it reverts `NameNotRegistered`: the name is unbound.
+pub const UNBOUND: &str = "unbound";
+
+/// A `getV5` JSON-RPC reply's value: the decoded value on a result, `UNBOUND` on a `NameNotRegistered`
+/// revert, `None` on anything else.
+pub fn get_v5_reply_value(body: &[u8]) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_slice(body).ok()?;
+    if let Some(result) = v.get("result").and_then(|r| r.as_str()) {
+        return decode_get_v5_value(result);
+    }
+    let data = v.get("error")?.get("data")?.as_str()?;
+    let selector = hex::encode(NameNotRegistered::SELECTOR);
+    data.strip_prefix("0x")
+        .filter(|d| d.len() >= 8 && d[..8].eq_ignore_ascii_case(&selector))
+        .map(|_| UNBOUND.to_string())
+}
+
 /// Decode a `string` return (`name()` / `symbol()`).
 pub fn decode_string(result_hex: &str) -> Option<String> {
     let bytes = result_bytes(result_hex)?;
@@ -358,6 +401,73 @@ mod tests {
     #[test]
     fn certification_expiry_selector_matches_its_signature() {
         assert_eq!(is_certification_expired_calldata(), "0xf5647943");
+    }
+
+    #[test]
+    fn get_v5_encodes_its_args_and_decodes_an_address_value() {
+        let authority = "0x2222222222222222222222222222222222222222";
+        let name = "0x3333333333333333333333333333333333333333333333333333333333333333";
+        let data = get_v5_calldata(authority, name).unwrap();
+        let sel =
+            &keccak256_hex(&format!("0x{}", hex::encode("getV5(address,bytes32)"))).unwrap()[..10];
+        assert_eq!(&data[..10], sel);
+        assert!(data.ends_with(&name[2..]));
+        assert_eq!(get_v5_calldata("nope", name), None);
+        assert_eq!(get_v5_calldata(authority, "0x12"), None);
+
+        let value: Address = "0x4444444444444444444444444444444444444444"
+            .parse()
+            .unwrap();
+        let ret = |v: Vec<u8>| {
+            to_hex(getV5Call::abi_encode_returns(&(
+                alloy_primitives::Bytes::from(v),
+                U256::from(1u64),
+                FixedBytes::<32>::ZERO,
+            )))
+        };
+        let mut word = vec![0u8; 12];
+        word.extend_from_slice(value.as_slice());
+        assert_eq!(
+            decode_get_v5_value(&ret(word)).unwrap().to_lowercase(),
+            "0x4444444444444444444444444444444444444444"
+        );
+        assert_eq!(decode_get_v5_value(&ret(vec![0xab])).unwrap(), "0xab");
+        let mut dirty = vec![1u8; 12];
+        dirty.extend_from_slice(value.as_slice());
+        assert!(decode_get_v5_value(&ret(dirty)).unwrap().len() == 66);
+    }
+
+    #[test]
+    fn get_v5_reply_marks_only_a_name_not_registered_revert_unbound() {
+        let selector = hex::encode(NameNotRegistered::SELECTOR);
+        let unbound = format!(
+            r#"{{"jsonrpc":"2.0","id":1,"error":{{"code":3,"message":"execution reverted","data":"0x{selector}{}"}}}}"#,
+            "00".repeat(64)
+        );
+        assert_eq!(
+            get_v5_reply_value(unbound.as_bytes()).as_deref(),
+            Some(UNBOUND)
+        );
+        let other = br#"{"jsonrpc":"2.0","id":1,"error":{"code":3,"message":"execution reverted","data":"0x08c379a0"}}"#;
+        assert_eq!(get_v5_reply_value(other), None);
+        let bare =
+            br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"execution reverted"}}"#;
+        assert_eq!(get_v5_reply_value(bare), None);
+        let mut word = vec![0u8; 12];
+        word.extend_from_slice(&[0x44; 20]);
+        let result = to_hex(getV5Call::abi_encode_returns(&(
+            alloy_primitives::Bytes::from(word),
+            U256::from(1u64),
+            FixedBytes::<32>::ZERO,
+        )));
+        let ok = format!(r#"{{"jsonrpc":"2.0","id":1,"result":"{result}"}}"#);
+        assert_eq!(
+            get_v5_reply_value(ok.as_bytes())
+                .map(|v| v.to_lowercase())
+                .as_deref(),
+            Some("0x4444444444444444444444444444444444444444")
+        );
+        assert_eq!(get_v5_reply_value(b"not json"), None);
     }
 
     #[test]
