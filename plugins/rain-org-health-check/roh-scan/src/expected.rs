@@ -155,6 +155,7 @@ pub struct ExpectedBeaconBinding {
     pub registry: String,
     pub authority: String,
     pub name: String,
+    pub label: String,
     pub value: String,
 }
 
@@ -588,10 +589,15 @@ pub fn parse(body: &str) -> Result<Vec<ExpectedChain>, ExpectedError> {
                         .filter(|s| is_bytes32(s) && !is_zero(s))
                         .map(str::to_string)
                         .ok_or_else(|| f.bad("beaconBindings[].name"))?;
+                    let label = b["label"]
+                        .as_str()
+                        .map(str::to_string)
+                        .ok_or_else(|| f.bad("beaconBindings[].label"))?;
                     Ok(ExpectedBeaconBinding {
                         registry: f.nonzero(&b["registry"], "beaconBindings[].registry")?,
                         authority: f.nonzero(&b["authority"], "beaconBindings[].authority")?,
                         name,
+                        label,
                         value: f.nonzero(&b["value"], "beaconBindings[].value")?,
                     })
                 })
@@ -1061,6 +1067,7 @@ mod tests {
     const BINDING_REGISTRY: &str = "0x1111111111111111111111111111111111111111";
     const BINDING_AUTHORITY: &str = "0x2222222222222222222222222222222222222222";
     const BINDING_NAME: &str = "0x3333333333333333333333333333333333333333333333333333333333333333";
+    const BINDING_LABEL: &str = "st0x.receipt-beacon.v1";
     const BINDING_VALUE: &str = "0x4444444444444444444444444444444444444444";
 
     fn with_bindings(v: Value) -> Value {
@@ -1074,6 +1081,7 @@ mod tests {
             "registry": BINDING_REGISTRY,
             "authority": BINDING_AUTHORITY,
             "name": BINDING_NAME,
+            "label": BINDING_LABEL,
             "value": BINDING_VALUE,
         })
     }
@@ -1087,6 +1095,7 @@ mod tests {
                 registry: BINDING_REGISTRY.into(),
                 authority: BINDING_AUTHORITY.into(),
                 name: BINDING_NAME.into(),
+                label: BINDING_LABEL.into(),
                 value: BINDING_VALUE.into(),
             }]
         );
@@ -1116,6 +1125,7 @@ mod tests {
         assert_eq!(at("name", zero_word), "beaconBindings[].name");
         assert_eq!(at("name", json!(BINDING_VALUE)), "beaconBindings[].name");
         assert_eq!(at("value", Value::Null), "beaconBindings[].value");
+        assert_eq!(at("label", Value::Null), "beaconBindings[].label");
         assert_eq!(malformed(&with_bindings(json!({}))), "beaconBindings");
     }
 
