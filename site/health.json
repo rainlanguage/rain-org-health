@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-18T20:39:50Z",
+  "generatedAt": "2026-12-19T00:35:08Z",
   "auditGraph": {
     "nodes": [
       {
@@ -2755,11 +2755,11 @@
         "target": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
         "safe": "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329",
         "rpcHost": "ethereum-rpc.publicnode.com",
-        "granted": 4,
+        "granted": 3,
         "missing": 0,
-        "unknown": 0,
+        "unknown": 1,
         "total": 4,
-        "state": "live",
+        "state": "partial",
         "safeKept": []
       },
       {
@@ -2831,7 +2831,7 @@
               {
                 "network": "ethereum",
                 "address": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
-                "status": "granted",
+                "status": "unknown",
                 "safeHolds": false
               },
               {
@@ -3098,41 +3098,41 @@
           },
           {
             "vault": "0xfbde45df60249203b12148452fc77c3b5f811eb2",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x3c0f093aa1ed511910279b2c8d56ef5c96f1a6cf",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0xc941c1506b7555ba8c506fb6c9b9cc259902d612",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x09ee803ba675052e10a54bfc8e18c0f67793056b",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x0acfea6833c4a3f41bf2fbd736aa9eea547d90ee",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
@@ -3378,81 +3378,81 @@
           },
           {
             "vault": "0x6c2b6ed57d4d9e93f3e4975fac70ee4b180f4eb9",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0xe9bc7ef69f123ca2bca1021d1be30224271a9217",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0xef935b17d5be5b7eca803158a845a08a7a9383f2",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0xeda4df511dea07b6529db2196998b30e03791d87",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x785bd77b8e92866f87e01416d1022d729975d529",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x22e99389f5ef6fa110317e2aec0a95d8aa39efd4",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0xda2e8d6e2a7d0a38a6b39a274d6911476062298b",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x6c5c451672e9d0cef8728cb511c01e5cdd096563",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x31f55e6dcf09e706ba10e4cbb455de0fbf932bca",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
           {
             "vault": "0x6ec2421d74f2af61b7ee7bccae25a3b6a7961aa0",
-            "owner": "0x48ba1371a78e6cc54157c63721756ab444510db3",
-            "label": "timelock",
-            "certificationExpired": false,
+            "owner": null,
+            "label": "unknown",
+            "certificationExpired": null,
             "pinned": true,
             "onChain": true
           },
@@ -4171,17 +4171,17 @@
         ],
         "counts": {
           "safe": 23,
-          "timelock": 65,
+          "timelock": 50,
           "other": 56,
-          "unknown": 0,
+          "unknown": 15,
           "unpinned": 0,
           "certificationExpired": 53,
-          "certificationUnknown": 0,
+          "certificationUnknown": 15,
           "notPinned": 85,
           "notOnChain": 0
         },
         "discoveredCount": 144,
-        "discoveredAtBlock": 72180556
+        "discoveredAtBlock": 72251184
       },
       {
         "network": "ethereum",
@@ -4738,7 +4738,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 67,
-        "discoveredAtBlock": 26659689
+        "discoveredAtBlock": 26660867
       },
       {
         "network": "bsc",
@@ -5607,7 +5607,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 106,
-        "discoveredAtBlock": 140130884
+        "discoveredAtBlock": 140162260
       },
       {
         "network": "hyperevm",
@@ -6148,7 +6148,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 54258813
+        "discoveredAtBlock": 54273174
       },
       {
         "network": "robinhood",
@@ -6689,7 +6689,7 @@
           "notOnChain": 0
         },
         "discoveredCount": 65,
-        "discoveredAtBlock": 141406802
+        "discoveredAtBlock": 141538446
       },
       {
         "network": "zerog",
@@ -32433,7 +32433,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 26659689,
+            "headBlock": 26660866,
             "head": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
           }
         ]
@@ -32872,7 +32872,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 140130867,
+            "headBlock": 140162250,
             "head": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
           }
         ]
@@ -33311,7 +33311,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 54258800,
+            "headBlock": 54273163,
             "head": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
           }
         ]
@@ -33750,7 +33750,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 141406807,
+            "headBlock": 141538304,
             "head": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
           }
         ]
@@ -34189,7 +34189,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 72180577,
+            "headBlock": 72251214,
             "head": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
           }
         ]
@@ -34628,7 +34628,7 @@
           {
             "writer": "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c",
             "namespace": "0xd9cec8396b568ba46ea521970e5edeac9163854e75287e989c213c3e9e84bda4",
-            "headBlock": 53389969,
+            "headBlock": 53401355,
             "head": "0x573b0c6005fc266ee78eaa9af8d9b776ed7aad133d29cce3edff54f4dbf18990"
           }
         ]
@@ -35273,7 +35273,7 @@
       "rpcHost": "ethereum-rpc.publicnode.com",
       "source": "expected-state.json",
       "total": 17,
-      "healthy": 12,
+      "healthy": 14,
       "rows": [
         {
           "component": "beaconSetDeployer",
@@ -35312,8 +35312,8 @@
           "field": "codehash",
           "address": "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613",
           "expected": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
-          "live": null,
-          "status": "unknown"
+          "live": "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
+          "status": "healthy"
         },
         {
           "component": "timelock",
@@ -35384,8 +35384,8 @@
           "field": "codehash",
           "address": "0x8Fc06579571A105C5a699FA11d95b9c73747f8eb",
           "expected": "0x2089950d3cc1112dd66a58adcfadeadc490b50053ac67be8bc676b4a2dcd1717",
-          "live": null,
-          "status": "unknown"
+          "live": "0x2089950d3cc1112dd66a58adcfadeadc490b50053ac67be8bc676b4a2dcd1717",
+          "status": "healthy"
         },
         {
           "component": "st0x.receipt-beacon.v1 binding",
@@ -92724,8 +92724,8 @@
       "source": "foundry.toml",
       "total": 247,
       "verified": 211,
-      "unverified": 31,
-      "unknown": 5,
+      "unverified": 30,
+      "unknown": 6,
       "rows": [
         {
           "address": "0x2191981Ca2477B745870cC307cbEB4cB2967ACe3",
@@ -92935,8 +92935,8 @@
             "zoltu stox-wrapped-token-vault@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x81D0ecD58346bf2d484E7774f55EABc1AA3F4bcc",
@@ -92982,9 +92982,9 @@
           "components": [
             "zoltu stox-wrapped-token-vault-beacon-set-deployer@0_1_1"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "StoxWrappedTokenVaultBeaconSetDeployer",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xd64246e6b25F745f005E6233e050C9B879E660Dc",
@@ -93047,9 +93047,9 @@
           "components": [
             "zoltu stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
           ],
-          "contractName": "OffchainAssetReceiptVaultPaymentMintAuthorizerV1",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
@@ -93157,8 +93157,8 @@
             "zoltu stox-attest-sub-parser@0_1_34"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0xEb4E43819AfaA15c03FbacDC9b9e72837B0E9D6E",
@@ -93167,8 +93167,8 @@
             "zoltu stox-attest-sub-parser@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xDC63CEaA85b2045A9d19102B6b1FFe619329d965",
@@ -93201,8 +93201,8 @@
             "zoltu stox-receipt-beacon@0_1_36"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0xBacd717cFe9f151Db06c758AbEABE84Ccb9ce7Db",
@@ -93210,8 +93210,8 @@
             "zoltu stox-receipt-vault-beacon@0_1_31"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa37CE60ca7568dc5F2d855704dd8A1f4430A5Bf5",
@@ -93241,8 +93241,8 @@
             "zoltu stox-orchestrator-beacon@0_1_34"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x48881DAf95Bd09436a1be67038Fd77f6a65716df",
@@ -93251,8 +93251,8 @@
             "zoltu stox-orchestrator-beacon@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
@@ -93281,18 +93281,18 @@
           "components": [
             "token tMSTR"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "BeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xFF05E1bD696900dc6A52CA35Ca61Bb1024eDa8e2",
           "components": [
             "token tMSTR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1c1fEF6f7b8e576219554b1d11c8aF29D00C0cEC",
@@ -95005,9 +95005,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 249,
-      "verified": 210,
-      "unverified": 28,
-      "unknown": 11,
+      "verified": 205,
+      "unverified": 26,
+      "unknown": 18,
       "rows": [
         {
           "address": "0xd64246e6b25F745f005E6233e050C9B879E660Dc",
@@ -95054,17 +95054,17 @@
             "orchestrator"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
           "components": [
             "timelock"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "TimelockController",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
@@ -95313,9 +95313,9 @@
           "components": [
             "zoltu stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "OffchainAssetReceiptVaultPaymentMintAuthorizerV1",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
@@ -95517,8 +95517,8 @@
             "zoltu stox-orchestrator-beacon@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
@@ -95547,18 +95547,18 @@
           "components": [
             "token tMSTR"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xd9fE7488B86D3aEaf457b181C744BD1A5a120833",
           "components": [
             "token tMSTR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xE3772C8695c2cf3dcAA2Dd29759f4Bb91a342763",
@@ -95619,9 +95619,9 @@
           "components": [
             "token tCOIN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x484AaA9e6542774026b24aeD4EC3058400eD2439",
@@ -95664,9 +95664,9 @@
           "components": [
             "token tSIVR"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x89dC2d5B33e8DcbD24A2e4A07f7B06f55b5bb24e",
@@ -95925,9 +95925,9 @@
           "components": [
             "token tVWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x01EE8b582147D1Aa8A8f2Adc2EBB91fA60082AB0",
@@ -96069,9 +96069,9 @@
           "components": [
             "token tTSM"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2Ce6A6B9E573ec0444C00103ACEee9dC23223621",
@@ -96132,9 +96132,9 @@
           "components": [
             "token tASML"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x2C845ed32c5fDE012eb14508d0d24BD3300B1D71",
@@ -96240,9 +96240,9 @@
           "components": [
             "token tAMAT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe68A46547CdBBB181587B32cCD1A505Bedf0a994",
@@ -96276,9 +96276,9 @@
           "components": [
             "token tTTWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1D6F0763e58FA6d472d470Eaaef0a4C08080d208",
@@ -96393,9 +96393,9 @@
           "components": [
             "token tMSFT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x824eA918F35821a72E34b4eaD257AF60603cb20C",
@@ -96429,9 +96429,9 @@
           "components": [
             "token tLLY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xdf4F0897Ec6f0C37Bfc974a815cA440A3c2C2e8B",
@@ -96519,9 +96519,9 @@
           "components": [
             "token tORCL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x1B2A2C8c3621642c64cf1245016488fA0f76da78",
@@ -96555,9 +96555,9 @@
           "components": [
             "token tSMCI"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x1B5df34bD6397Ba7d9A365263692A006e7a2972a",
@@ -96825,18 +96825,18 @@
           "components": [
             "token tTR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xEb36fc7B191b8358c0Cc839A873fCe1108fc36d1",
           "components": [
             "token tTR"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x6c6f1CBe2fA860b1a15A02922d97A2d614db4923",
@@ -96897,9 +96897,9 @@
           "components": [
             "token tBIRD"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xe93A1Bb48e797dDa936f405A7A253f55040584D5",
@@ -96969,9 +96969,9 @@
           "components": [
             "token tSNES"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xfAE9AfE275E57759f8Fbae5f252c65aDBF1b773F",
@@ -97194,9 +97194,9 @@
           "components": [
             "token tMC.PA"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xeaA6da57f120D5a0acB9Ff4807F7990EfBbE303a",
@@ -97230,9 +97230,9 @@
           "components": [
             "token tSIE.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xee6F971a9Bf473355286749b52Bfe614Df5fC129",
@@ -97306,9 +97306,9 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 249,
-      "verified": 193,
-      "unverified": 39,
-      "unknown": 17,
+      "verified": 176,
+      "unverified": 38,
+      "unknown": 35,
       "rows": [
         {
           "address": "0xd64246e6b25F745f005E6233e050C9B879E660Dc",
@@ -97335,8 +97335,8 @@
             "Receipt-vault beacon"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9FD790f65CA3aF2772358c653F097f0a4c7EE7d2",
@@ -97355,8 +97355,8 @@
             "orchestrator"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
@@ -97374,8 +97374,8 @@
             "zoltu stox-orchestrator-beacon-set-deployer@0_1_30"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2",
@@ -97411,9 +97411,9 @@
             "st0x.vault-beacon.v1 binding",
             "st0x.wrapper-beacon.v1 binding"
           ],
-          "contractName": "ConfigRegistry",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2dF5cFE6d688EF9fF1B7c59A499D254b1527b286",
@@ -97421,8 +97421,8 @@
             "zoltu stox-receipt@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E",
@@ -97451,8 +97451,8 @@
             "zoltu stox-receipt@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2BCcEd626566Ef1e65F922DD03748C5C7aa2d748",
@@ -97460,8 +97460,8 @@
             "zoltu stox-receipt-vault@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x52174538a83b18462c5cF898016539B086c920C7",
@@ -97490,8 +97490,8 @@
             "zoltu stox-receipt-vault@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0D99e0174DbF885ceD6AE8dEb939b0F890450099",
@@ -97499,8 +97499,8 @@
             "zoltu stox-wrapped-token-vault@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x4a3caBE92D56357529A318dD65aB3F5fbb6457A8",
@@ -97529,8 +97529,8 @@
             "zoltu stox-unified-deployer@0_1_1"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x454B5Bc48E98484b7B37394eF2f29b01352a2F9e",
@@ -97538,8 +97538,8 @@
             "zoltu stox-wrapped-token-vault-beacon@0_1_31"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x4ab6AB1B339006eF7E7A9642cF4F8E315C4Be3c9",
@@ -97568,8 +97568,8 @@
             "zoltu stox-offchain-asset-receipt-vault-beacon-set-deployer@0_1_30"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2EA0d35d0B1F57C42e6130f298930228bCbFDe9b",
@@ -97577,8 +97577,8 @@
             "zoltu stox-offchain-asset-receipt-vault-authorizer@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x13d10b839CfFdA40fB116E7B1a9aF3AA190F3AA8",
@@ -97606,8 +97606,8 @@
             "zoltu stox-offchain-asset-receipt-vault-authorizer@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xeaD68E489Cb19453b294dc46a3A5710b0d46d17F",
@@ -97615,8 +97615,8 @@
             "zoltu stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
@@ -97645,8 +97645,8 @@
             "zoltu stox-corporate-actions-facet@0_1_1"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xad6219d71cCF6904C0633e3a8a8C423F54036fd1",
@@ -97654,8 +97654,8 @@
             "zoltu stox-corporate-actions-facet@0_1_30"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0xFD1988174A3E01D7769DE4039c2Ba5A93F847906",
@@ -97684,8 +97684,8 @@
             "zoltu stox-orchestrator@0_1_30"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x72bCd5D3AFd04598A3F044b3b005494892D9091b",
@@ -97693,8 +97693,8 @@
             "zoltu stox-orchestrator@0_1_31"
           ],
           "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "status": "unverified",
+          "reason": null
         },
         {
           "address": "0x4CE0baA37B30007653BbbfF77dfBeC351Ee8dFF9",
@@ -97724,8 +97724,8 @@
             "zoltu stox-attest-sub-parser@0_1_34"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xEb4E43819AfaA15c03FbacDC9b9e72837B0E9D6E",
@@ -98046,9 +98046,9 @@
           "components": [
             "token tIAU"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x37BbE0cd96266CFc10960521EfB32A822ef780E0",
@@ -98082,9 +98082,9 @@
           "components": [
             "token tPPLT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xdca06fddf5320870C8E9D0534aa102677C36bCc4",
@@ -98118,9 +98118,9 @@
           "components": [
             "token tBMNR"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xb7fC2b7881cceeB73D8DEccf69B6AcB8aC2E0826",
@@ -98154,9 +98154,9 @@
           "components": [
             "token tIBHG"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xea8AF911CE3582d8fB5d6F1cd4695Ba115d1BdCA",
@@ -98244,9 +98244,9 @@
           "components": [
             "token tVWO"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2E04C503ebd584C3c0Bb1d57E0C51E7B7EaE28E1",
@@ -98280,9 +98280,9 @@
           "components": [
             "token tSPCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xfBA650082205E5807a5eAF28BdcC8E851bB2f753",
@@ -98532,9 +98532,9 @@
           "components": [
             "token tAMAT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x53405346fc8a6235408083FE612bbc41703a32e2",
@@ -98568,9 +98568,9 @@
           "components": [
             "token tLRCX"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe319e212860ef85c4082B3B73641bD25721c88B2",
@@ -98631,18 +98631,18 @@
           "components": [
             "token tGOOGL"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xc7f956fc103bDD062C01B9cAaa1829a55fC9dE9F",
           "components": [
             "token tGOOGL"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xCe5a91f916A91e005fC0a87CFf161B560e608e42",
@@ -98937,18 +98937,18 @@
           "components": [
             "token tFTF"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xaa10C79156b09701A8ca313a985dbB671FaAe04D",
           "components": [
             "token tFTF"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "FraxBeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xB51C6A5c30A37814128E143e307E1f9c8cC9E32B",
@@ -99000,9 +99000,9 @@
           "components": [
             "token tMCD"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x2FA89b48915FDaa098E0d2Eb61ff7a72760A558C",
@@ -99063,9 +99063,9 @@
           "components": [
             "token tDNUT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x52f2718831848dC72867198d73bA7a53737019e8",
@@ -99153,9 +99153,9 @@
           "components": [
             "token tWEN"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x8c7D787e6377B1f07bf5f644fB6A5629506FEA3e",
@@ -99243,9 +99243,9 @@
           "components": [
             "token tSPY"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x9A13CA5347146D705e33bb42b336CA3b6868cc61",
@@ -99279,9 +99279,9 @@
           "components": [
             "token tWMT"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x0590F2C3ecE606F9E01af0291EFDEA7A28899782",
@@ -99396,9 +99396,9 @@
           "components": [
             "token tSOI"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xa1A82D3907C3175b62FE3001ADC9d82d753965f8",
@@ -99486,9 +99486,9 @@
           "components": [
             "token tBMW.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x194C6Ebe9919C8681aa17C8814ee6c8A0534b28f",
@@ -99576,9 +99576,9 @@
           "components": [
             "token tRHM.DE"
           ],
-          "contractName": "FraxBeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x83f8828b6EAd177Fb3D516b3dD7C2E96c39F84CE",
@@ -99607,8 +99607,8 @@
       "explorer": "api.etherscan.io/v2/api",
       "source": "foundry.toml",
       "total": 249,
-      "verified": 215,
-      "unverified": 28,
+      "verified": 217,
+      "unverified": 26,
       "unknown": 6,
       "rows": [
         {
@@ -99656,17 +99656,17 @@
             "orchestrator"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B",
           "components": [
             "timelock"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "TimelockController",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x945D0Faf6f268e805246907507ef1044e70E75D7",
@@ -99915,9 +99915,9 @@
           "components": [
             "zoltu stox-offchain-asset-receipt-vault-payment-mint-authorizer@0_1_1"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "OffchainAssetReceiptVaultPaymentMintAuthorizerV1",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0x7EFf574bA141Cf1d883862eEd31F45b79d1D53e2",
@@ -100119,8 +100119,8 @@
             "zoltu stox-orchestrator-beacon@0_1_36"
           ],
           "contractName": null,
-          "status": "unverified",
-          "reason": null
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xe4Ad6789Be16a171e7F5b0033D670E656Ad20C57",
@@ -100149,18 +100149,18 @@
           "components": [
             "token tMSTR"
           ],
-          "contractName": null,
-          "status": "unknown",
-          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
+          "contractName": "BeaconProxy",
+          "status": "verified",
+          "reason": null
         },
         {
           "address": "0xd9fE7488B86D3aEaf457b181C744BD1A5a120833",
           "components": [
             "token tMSTR"
           ],
-          "contractName": "BeaconProxy",
-          "status": "verified",
-          "reason": null
+          "contractName": null,
+          "status": "unknown",
+          "reason": "the explorer answered: Max calls per sec rate limit reached (3/sec)"
         },
         {
           "address": "0xE3772C8695c2cf3dcAA2Dd29759f4Bb91a342763",
@@ -126210,7 +126210,7 @@
       "codeLocRemovedSinceAudit": 3858,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/S01-Issuer/st0x.deploy/compare/3d6f480c57e81ce9fd730c33e2d93429c3ab4a6a...main",
-      "daysSinceAudit": 113
+      "daysSinceAudit": 114
     },
     {
       "name": "rain.deploy",
@@ -126252,7 +126252,7 @@
       "codeLocRemovedSinceAudit": 1058,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.deploy/compare/sol-v0.1.15...main",
-      "daysSinceAudit": 72
+      "daysSinceAudit": 73
     },
     {
       "name": "raindex.deploy",
@@ -126294,7 +126294,7 @@
       "codeLocRemovedSinceAudit": 1841,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/raindex.deploy/compare/sol-v0.1.12...main",
-      "daysSinceAudit": 186
+      "daysSinceAudit": 187
     },
     {
       "name": "rain.factory",
@@ -126348,7 +126348,7 @@
       "codeLocRemovedSinceAudit": 3,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.factory/compare/sol-v0.2.4...main",
-      "daysSinceAudit": 58
+      "daysSinceAudit": 59
     },
     {
       "name": "rain.extrospection",
@@ -126396,7 +126396,7 @@
       "codeLocRemovedSinceAudit": 147,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.extrospection/compare/v0.1.1...main",
-      "daysSinceAudit": 220
+      "daysSinceAudit": 221
     },
     {
       "name": "rain.vats",
@@ -126444,7 +126444,7 @@
       "codeLocRemovedSinceAudit": 197,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.vats/compare/v0.1.5...main",
-      "daysSinceAudit": 212
+      "daysSinceAudit": 213
     },
     {
       "name": "rain.merkle.deploy",
@@ -126480,7 +126480,7 @@
       "codeLocRemovedSinceAudit": 109,
       "driftFullyClassified": false,
       "compareUrl": "https://github.com/rainlanguage/rain.merkle.deploy/compare/4d89f934342367f5be6ac4e03fd86d3d765dcff7...main",
-      "daysSinceAudit": 334
+      "daysSinceAudit": 335
     },
     {
       "name": "rain.intorastring",
@@ -126516,7 +126516,7 @@
       "codeLocRemovedSinceAudit": 2,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.intorastring/compare/8e5f0db1b84fc746b736368bd12f08fc5392bcfe...main",
-      "daysSinceAudit": 317
+      "daysSinceAudit": 318
     },
     {
       "name": "rainlang",
@@ -126564,7 +126564,7 @@
       "codeLocRemovedSinceAudit": 94,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rainlang/compare/b6ee56755517b410dbe74d6f11f06db847a0b001...main",
-      "daysSinceAudit": 34
+      "daysSinceAudit": 35
     },
     {
       "name": "rain.lib.leakybucket",
@@ -126600,7 +126600,7 @@
       "codeLocRemovedSinceAudit": 70,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.leakybucket/compare/06baa59b15b0b4ad51189288e3137eee677db37d...main",
-      "daysSinceAudit": 87
+      "daysSinceAudit": 88
     },
     {
       "name": "rain.string",
@@ -126642,7 +126642,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.string/compare/79b2f4fd3fbd0e21b8e757d94abd361178cefa62...main",
-      "daysSinceAudit": 115
+      "daysSinceAudit": 116
     },
     {
       "name": "rain.math.float",
@@ -126684,7 +126684,7 @@
       "codeLocRemovedSinceAudit": 4,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.float/compare/8d1aec3214376797ee5d4c02087cfe9a1c2ad8b7...main",
-      "daysSinceAudit": 63
+      "daysSinceAudit": 64
     },
     {
       "name": "rain.math.fixedpoint",
@@ -126726,7 +126726,7 @@
       "codeLocRemovedSinceAudit": 6,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.fixedpoint/compare/sol-v0.2.2...main",
-      "daysSinceAudit": 78
+      "daysSinceAudit": 79
     },
     {
       "name": "rain.lib.typecast",
@@ -126762,7 +126762,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.typecast/compare/fe4b2a4c05632e394b0643990d6de39658fb8fb5...main",
-      "daysSinceAudit": 334
+      "daysSinceAudit": 335
     },
     {
       "name": "rain.math.saturating",
@@ -126798,7 +126798,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.saturating/compare/22e58d70a223b18d83dfc5529e3ac87aef3ff478...main",
-      "daysSinceAudit": 382
+      "daysSinceAudit": 383
     },
     {
       "name": "rain.math.binary",
@@ -126834,7 +126834,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.math.binary/compare/c7ebb6cb99e1648d18594f888331bd584c6a911d...main",
-      "daysSinceAudit": 333
+      "daysSinceAudit": 334
     },
     {
       "name": "rain.datacontract",
@@ -126888,7 +126888,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.datacontract/compare/sol-v0.2.0...main",
-      "daysSinceAudit": 115
+      "daysSinceAudit": 116
     },
     {
       "name": "rain.lib.hash",
@@ -126930,7 +126930,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.hash/compare/092293e9f180a6df6c4fdfae5461870c117c0fb9...main",
-      "daysSinceAudit": 93
+      "daysSinceAudit": 94
     },
     {
       "name": "rain.lib.memkv",
@@ -126972,7 +126972,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.lib.memkv/compare/05dd78183e919872924ee061b855e29424bc43b4...main",
-      "daysSinceAudit": 91
+      "daysSinceAudit": 92
     },
     {
       "name": "rain.metadata",
@@ -127014,7 +127014,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.metadata/compare/sol-v0.1.43...main",
-      "daysSinceAudit": 106
+      "daysSinceAudit": 107
     },
     {
       "name": "rain.sol.binmaskflag",
@@ -127050,7 +127050,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.sol.binmaskflag/compare/41d8dfb2edf9695d1344e8d56ddae7c1789690c4...main",
-      "daysSinceAudit": 323
+      "daysSinceAudit": 324
     },
     {
       "name": "rain.sol.codegen",
@@ -127098,7 +127098,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.sol.codegen/compare/sol-v0.1.39...main",
-      "daysSinceAudit": 78
+      "daysSinceAudit": 79
     },
     {
       "name": "rain.solmem",
@@ -127140,7 +127140,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.solmem/compare/e75080f460876f4070c4e127c8668d778df93e94...main",
-      "daysSinceAudit": 122
+      "daysSinceAudit": 123
     },
     {
       "name": "rain.tofu.erc20-decimals",
@@ -127182,7 +127182,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.tofu.erc20-decimals/compare/sol-v0.1.4...main",
-      "daysSinceAudit": 119
+      "daysSinceAudit": 120
     },
     {
       "name": "rain.verify.interface",
@@ -127218,7 +127218,7 @@
       "codeLocRemovedSinceAudit": 0,
       "driftFullyClassified": true,
       "compareUrl": "https://github.com/rainlanguage/rain.verify.interface/compare/f5f3bf39d6ab70cd177692a39b20eae6143899bf...main",
-      "daysSinceAudit": 319
+      "daysSinceAudit": 320
     }
   ],
   "untestedExternals": [
