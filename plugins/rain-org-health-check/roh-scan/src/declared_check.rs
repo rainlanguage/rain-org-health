@@ -163,7 +163,10 @@ fn held_drift(
 }
 
 fn type_hash(value_type: &str) -> Option<String> {
-    let hex: String = value_type.bytes().map(|byte| format!("{byte:02x}")).collect();
+    let hex: String = value_type
+        .bytes()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
     keccak256_hex(&hex)
 }
 
@@ -197,7 +200,12 @@ fn drifts_of(
             },
         ) => {
             let live_implementation = read.as_ref().map_err(|e| *e)?;
-            value_drift("implementation", implementation, live_implementation, &mut drifts);
+            value_drift(
+                "implementation",
+                implementation,
+                live_implementation,
+                &mut drifts,
+            );
         }
         (
             ResourceKind::RegistryBinding {
@@ -251,12 +259,32 @@ fn drifts_of(
                 fallback_handler: live_fallback_handler,
             },
         ) => {
-            set_drift("owners", owners, live_owners.as_ref().map_err(|e| *e)?, &mut drifts);
+            set_drift(
+                "owners",
+                owners,
+                live_owners.as_ref().map_err(|e| *e)?,
+                &mut drifts,
+            );
             number_drift("threshold", *threshold, (*live_threshold)?, &mut drifts);
-            set_drift("modules", modules, live_modules.as_ref().map_err(|e| *e)?, &mut drifts);
-            value_drift("guard", guard, live_guard.as_ref().map_err(|e| *e)?, &mut drifts);
+            set_drift(
+                "modules",
+                modules,
+                live_modules.as_ref().map_err(|e| *e)?,
+                &mut drifts,
+            );
+            value_drift(
+                "guard",
+                guard,
+                live_guard.as_ref().map_err(|e| *e)?,
+                &mut drifts,
+            );
             let live_handler = live_fallback_handler.as_ref().map_err(|e| *e)?;
-            value_drift("fallbackHandler", fallback_handler, live_handler, &mut drifts);
+            value_drift(
+                "fallbackHandler",
+                fallback_handler,
+                live_handler,
+                &mut drifts,
+            );
         }
         (
             ResourceKind::Timelock {
