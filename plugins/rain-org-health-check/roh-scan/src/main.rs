@@ -16,6 +16,7 @@ mod blobs;
 mod cli;
 mod commentloc;
 mod consumers;
+mod declared;
 mod deployhealth;
 mod expected;
 mod graph;
