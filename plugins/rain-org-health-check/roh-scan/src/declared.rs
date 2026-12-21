@@ -145,7 +145,7 @@ impl<'a> Fields<'a> {
     fn unread(self) -> Map<String, Value> {
         self.object
             .iter()
-            .filter(|(key, _)| !self.read.iter().any(|read| *read == key.as_str()))
+            .filter(|(key, _)| !self.read.contains(&key.as_str()))
             .map(|(key, value)| (key.clone(), value.clone()))
             .collect()
     }
