@@ -101,7 +101,10 @@ impl std::fmt::Display for DeclaredError {
             DeclaredError::Empty => write!(f, "the expected-state file is empty"),
             DeclaredError::NotJson => write!(f, "the expected-state file is not valid JSON"),
             DeclaredError::NotAnObject(section) => {
-                write!(f, "{section} of the expected-state file is not a JSON object")
+                write!(
+                    f,
+                    "{section} of the expected-state file is not a JSON object"
+                )
             }
             DeclaredError::Malformed { section, field } => write!(
                 f,
@@ -265,7 +268,9 @@ pub fn parse(body: &str) -> Result<DeclaredState, DeclaredError> {
     let chain_id = envelope
         .required("chainId", Value::as_u64)
         .map_err(in_envelope)?;
-    let root_safe = envelope.required("rootSafe", address).map_err(in_envelope)?;
+    let root_safe = envelope
+        .required("rootSafe", address)
+        .map_err(in_envelope)?;
     let resources = resource_list(envelope.get("resources"))?;
     Ok(DeclaredState {
         chain_id,

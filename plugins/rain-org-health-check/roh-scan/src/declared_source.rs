@@ -53,7 +53,10 @@ pub(crate) fn repo_files<F: GhApi>(gh: &F, org: &str, repo: &str) -> Vec<Declare
     match gh_contents_entries(gh, org, repo, EXPECTED_STATE_DIR) {
         ContentsListing::NotFound => Vec::new(),
         ContentsListing::Failed => {
-            vec![file(EXPECTED_STATE_DIR, Err(DeclaredFileError::DirectoryUnlisted))]
+            vec![file(
+                EXPECTED_STATE_DIR,
+                Err(DeclaredFileError::DirectoryUnlisted),
+            )]
         }
         ContentsListing::Found(entries) => entries
             .iter()
