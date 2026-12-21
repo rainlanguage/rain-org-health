@@ -17,6 +17,7 @@ mod cli;
 mod commentloc;
 mod consumers;
 mod declared;
+mod declared_check;
 mod declared_source;
 mod deployhealth;
 mod expected;
