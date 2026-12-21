@@ -126,7 +126,12 @@ fn number_drift(field: &'static str, declared: u64, live: u64, drifts: &mut Vec<
     }
 }
 
-fn set_drift(field: &'static str, declared: &[String], live: &[String], drifts: &mut Vec<FieldDrift>) {
+fn set_drift(
+    field: &'static str,
+    declared: &[String],
+    live: &[String],
+    drifts: &mut Vec<FieldDrift>,
+) {
     if sorted(declared) != sorted(live) {
         drifts.push(FieldDrift {
             field,
@@ -221,7 +226,7 @@ fn drifts_of(
             }
         }
         (ResourceKind::CloneInitialisation { .. }, Live::CloneInitialisation { initialised }) => {
-            if !initialised.as_ref().map_err(|e| *e)? {
+            if !(*initialised)? {
                 drifts.push(FieldDrift {
                     field: "initialised",
                     declared: true.to_string(),
