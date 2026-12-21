@@ -6,24 +6,7 @@ use serde_json::{Map, Value};
 pub struct DeclaredState {
     pub chain_id: u64,
     pub root_safe: String,
-    pub released_records: Option<Vec<ReleasedRecord>>,
-    pub safety_rules: Option<Vec<SafetyRule>>,
     pub resources: Vec<Resource>,
-    pub unknown_fields: Map<String, Value>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleasedRecord {
-    pub suite: String,
-    pub deployed_address: String,
-    pub bytecode_hash: String,
-    pub unknown_fields: Map<String, Value>,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SafetyRule {
-    pub kind: String,
-    pub data: String,
     pub unknown_fields: Map<String, Value>,
 }
 
@@ -89,8 +72,6 @@ pub enum ResourceKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Envelope,
-    ReleasedRecord(usize),
-    SafetyRule(usize),
     Resource(usize),
 }
 
@@ -98,8 +79,6 @@ impl std::fmt::Display for Section {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Section::Envelope => write!(f, "the envelope"),
-            Section::ReleasedRecord(index) => write!(f, "released record {index}"),
-            Section::SafetyRule(index) => write!(f, "safety rule {index}"),
             Section::Resource(index) => write!(f, "resource {index}"),
         }
     }
@@ -195,45 +174,21 @@ fn addresses(value: &Value) -> Option<Vec<String>> {
     value.as_array()?.iter().map(address).collect()
 }
 
-fn items<T>(
-    list: Option<&Value>,
-    field: &'static str,
-    section: fn(usize) -> Section,
-    item: fn(Fields<'_>) -> Result<T, Malformed>,
-) -> Result<Vec<T>, DeclaredError> {
+fn resource_list(list: Option<&Value>) -> Result<Vec<Resource>, DeclaredError> {
     let list = list
         .and_then(Value::as_array)
         .ok_or(DeclaredError::Malformed {
             section: Section::Envelope,
-            field,
+            field: "resources",
         })?;
     list.iter()
         .enumerate()
         .map(|(index, value)| {
-            let fields = Fields::of(value).ok_or(DeclaredError::NotAnObject(section(index)))?;
-            item(fields).map_err(|Malformed(field)| DeclaredError::Malformed {
-                section: section(index),
-                field,
-            })
+            let section = Section::Resource(index);
+            let fields = Fields::of(value).ok_or(DeclaredError::NotAnObject(section))?;
+            resource(fields).map_err(|Malformed(field)| DeclaredError::Malformed { section, field })
         })
         .collect()
-}
-
-fn released_record(mut fields: Fields<'_>) -> Result<ReleasedRecord, Malformed> {
-    Ok(ReleasedRecord {
-        suite: fields.required("suite", text)?,
-        deployed_address: fields.required("deployedAddress", address)?,
-        bytecode_hash: fields.required("bytecodeHash", bytes32)?,
-        unknown_fields: fields.unread(),
-    })
-}
-
-fn safety_rule(mut fields: Fields<'_>) -> Result<SafetyRule, Malformed> {
-    Ok(SafetyRule {
-        kind: fields.required("kind", text)?,
-        data: fields.required("data", hex_bytes)?,
-        unknown_fields: fields.unread(),
-    })
 }
 
 fn resource(mut fields: Fields<'_>) -> Result<Resource, Malformed> {
@@ -311,32 +266,10 @@ pub fn parse(body: &str) -> Result<DeclaredState, DeclaredError> {
         .required("chainId", Value::as_u64)
         .map_err(in_envelope)?;
     let root_safe = envelope.required("rootSafe", address).map_err(in_envelope)?;
-    let released_records = envelope
-        .get("releasedRecords")
-        .map(|list| {
-            items(
-                Some(list),
-                "releasedRecords",
-                Section::ReleasedRecord,
-                released_record,
-            )
-        })
-        .transpose()?;
-    let safety_rules = envelope
-        .get("safetyRules")
-        .map(|list| items(Some(list), "safetyRules", Section::SafetyRule, safety_rule))
-        .transpose()?;
-    let resources = items(
-        envelope.get("resources"),
-        "resources",
-        Section::Resource,
-        resource,
-    )?;
+    let resources = resource_list(envelope.get("resources"))?;
     Ok(DeclaredState {
         chain_id,
         root_safe,
-        released_records,
-        safety_rules,
         resources,
         unknown_fields: envelope.unread(),
     })
