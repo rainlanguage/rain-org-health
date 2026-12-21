@@ -17,6 +17,7 @@ mod cli;
 mod commentloc;
 mod consumers;
 mod declared;
+mod declared_source;
 mod deployhealth;
 mod expected;
 mod graph;
@@ -2513,6 +2514,7 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         orgs.len(),
         orgs.join(", ")
     );
+    let declared_files = declared_source::discover(&gh, &repo_pairs, par);
     let mut results: Vec<RepoResult> = scan_repos(repo_pairs, par, |(org, repo)| {
         let repo = repo.as_str();
         let inputs = fetch_inputs(org, repo);
