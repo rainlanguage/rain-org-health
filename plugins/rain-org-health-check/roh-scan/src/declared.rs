@@ -195,7 +195,6 @@ fn addresses(value: &Value) -> Option<Vec<String>> {
     value.as_array()?.iter().map(address).collect()
 }
 
-
 fn items<T>(
     list: Option<&Value>,
     field: &'static str,
