@@ -13,6 +13,7 @@ sol! {
     function getThreshold() external view returns (uint256);
     function supportsInterface(bytes4 interfaceId) external view returns (bool);
     function owner() external view returns (address);
+    function pendingOwner() external view returns (address);
     function implementation() external view returns (address);
     function name() external view returns (string);
     function symbol() external view returns (string);
@@ -87,6 +88,9 @@ pub fn supports_interface_calldata(interface_id: [u8; 4]) -> String {
 }
 pub fn owner_calldata() -> String {
     to_hex(ownerCall {}.abi_encode())
+}
+pub fn pending_owner_calldata() -> String {
+    to_hex(pendingOwnerCall {}.abi_encode())
 }
 pub fn implementation_calldata() -> String {
     to_hex(implementationCall {}.abi_encode())

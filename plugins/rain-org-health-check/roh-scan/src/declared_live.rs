@@ -117,6 +117,17 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
                 owner: decoded(&read[0], rpc::decode_address),
             }
         }
+        ResourceKind::TwoStepOwner { target, .. } => {
+            let calls = [
+                call(target, Some(rpc::owner_calldata())),
+                call(target, Some(rpc::pending_owner_calldata())),
+            ];
+            let read = answers(session, &calls);
+            Live::TwoStepOwner {
+                owner: decoded(&read[0], rpc::decode_address),
+                pending_owner: decoded(&read[1], rpc::decode_address),
+            }
+        }
         ResourceKind::BeaconImplementation { beacon, .. } => {
             let calls = [call(beacon, Some(rpc::implementation_calldata()))];
             let read = answers(session, &calls);
