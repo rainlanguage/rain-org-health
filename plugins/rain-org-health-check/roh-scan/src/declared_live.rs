@@ -415,14 +415,14 @@ mod tests {
         file(Ok(state))
     }
 
-    fn assert_every_read_is_no_chain(checked: &CheckedFile) {
+    fn assert_every_read_is_unread(checked: &CheckedFile, reason: UnreadReason) {
         assert_eq!(checked.chain, None);
         assert_eq!(checked.resources.len(), 10);
         for (index, resource) in checked.resources.iter().enumerate().take(9) {
             assert_eq!(
                 resource.checked,
                 Checked {
-                    status: ResourceStatus::Unread(UnreadReason::NoChain),
+                    status: ResourceStatus::Unread(reason),
                     notes: Vec::new(),
                 },
                 "resource {index}"
@@ -442,11 +442,42 @@ mod tests {
 
     #[test]
     fn a_chain_id_resolves_to_the_chain_that_answered_it() {
-        let answered = [(Chain::Base, 8453), (Chain::Ethereum, 1)];
-        assert_eq!(chain_of(&answered, 1), Some(Chain::Ethereum));
-        assert_eq!(chain_of(&answered, 8453), Some(Chain::Base));
-        assert_eq!(chain_of(&answered, 999), None);
-        assert_eq!(chain_of(&[], 8453), None);
+        let answered = [(Chain::Base, Some(8453)), (Chain::Ethereum, Some(1))];
+        assert_eq!(chain_of(&answered, 1), Ok(Chain::Ethereum));
+        assert_eq!(chain_of(&answered, 8453), Ok(Chain::Base));
+    }
+
+    #[test]
+    fn a_chain_that_answered_the_id_is_the_chain_though_another_did_not_answer() {
+        let unanswered_first = [(Chain::Ethereum, None), (Chain::Base, Some(8453))];
+        assert_eq!(chain_of(&unanswered_first, 8453), Ok(Chain::Base));
+        let unanswered_last = [(Chain::Base, Some(8453)), (Chain::Ethereum, None)];
+        assert_eq!(chain_of(&unanswered_last, 8453), Ok(Chain::Base));
+    }
+
+    #[test]
+    fn an_id_no_chain_answered_is_no_chain_when_every_chain_answered() {
+        let answered = [(Chain::Base, Some(8453)), (Chain::Ethereum, Some(1))];
+        assert_eq!(chain_of(&answered, 999), Err(UnreadReason::NoChain));
+        assert_eq!(chain_of(&[], 8453), Err(UnreadReason::NoChain));
+    }
+
+    #[test]
+    fn an_id_no_chain_answered_is_rpc_failed_when_a_chain_did_not_answer() {
+        let unanswered_last = [(Chain::Ethereum, Some(1)), (Chain::Base, None)];
+        assert_eq!(
+            chain_of(&unanswered_last, 8453),
+            Err(UnreadReason::RpcFailed)
+        );
+        let unanswered_first = [(Chain::Base, None), (Chain::Ethereum, Some(1))];
+        assert_eq!(
+            chain_of(&unanswered_first, 8453),
+            Err(UnreadReason::RpcFailed)
+        );
+        assert_eq!(
+            chain_of(&[(Chain::Base, None)], 8453),
+            Err(UnreadReason::RpcFailed)
+        );
     }
 
     #[test]
@@ -588,26 +619,49 @@ mod tests {
     }
 
     #[test]
-    fn without_an_answering_chain_every_resource_is_unread_no_chain() {
+    fn with_no_chain_asked_every_resource_is_unread_no_chain() {
         let checked = check_file(&[], every_kind_and_an_unknown_one());
-        assert_every_read_is_no_chain(&checked);
+        assert_every_read_is_unread(&checked, UnreadReason::NoChain);
         assert_eq!(checked.file, every_kind_and_an_unknown_one());
     }
 
     #[test]
-    fn a_chain_that_answered_another_id_is_not_the_files_chain() {
-        let checked = check_file(&[(Chain::Ethereum, 1)], every_kind_and_an_unknown_one());
-        assert_every_read_is_no_chain(&checked);
+    fn a_file_whose_chain_id_no_chain_answered_is_unread_no_chain_when_every_chain_answered() {
+        let every_chain_answered = [
+            vec![(Chain::Ethereum, Some(1))],
+            vec![(Chain::Ethereum, Some(1)), (Chain::Bsc, Some(56))],
+        ];
+        for chain_ids in every_chain_answered {
+            let checked = check_file(&chain_ids, every_kind_and_an_unknown_one());
+            assert_every_read_is_unread(&checked, UnreadReason::NoChain);
+            assert_eq!(checked.file, every_kind_and_an_unknown_one());
+        }
     }
 
     #[test]
-    fn a_file_on_no_answering_chain_names_every_live_field_of_every_kind_unread() {
-        let checked = check_file(&[], file(Ok(declared::parse(EVERY_KIND).unwrap())));
+    fn a_file_whose_chain_id_no_chain_answered_is_unread_rpc_failed_when_a_chain_did_not_answer() {
+        let a_chain_unanswered = [
+            vec![(Chain::Base, None)],
+            vec![(Chain::Ethereum, Some(1)), (Chain::Base, None)],
+            vec![(Chain::Base, None), (Chain::Ethereum, Some(1))],
+        ];
+        for chain_ids in a_chain_unanswered {
+            let checked = check_file(&chain_ids, every_kind_and_an_unknown_one());
+            assert_every_read_is_unread(&checked, UnreadReason::RpcFailed);
+            assert_eq!(checked.file, every_kind_and_an_unknown_one());
+        }
+    }
+
+    fn assert_every_live_field_of_every_kind_is_unread(
+        chain_ids: &[(Chain, Option<u64>)],
+        reason: &str,
+    ) {
+        let checked = check_file(chain_ids, file(Ok(declared::parse(EVERY_KIND).unwrap())));
         let document = crate::declared_json::document(&[checked]);
         let entry = &document[0];
         assert_eq!(entry["chainId"], serde_json::json!(8453));
         assert_eq!(entry["network"], serde_json::json!(null));
-        let no_chain = serde_json::json!({ "unread": "no-chain" });
+        let unread = serde_json::json!({ "unread": reason });
         let fields: [&[&str]; 9] = [
             &["owner"],
             &["owner", "pendingOwner"],
@@ -636,15 +690,28 @@ mod tests {
             let resource = &entry["resources"][index];
             let live: serde_json::Map<String, serde_json::Value> = names
                 .iter()
-                .map(|name| (name.to_string(), no_chain.clone()))
+                .map(|name| (name.to_string(), unread.clone()))
                 .collect();
             assert_eq!(
                 resource["live"].to_string(),
                 serde_json::Value::Object(live).to_string()
             );
             assert_eq!(resource["status"], serde_json::json!("unread"));
-            assert_eq!(resource["unread"], serde_json::json!("no-chain"));
+            assert_eq!(resource["unread"], serde_json::json!(reason));
         }
+    }
+
+    #[test]
+    fn a_file_resolved_to_no_chain_names_every_live_field_of_every_kind_unread_no_chain() {
+        assert_every_live_field_of_every_kind_is_unread(&[(Chain::Ethereum, Some(1))], "no-chain");
+    }
+
+    #[test]
+    fn a_file_resolved_to_rpc_failed_names_every_live_field_of_every_kind_unread_rpc_failed() {
+        assert_every_live_field_of_every_kind_is_unread(
+            &[(Chain::Ethereum, Some(1)), (Chain::Base, None)],
+            "rpc-failed",
+        );
     }
 
     #[test]
