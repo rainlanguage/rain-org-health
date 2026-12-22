@@ -6,8 +6,9 @@ use crate::declared::ResourceKind;
 use crate::declared_check::{check, Bound, Checked, Live, Read, RoleHolders, UnreadReason};
 use crate::declared_source::DeclaredFile;
 use crate::{
-    code_deployed, curl_json, eth_call_batch, eth_call_payload, eth_chain_id, eth_get_storage_at,
-    rpc, rpc_session, safe_modules, Chain, Session, SAFE_FALLBACK_HANDLER_SLOT, SAFE_GUARD_SLOT,
+    code_deployed, curl_json, eth_call_batch, eth_call_payload, eth_chain_id, eth_get_code,
+    eth_get_storage_at, rpc, rpc_session, safe_modules, Chain, Session, SAFE_FALLBACK_HANDLER_SLOT,
+    SAFE_GUARD_SLOT,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -173,7 +174,26 @@ fn safe_slot(session: Session, safe: &str, slot: &str) -> Read<String> {
     rpc::decode_address(&word).ok_or(UnreadReason::Undecodable)
 }
 
-fn safe_policy(session: Session, safe: &str) -> Live {
+fn code_hash(session: Session, address: &str) -> Read<String> {
+    if address.parse::<Address>().is_err() {
+        return Err(UnreadReason::Undecodable);
+    }
+    let code = eth_get_code(session, address).ok_or(UnreadReason::RpcFailed)?;
+    if code.strip_prefix("0x").unwrap_or(&code).is_empty() {
+        return Err(UnreadReason::NoCode);
+    }
+    rpc::keccak256_hex(&code).ok_or(UnreadReason::Undecodable)
+}
+
+fn handler_code_hash(session: Session, handler: &str) -> Read<Option<String>> {
+    match handler.parse::<Address>() {
+        Err(_) => Err(UnreadReason::Undecodable),
+        Ok(address) if address == Address::ZERO => Ok(None),
+        Ok(_) => code_hash(session, handler).map(Some),
+    }
+}
+
+fn safe_policy(session: Session, safe: &str, fallback_handler: &str) -> Live {
     let calls = [
         call(safe, Some(rpc::get_owners_calldata())),
         call(safe, Some(rpc::get_threshold_calldata())),
@@ -185,6 +205,7 @@ fn safe_policy(session: Session, safe: &str) -> Live {
         modules: safe_modules(session, safe).ok_or(UnreadReason::RpcFailed),
         guard: safe_slot(session, safe, SAFE_GUARD_SLOT),
         fallback_handler: safe_slot(session, safe, SAFE_FALLBACK_HANDLER_SLOT),
+        fallback_handler_codehash: handler_code_hash(session, fallback_handler),
     }
 }
 
@@ -196,6 +217,7 @@ fn unread(kind: &ResourceKind, reason: UnreadReason) -> Live {
             pending_owner: Err(reason),
         },
         ResourceKind::BeaconImplementation { .. } => Live::BeaconImplementation {
+            beacon_codehash: Err(reason),
             implementation: Err(reason),
         },
         ResourceKind::RegistryBinding { .. } => Live::RegistryBinding { bound: Err(reason) },
@@ -211,12 +233,17 @@ fn unread(kind: &ResourceKind, reason: UnreadReason) -> Live {
             modules: Err(reason),
             guard: Err(reason),
             fallback_handler: Err(reason),
+            fallback_handler_codehash: Err(reason),
         },
         ResourceKind::Timelock { .. } => Live::Timelock {
+            codehash: Err(reason),
             min_delay: Err(reason),
             proposers_held: Err(reason),
             executors_held: Err(reason),
             cancellers_held: Err(reason),
+        },
+        ResourceKind::Code { .. } => Live::Code {
+            codehash: Err(reason),
         },
         ResourceKind::Unknown { .. } => Live::Unknown,
     }
@@ -245,6 +272,7 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
             let calls = [call(beacon, Some(rpc::implementation_calldata()))];
             let read = answers(session, &calls);
             Live::BeaconImplementation {
+                beacon_codehash: code_hash(session, beacon),
                 implementation: decoded(&read[0], rpc::decode_address),
             }
         }
@@ -270,6 +298,7 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
             let (proposers_read, rest) = read[1..].split_at(proposers.len());
             let (executors_read, cancellers_read) = rest.split_at(executors.len());
             Live::Timelock {
+                codehash: code_hash(session, timelock),
                 min_delay: decoded(&read[0], rpc::decode_uint),
                 proposers_held: held(proposers_read),
                 executors_held: held(executors_read),
@@ -292,7 +321,14 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
         } => Live::RoleSet {
             holders: role_holders(session, target, role_hash, members),
         },
-        ResourceKind::SafePolicy { safe, .. } => safe_policy(session, safe),
+        ResourceKind::SafePolicy {
+            safe,
+            fallback_handler,
+            ..
+        } => safe_policy(session, safe, fallback_handler),
+        ResourceKind::Code { target, .. } => Live::Code {
+            codehash: code_hash(session, target),
+        },
         ResourceKind::Unknown { .. } => Live::Unknown,
     }
 }
