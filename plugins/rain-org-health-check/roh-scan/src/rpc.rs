@@ -9,6 +9,9 @@ use alloy_sol_types::{sol, SolCall, SolError};
 
 sol! {
     function hasRole(bytes32 role, address account) external view returns (bool);
+    function getRoleMembers(bytes32 role) external view returns (address[]);
+    function getRoleMember(bytes32 role, uint256 index) external view returns (address);
+    function getRoleMemberCount(bytes32 role) external view returns (uint256);
     function getOwners() external view returns (address[]);
     function getThreshold() external view returns (uint256);
     function supportsInterface(bytes4 interfaceId) external view returns (bool);
@@ -171,7 +174,41 @@ pub fn has_role_calldata(role: [u8; 32], account: &str) -> Option<String> {
     ))
 }
 
+/// `None` unless `word_hex` is exactly 32 bytes of hex.
+pub fn parse_word(word_hex: &str) -> Option<[u8; 32]> {
+    word_hex.parse::<FixedBytes<32>>().ok().map(|word| word.0)
+}
+
+pub fn get_role_members_calldata(role: [u8; 32]) -> String {
+    to_hex(
+        getRoleMembersCall {
+            role: FixedBytes(role),
+        }
+        .abi_encode(),
+    )
+}
+
+/// The ERC-165 id of OpenZeppelin `IAccessControlEnumerable`.
+pub fn access_control_enumerable_interface_id() -> [u8; 4] {
+    let member = getRoleMemberCall::SELECTOR;
+    let count = getRoleMemberCountCall::SELECTOR;
+    [
+        member[0] ^ count[0],
+        member[1] ^ count[1],
+        member[2] ^ count[2],
+        member[3] ^ count[3],
+    ]
+}
+
 // ---- return decoders (from the `eth_call` result hex) ----
+
+/// Decode a `getRoleMembers` return → the holders as lowercase `0x…`.
+pub fn decode_role_members(result_hex: &str) -> Option<Vec<String>> {
+    let bytes = result_bytes(result_hex)?;
+    getRoleMembersCall::abi_decode_returns(&bytes, false)
+        .ok()
+        .map(|r| r._0.iter().map(|a| a.to_string().to_lowercase()).collect())
+}
 
 /// Decode a `getOwners()` return → the owner addresses as lowercase `0x…`.
 pub fn decode_owners(result_hex: &str) -> Option<Vec<String>> {
@@ -259,11 +296,34 @@ pub fn get_v5_reply_value(body: &[u8]) -> Option<String> {
     if let Some(result) = v.get("result").and_then(|r| r.as_str()) {
         return decode_get_v5_value(result);
     }
-    let data = v.get("error")?.get("data")?.as_str()?;
+    reverted_name_not_registered(&v).then(|| UNBOUND.to_string())
+}
+
+fn reverted_name_not_registered(reply: &serde_json::Value) -> bool {
     let selector = hex::encode(NameNotRegistered::SELECTOR);
-    data.strip_prefix("0x")
-        .filter(|d| d.len() >= 8 && d[..8].eq_ignore_ascii_case(&selector))
-        .map(|_| UNBOUND.to_string())
+    reply
+        .get("error")
+        .and_then(|error| error.get("data"))
+        .and_then(|data| data.as_str())
+        .and_then(|data| data.strip_prefix("0x"))
+        .and_then(|data| data.get(..8))
+        .is_some_and(|head| head.eq_ignore_ascii_case(&selector))
+}
+
+/// Whether a `getV5` JSON-RPC reply reverted `NameNotRegistered`.
+pub fn get_v5_reply_unbound(body: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .is_ok_and(|reply| reverted_name_not_registered(&reply))
+}
+
+/// A `getV5` return's bound value and the hash of the type it is bound as, both raw `0x…` hex.
+pub fn decode_get_v5_binding(result_hex: &str) -> Option<(String, String)> {
+    let bytes = result_bytes(result_hex)?;
+    let bound = getV5Call::abi_decode_returns(&bytes, false).ok()?;
+    Some((
+        format!("0x{}", hex::encode(&bound._0)),
+        format!("0x{}", hex::encode(bound._2)),
+    ))
 }
 
 /// Decode a `string` return (`name()` / `symbol()`).

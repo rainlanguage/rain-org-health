@@ -5,11 +5,11 @@
 use alloy_primitives::Address;
 
 use crate::declared::ResourceKind;
-use crate::declared_check::{check, Checked, Live, Read, UnreadReason};
+use crate::declared_check::{check, Bound, Checked, Live, Read, RoleHolders, UnreadReason};
 use crate::declared_source::DeclaredFile;
 use crate::{
-    code_deployed, eth_call_batch, eth_chain_id, eth_get_storage_at, rpc, rpc_session, Chain,
-    Session,
+    code_deployed, curl_json, eth_call_batch, eth_call_payload, eth_chain_id, eth_get_storage_at,
+    rpc, rpc_session, safe_modules, Chain, Session, SAFE_FALLBACK_HANDLER_SLOT, SAFE_GUARD_SLOT,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,6 +113,82 @@ fn initialised(session: Session, target: &str) -> Read<bool> {
     Ok(digits[48..].bytes().any(|digit| digit != b'0'))
 }
 
+/// rain.deploy `LibConfigRegistryRegister.nameHash`: keccak256 of the name's bytes, as a role id is.
+fn name_hash(name: &str) -> String {
+    rpc::role_id_hex(name)
+}
+
+fn bound(session: Session, registry: &str, authority: &str, name: &str) -> Read<Option<Bound>> {
+    if registry.parse::<Address>().is_err() {
+        return Err(UnreadReason::Undecodable);
+    }
+    let data = rpc::get_v5_calldata(authority, &name_hash(name)).ok_or(UnreadReason::Undecodable)?;
+    let body =
+        curl_json(session, &eth_call_payload(registry, &data)).ok_or(UnreadReason::RpcFailed)?;
+    if rpc::get_v5_reply_unbound(&body) {
+        return Ok(None);
+    }
+    let reply = rpc::result_hex(&body).ok_or(UnreadReason::RpcFailed)?;
+    if reply.strip_prefix("0x").unwrap_or(&reply).is_empty() {
+        return Err(empty_reply_reason(session, registry));
+    }
+    let (value, type_hash) = rpc::decode_get_v5_binding(&reply).ok_or(UnreadReason::Undecodable)?;
+    Ok(Some(Bound { value, type_hash }))
+}
+
+/// A contract that reverts `supportsInterface` is read as not enumerable, as one answering false is.
+fn enumerable(session: Session, target: &str) -> Read<bool> {
+    if target.parse::<Address>().is_err() {
+        return Err(UnreadReason::Undecodable);
+    }
+    let data = rpc::supports_interface_calldata(rpc::access_control_enumerable_interface_id());
+    let body =
+        curl_json(session, &eth_call_payload(target, &data)).ok_or(UnreadReason::RpcFailed)?;
+    match rpc::classify_bool(&body) {
+        rpc::CallClass::True => Ok(true),
+        rpc::CallClass::False | rpc::CallClass::Reverted => Ok(false),
+        rpc::CallClass::Unknown => Err(empty_reply_reason(session, target)),
+    }
+}
+
+fn role_holders(
+    session: Session,
+    target: &str,
+    role_hash: &str,
+    members: &[String],
+) -> Read<RoleHolders> {
+    let role = rpc::parse_word(role_hash).ok_or(UnreadReason::Undecodable)?;
+    if enumerable(session, target)? {
+        let calls = [call(target, Some(rpc::get_role_members_calldata(role)))];
+        let read = answers(session, &calls);
+        return decoded(&read[0], rpc::decode_role_members).map(RoleHolders::Whole);
+    }
+    held(&answers(session, &held_calls(target, role, members))).map(RoleHolders::DeclaredHeld)
+}
+
+fn safe_slot(session: Session, safe: &str, slot: &str) -> Read<String> {
+    if safe.parse::<Address>().is_err() {
+        return Err(UnreadReason::Undecodable);
+    }
+    let word = eth_get_storage_at(session, safe, slot).ok_or(UnreadReason::RpcFailed)?;
+    rpc::decode_address(&word).ok_or(UnreadReason::Undecodable)
+}
+
+fn safe_policy(session: Session, safe: &str) -> Live {
+    let calls = [
+        call(safe, Some(rpc::get_owners_calldata())),
+        call(safe, Some(rpc::get_threshold_calldata())),
+    ];
+    let read = answers(session, &calls);
+    Live::SafePolicy {
+        owners: decoded(&read[0], rpc::decode_owners),
+        threshold: decoded(&read[1], rpc::decode_uint),
+        modules: safe_modules(session, safe).ok_or(UnreadReason::RpcFailed),
+        guard: safe_slot(session, safe, SAFE_GUARD_SLOT),
+        fallback_handler: safe_slot(session, safe, SAFE_FALLBACK_HANDLER_SLOT),
+    }
+}
+
 fn unread(kind: &ResourceKind, reason: UnreadReason) -> Live {
     match kind {
         ResourceKind::Owner { .. } => Live::Owner { owner: Err(reason) },
@@ -197,7 +273,24 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
                 cancellers_held: held(cancellers_read),
             }
         }
-        _ => unread(kind, UnreadReason::Undecodable),
+        ResourceKind::RegistryBinding {
+            registry,
+            authority,
+            name,
+            ..
+        } => Live::RegistryBinding {
+            bound: bound(session, registry, authority, name),
+        },
+        ResourceKind::RoleSet {
+            target,
+            role_hash,
+            members,
+            ..
+        } => Live::RoleSet {
+            holders: role_holders(session, target, role_hash, members),
+        },
+        ResourceKind::SafePolicy { safe, .. } => safe_policy(session, safe),
+        ResourceKind::Unknown { .. } => Live::Unknown,
     }
 }
 

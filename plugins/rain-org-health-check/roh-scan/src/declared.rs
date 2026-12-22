@@ -32,6 +32,7 @@ pub enum ResourceKind {
         implementation: String,
     },
     RegistryBinding {
+        registry: String,
         authority: String,
         name: String,
         value_type: String,
@@ -211,6 +212,7 @@ fn resource(mut fields: Fields<'_>) -> Result<Resource, Malformed> {
             implementation: fields.required("implementation", address)?,
         },
         "registry-binding" => ResourceKind::RegistryBinding {
+            registry: fields.required("registry", address)?,
             authority: fields.required("authority", address)?,
             name: fields.required("name", text)?,
             value_type: fields.required("valueType", text)?,
