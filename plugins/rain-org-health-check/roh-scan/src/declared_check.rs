@@ -396,11 +396,13 @@ mod tests {
     const CODE_HASH: &str = "0x27a1d2ba57971448796408b5c292bdecff7b30ec23e3a65835127a2b745f893e";
     const OTHER_CODE_HASH: &str =
         "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde";
-    const REASONS: [UnreadReason; 4] = [
+    const REASONS: [UnreadReason; 6] = [
         UnreadReason::NoChain,
         UnreadReason::RpcFailed,
         UnreadReason::NoCode,
         UnreadReason::Undecodable,
+        UnreadReason::RegistryListUnread,
+        UnreadReason::NoRegistry,
     ];
 
     fn list(entries: &[&str]) -> Vec<String> {

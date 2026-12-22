@@ -622,12 +622,75 @@ mod tests {
             (UnreadReason::RpcFailed, "rpc-failed"),
             (UnreadReason::NoCode, "no-code"),
             (UnreadReason::Undecodable, "undecodable"),
+            (UnreadReason::RegistryListUnread, "registry-list-unread"),
+            (UnreadReason::NoRegistry, "no-registry"),
         ];
         for (reason, name) in names {
             let resource = every_kind_resource(0, Live::Owner { owner: Err(reason) });
             assert_eq!(resource["unread"], json!(name));
             assert_eq!(resource["live"], json!({ "owner": { "unread": name } }));
         }
+    }
+
+    #[test]
+    fn a_binding_unread_for_want_of_a_registry_names_that_reason_as_its_binding_read() {
+        let reasons = [
+            (UnreadReason::RegistryListUnread, "registry-list-unread"),
+            (UnreadReason::NoRegistry, "no-registry"),
+        ];
+        for (reason, name) in reasons {
+            let resource = every_kind_resource(3, Live::RegistryBinding { bound: Err(reason) });
+            assert_eq!(resource["status"], json!("unread"));
+            assert_eq!(resource["unread"], json!(name));
+            assert_eq!(resource["live"], json!({ "binding": { "unread": name } }));
+            assert_eq!(resource["drift"], json!([]));
+        }
+    }
+
+    fn binding_file(registry: Option<&str>) -> String {
+        let mut binding = json!({
+            "label": "rain.declared-owner",
+            "kind": "registry-binding",
+            "authority": A,
+            "name": "rain.declared-owner",
+            "valueType": "address",
+            "value": format!("0x{}d0", "00".repeat(31)),
+        });
+        if let Some(registry) = registry {
+            binding["registry"] = json!(registry);
+        }
+        json!({ "chainId": 8453, "rootSafe": ROOT_SAFE, "resources": [binding] }).to_string()
+    }
+
+    #[test]
+    fn a_binding_is_declared_as_its_authority_name_value_type_and_value() {
+        let lives = vec![Live::RegistryBinding { bound: Ok(None) }];
+        let files = [checked_file(&binding_file(None), Some(Chain::Base), lives)];
+        let resource = &document(&files)[0]["resources"][0];
+        assert_eq!(
+            resource["declared"].to_string(),
+            json!({
+                "authority": A,
+                "name": "rain.declared-owner",
+                "valueType": "address",
+                "value": format!("0x{}d0", "00".repeat(31)),
+            })
+            .to_string()
+        );
+        assert_eq!(resource["unknownFields"], json!({}));
+    }
+
+    #[test]
+    fn a_registry_a_file_wrote_on_a_binding_is_an_unknown_field_not_a_declared_one() {
+        let lives = vec![Live::RegistryBinding { bound: Ok(None) }];
+        let with_registry = [checked_file(&binding_file(Some(TARGET)), None, lives.clone())];
+        let without = [checked_file(&binding_file(None), None, lives)];
+        let resource = &document(&with_registry)[0]["resources"][0];
+        assert_eq!(resource["unknownFields"], json!({ "registry": TARGET }));
+        assert_eq!(
+            resource["declared"].to_string(),
+            document(&without)[0]["resources"][0]["declared"].to_string()
+        );
     }
 
     #[test]
