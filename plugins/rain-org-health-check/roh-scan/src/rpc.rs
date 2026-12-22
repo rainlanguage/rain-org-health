@@ -9,10 +9,14 @@ use alloy_sol_types::{sol, SolCall, SolError};
 
 sol! {
     function hasRole(bytes32 role, address account) external view returns (bool);
+    function getRoleMembers(bytes32 role) external view returns (address[]);
+    function getRoleMember(bytes32 role, uint256 index) external view returns (address);
+    function getRoleMemberCount(bytes32 role) external view returns (uint256);
     function getOwners() external view returns (address[]);
     function getThreshold() external view returns (uint256);
     function supportsInterface(bytes4 interfaceId) external view returns (bool);
     function owner() external view returns (address);
+    function pendingOwner() external view returns (address);
     function implementation() external view returns (address);
     function name() external view returns (string);
     function symbol() external view returns (string);
@@ -87,6 +91,9 @@ pub fn supports_interface_calldata(interface_id: [u8; 4]) -> String {
 }
 pub fn owner_calldata() -> String {
     to_hex(ownerCall {}.abi_encode())
+}
+pub fn pending_owner_calldata() -> String {
+    to_hex(pendingOwnerCall {}.abi_encode())
 }
 pub fn implementation_calldata() -> String {
     to_hex(implementationCall {}.abi_encode())
@@ -167,7 +174,41 @@ pub fn has_role_calldata(role: [u8; 32], account: &str) -> Option<String> {
     ))
 }
 
+/// `None` unless `word_hex` is exactly 32 bytes of hex.
+pub fn parse_word(word_hex: &str) -> Option<[u8; 32]> {
+    word_hex.parse::<FixedBytes<32>>().ok().map(|word| word.0)
+}
+
+pub fn get_role_members_calldata(role: [u8; 32]) -> String {
+    to_hex(
+        getRoleMembersCall {
+            role: FixedBytes(role),
+        }
+        .abi_encode(),
+    )
+}
+
+/// The ERC-165 id of OpenZeppelin `IAccessControlEnumerable`.
+pub fn access_control_enumerable_interface_id() -> [u8; 4] {
+    let member = getRoleMemberCall::SELECTOR;
+    let count = getRoleMemberCountCall::SELECTOR;
+    [
+        member[0] ^ count[0],
+        member[1] ^ count[1],
+        member[2] ^ count[2],
+        member[3] ^ count[3],
+    ]
+}
+
 // ---- return decoders (from the `eth_call` result hex) ----
+
+/// Decode a `getRoleMembers` return → the holders as lowercase `0x…`.
+pub fn decode_role_members(result_hex: &str) -> Option<Vec<String>> {
+    let bytes = result_bytes(result_hex)?;
+    getRoleMembersCall::abi_decode_returns(&bytes, false)
+        .ok()
+        .map(|r| r._0.iter().map(|a| a.to_string().to_lowercase()).collect())
+}
 
 /// Decode a `getOwners()` return → the owner addresses as lowercase `0x…`.
 pub fn decode_owners(result_hex: &str) -> Option<Vec<String>> {
@@ -255,11 +296,34 @@ pub fn get_v5_reply_value(body: &[u8]) -> Option<String> {
     if let Some(result) = v.get("result").and_then(|r| r.as_str()) {
         return decode_get_v5_value(result);
     }
-    let data = v.get("error")?.get("data")?.as_str()?;
+    reverted_name_not_registered(&v).then(|| UNBOUND.to_string())
+}
+
+fn reverted_name_not_registered(reply: &serde_json::Value) -> bool {
     let selector = hex::encode(NameNotRegistered::SELECTOR);
-    data.strip_prefix("0x")
-        .filter(|d| d.len() >= 8 && d[..8].eq_ignore_ascii_case(&selector))
-        .map(|_| UNBOUND.to_string())
+    reply
+        .get("error")
+        .and_then(|error| error.get("data"))
+        .and_then(|data| data.as_str())
+        .and_then(|data| data.strip_prefix("0x"))
+        .and_then(|data| data.get(..8))
+        .is_some_and(|head| head.eq_ignore_ascii_case(&selector))
+}
+
+/// Whether a `getV5` JSON-RPC reply reverted `NameNotRegistered`.
+pub fn get_v5_reply_unbound(body: &[u8]) -> bool {
+    serde_json::from_slice::<serde_json::Value>(body)
+        .is_ok_and(|reply| reverted_name_not_registered(&reply))
+}
+
+/// A `getV5` return's bound value and the hash of the type it is bound as, both raw `0x…` hex.
+pub fn decode_get_v5_binding(result_hex: &str) -> Option<(String, String)> {
+    let bytes = result_bytes(result_hex)?;
+    let bound = getV5Call::abi_decode_returns(&bytes, false).ok()?;
+    Some((
+        format!("0x{}", hex::encode(&bound._0)),
+        format!("0x{}", hex::encode(bound._2)),
+    ))
 }
 
 /// Decode a `string` return (`name()` / `symbol()`).
@@ -876,5 +940,181 @@ mod role_id_tests {
     fn an_admin_role_and_its_action_role_differ() {
         assert_ne!(role_id_hex("DEPOSIT"), role_id_hex("DEPOSIT_ADMIN"));
         assert_ne!(role_id("DEPOSIT"), role_id("DEPOSIT_ADMIN"));
+    }
+}
+
+#[cfg(test)]
+mod declared_state_read_tests {
+    use super::*;
+
+    const WORD_20: &str = "0000000000000000000000000000000000000000000000000000000000000020";
+    const WORD_60: &str = "0000000000000000000000000000000000000000000000000000000000000060";
+    const WORD_0: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+    const WORD_1: &str = "0000000000000000000000000000000000000000000000000000000000000001";
+    const WORD_2: &str = "0000000000000000000000000000000000000000000000000000000000000002";
+    const WORD_A1: &str = "00000000000000000000000000000000000000000000000000000000000000a1";
+    const WORD_BEEF: &str = "000000000000000000000000000000000000000000000000000000000000beef";
+    const WORD_D0: &str = "00000000000000000000000000000000000000000000000000000000000000d0";
+    // cast keccak address
+    const ADDRESS_TYPE_HASH: &str =
+        "421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
+
+    #[test]
+    fn pending_owner_calldata_is_the_bare_selector() {
+        // cast sig "pendingOwner()"
+        assert_eq!(pending_owner_calldata(), "0xe30c3978");
+    }
+
+    #[test]
+    fn parse_word_reads_exactly_32_bytes_of_hex() {
+        let mut ascending = [0u8; 32];
+        for (index, byte) in ascending.iter_mut().enumerate() {
+            *byte = index as u8 + 1;
+        }
+        assert_eq!(
+            parse_word("0x0102030405060708090a0b0c0d0e0f101112131415161718191A1B1C1D1E1F20"),
+            Some(ascending)
+        );
+        assert_eq!(parse_word(&format!("0x{WORD_0}")), Some([0u8; 32]));
+    }
+
+    #[test]
+    fn parse_word_is_none_for_another_length_or_non_hex() {
+        assert_eq!(parse_word(&format!("0x{}", &WORD_1[2..])), None);
+        assert_eq!(parse_word(&format!("0x{WORD_1}00")), None);
+        assert_eq!(parse_word(&format!("0x{}zz", &WORD_1[2..])), None);
+        assert_eq!(parse_word("0x"), None);
+        assert_eq!(parse_word(""), None);
+        assert_eq!(parse_word("MINTER"), None);
+    }
+
+    #[test]
+    fn get_role_members_calldata_is_the_selector_then_the_role() {
+        // cast sig "getRoleMembers(bytes32)"
+        assert_eq!(
+            get_role_members_calldata([0x11; 32]),
+            format!("0xa3246ad3{}", "11".repeat(32))
+        );
+        let role = parse_word(&format!("0x{ADDRESS_TYPE_HASH}")).unwrap();
+        assert_eq!(
+            get_role_members_calldata(role),
+            format!("0xa3246ad3{ADDRESS_TYPE_HASH}")
+        );
+    }
+
+    #[test]
+    fn access_control_enumerable_interface_id_is_the_erc165_id() {
+        // OpenZeppelin `type(IAccessControlEnumerable).interfaceId`:
+        // getRoleMember 0x9010d07c xor getRoleMemberCount 0xca15c873.
+        assert_eq!(
+            access_control_enumerable_interface_id(),
+            [0x5a, 0x05, 0x18, 0x0f]
+        );
+    }
+
+    #[test]
+    fn decode_role_members_reads_an_address_array_lowercased_in_order() {
+        let two = format!("0x{WORD_20}{WORD_2}{WORD_BEEF}{WORD_A1}");
+        assert_eq!(
+            decode_role_members(&two),
+            Some(vec![
+                "0x000000000000000000000000000000000000beef".to_string(),
+                "0x00000000000000000000000000000000000000a1".to_string(),
+            ])
+        );
+        let checksummed = format!(
+            "0x{WORD_20}{WORD_1}000000000000000000000000fd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99"
+        );
+        assert_eq!(
+            decode_role_members(&checksummed),
+            Some(vec![
+                "0xfd0732dc9e303f09fcef3a7388ad10a83459ec99".to_string()
+            ])
+        );
+    }
+
+    #[test]
+    fn decode_role_members_reads_an_empty_array_as_no_holders() {
+        assert_eq!(
+            decode_role_members(&format!("0x{WORD_20}{WORD_0}")),
+            Some(Vec::new())
+        );
+    }
+
+    #[test]
+    fn decode_role_members_is_none_for_an_empty_truncated_or_non_hex_return() {
+        assert_eq!(decode_role_members("0x"), None);
+        assert_eq!(
+            decode_role_members(&format!("0x{WORD_20}{WORD_2}{WORD_A1}")),
+            None
+        );
+        assert_eq!(decode_role_members(&format!("0x{WORD_20}")), None);
+        assert_eq!(decode_role_members("0xzz"), None);
+    }
+
+    fn reply_reverted_with(data: &str) -> String {
+        format!(
+            r#"{{"jsonrpc":"2.0","id":1,"error":{{"code":3,"message":"execution reverted","data":"{data}"}}}}"#
+        )
+    }
+
+    #[test]
+    fn get_v5_reply_unbound_is_true_for_a_name_not_registered_revert() {
+        let selector = hex::encode(NameNotRegistered::SELECTOR);
+        let exact = reply_reverted_with(&format!("0x{selector}{WORD_A1}{WORD_D0}"));
+        assert!(get_v5_reply_unbound(exact.as_bytes()));
+        let upper = reply_reverted_with(&format!("0x{}", selector.to_uppercase()));
+        assert!(get_v5_reply_unbound(upper.as_bytes()));
+    }
+
+    #[test]
+    fn get_v5_reply_unbound_is_false_for_every_other_reply() {
+        let selector = hex::encode(NameNotRegistered::SELECTOR);
+        let other_error = reply_reverted_with("0x08c379a0");
+        assert!(!get_v5_reply_unbound(other_error.as_bytes()));
+        let short = reply_reverted_with(&format!("0x{}", &selector[..6]));
+        assert!(!get_v5_reply_unbound(short.as_bytes()));
+        let unprefixed = reply_reverted_with(&selector);
+        assert!(!get_v5_reply_unbound(unprefixed.as_bytes()));
+        let no_data =
+            br#"{"jsonrpc":"2.0","id":1,"error":{"code":-32000,"message":"execution reverted"}}"#;
+        assert!(!get_v5_reply_unbound(no_data));
+        let result = format!(r#"{{"jsonrpc":"2.0","id":1,"result":"0x{selector}"}}"#);
+        assert!(!get_v5_reply_unbound(result.as_bytes()));
+        assert!(!get_v5_reply_unbound(b"not json"));
+        assert!(!get_v5_reply_unbound(b""));
+    }
+
+    #[test]
+    fn decode_get_v5_binding_reads_the_raw_value_and_its_type_hash() {
+        let address_value = format!("0x{WORD_60}{WORD_1}{ADDRESS_TYPE_HASH}{WORD_20}{WORD_D0}");
+        assert_eq!(
+            decode_get_v5_binding(&address_value),
+            Some((format!("0x{WORD_D0}"), format!("0x{ADDRESS_TYPE_HASH}")))
+        );
+        let one_byte = format!(
+            "0x{WORD_60}{WORD_0}{WORD_BEEF}{WORD_1}ab{}",
+            "00".repeat(31)
+        );
+        assert_eq!(
+            decode_get_v5_binding(&one_byte),
+            Some(("0xab".to_string(), format!("0x{WORD_BEEF}")))
+        );
+        let empty_value = format!("0x{WORD_60}{WORD_0}{WORD_0}{WORD_0}");
+        assert_eq!(
+            decode_get_v5_binding(&empty_value),
+            Some(("0x".to_string(), format!("0x{WORD_0}")))
+        );
+    }
+
+    #[test]
+    fn decode_get_v5_binding_is_none_for_an_empty_truncated_or_non_hex_return() {
+        assert_eq!(decode_get_v5_binding("0x"), None);
+        assert_eq!(
+            decode_get_v5_binding(&format!("0x{WORD_60}{WORD_1}{ADDRESS_TYPE_HASH}{WORD_20}")),
+            None
+        );
+        assert_eq!(decode_get_v5_binding(&format!("0x{WORD_D0}")), None);
+        assert_eq!(decode_get_v5_binding("0xzz"), None);
     }
 }

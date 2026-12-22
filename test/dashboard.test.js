@@ -14868,3 +14868,1141 @@ Deno.test("worklist: the page bootstrap renders the worklist from the fetched sn
   assert(/renderKpis\(hq, parseHistory\(histText\)\);/.test(boot), "bootstrap calls renderKpis with the parsed rollup");
   assert(/renderWorklist\(hq, Date\.now\(\)\);/.test(boot), "bootstrap calls renderWorklist(hq, Date.now())");
 });
+
+// ---- deployments.html: declared state ----
+
+const DECL_SAFE = "0xe70d821f3462a074e63b42d0AaC6523faAe1d611";
+const DECL_TARGET = "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b";
+const DECL_OWNER = "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329";
+const DECL_STRAY = "0xdb9152e46c1d140db6a6f814461f21c571f3275e";
+const DECL_UNDECLARED = "0x5e4d55a5b5e3b7d1c0f1a2b3c4d5e6f708090a0b";
+const DECL_ROLE_HASH = "0x" + "5c".repeat(32);
+const DECL_BASESCAN = "https://basescan.org/address/";
+
+// One entry of `declaredState`, shaped like `declared_json::file_json`.
+function declaredFile(over = {}) {
+  return {
+    org: "some-org",
+    repo: "some.repo",
+    source: "expected-state/8453.json",
+    chainId: 8453,
+    network: "base",
+    rootSafe: DECL_SAFE,
+    error: null,
+    unknownFields: {},
+    resources: [],
+    ...over,
+  };
+}
+
+// `declared_json::resource_json`: an `owner` resource that matches the chain.
+function declaredResource(over = {}) {
+  return {
+    label: "token owner",
+    kind: "owner",
+    status: "ok",
+    declared: { target: DECL_TARGET, owner: DECL_OWNER },
+    unknownFields: {},
+    live: { owner: { read: DECL_OWNER } },
+    drift: [],
+    unread: null,
+    notes: [],
+    ...over,
+  };
+}
+
+// `file_json` for a file whose state never parsed.
+function declaredUnreadFile(source, error) {
+  return declaredFile({
+    source,
+    chainId: null,
+    network: null,
+    rootSafe: null,
+    error,
+  });
+}
+
+function declaredSection(data) {
+  const panels = panelsOf(deploymentsBox(data));
+  return sectionUnder(panels.contracts, "Declared state");
+}
+
+function declaredShown(node) {
+  if (typeof node === "string") return node;
+  return node._text !== undefined
+    ? node._text
+    : node.children.map(declaredShown);
+}
+
+function declaredGroups(detail) {
+  const groups = {};
+  let title = null;
+  for (const c of detail.children) {
+    if (c.className === "decl-grouphead") {
+      title = c.textContent;
+      groups[title] = [];
+    } else groups[title].push(declaredShown(c));
+  }
+  return groups;
+}
+
+function declaredLines(detail, title) {
+  const lines = [];
+  let under = null;
+  for (const c of detail.children) {
+    if (c.className === "decl-grouphead") under = c.textContent;
+    else if (under === title) lines.push(c);
+  }
+  return lines;
+}
+
+function declaredLineParts(line, what) {
+  assert(
+    line.tagName === "div" && line.className === "bcn-line decl-line",
+    what + " line: " + line.tagName + "." + line.className,
+  );
+  assert(
+    line.children.length === 2,
+    what + ": a line is its key and one value container, got " +
+      line.children.length + " children",
+  );
+  const [key, val] = line.children;
+  assert(
+    key.tagName === "span" && key.className === "bcn-key decl-key",
+    what + " key: " + key.tagName + "." + key.className,
+  );
+  assert(val.tagName === "span", what + " value container: " + val.tagName);
+  return { key, val };
+}
+
+function assertJson(actual, expected, what) {
+  const got = JSON.stringify(actual);
+  assert(got === JSON.stringify(expected), what + ": " + got);
+}
+
+function declaredRow(resource, file = {}) {
+  const sec = declaredSection({
+    declaredState: [declaredFile({ ...file, resources: [resource] })],
+  });
+  const rows = collect(sec, "own-row");
+  assert(rows.length === 1, "one row per resource, got " + rows.length);
+  const [rc, detail, pill] = rows[0].children;
+  return { row: rows[0], rc, detail, pill, groups: declaredGroups(detail) };
+}
+
+Deno.test("deployments: declared state renders on the contracts tab whether or not the owner constants were read", () => {
+  const declaredState = [declaredFile({ resources: [declaredResource()] })];
+  for (
+    const [data, path] of [
+      [{ declaredState }, "owners unavailable"],
+      [{ ...OWNERS, declaredState }, "owners read"],
+    ]
+  ) {
+    const panels = panelsOf(deploymentsBox(data));
+    for (const [tab, panel] of Object.entries(panels)) {
+      const n = headings(panel).filter((h) => h === "Declared state").length;
+      assert(
+        n === (tab === "contracts" ? 1 : 0),
+        `${path}: ${n} Declared state headings on the ${tab} tab`,
+      );
+    }
+    const sec = sectionUnder(panels.contracts, "Declared state");
+    assert(
+      collect(sec, "own-group").length === 1 &&
+        collect(sec, "own-row").length === 1,
+      path + ": the file and its resource are rendered",
+    );
+  }
+});
+
+Deno.test("deployments: a scan without the declaredState key says the scan carries no declared state", () => {
+  for (
+    const data of [
+      {},
+      { declaredState: null },
+      { declaredState: "x" },
+      { declaredState: {} },
+    ]
+  ) {
+    const sec = declaredSection(data);
+    assert(sec, "the section is still headed: " + JSON.stringify(data));
+    assertJson(
+      collect(sec, "decl-empty").map((e) => e.textContent),
+      ["This scan carries no declared state."],
+      JSON.stringify(data),
+    );
+    assert(collect(sec, "own-group").length === 0, "no file group");
+  }
+});
+
+Deno.test("deployments: an empty declaredState says no scanned repo publishes an expected-state file", () => {
+  const sec = declaredSection({ declaredState: [] });
+  assertJson(
+    collect(sec, "decl-empty").map((e) => e.textContent),
+    ["No scanned repo publishes an expected-state file."],
+    "empty list",
+  );
+  assert(collect(sec, "own-group").length === 0, "no file group");
+});
+
+Deno.test("deployments: a declared file with no resources says so under its own heading and builds no table", () => {
+  const sec = declaredSection({
+    declaredState: [
+      declaredFile(),
+      declaredFile({
+        source: "expected-state/1.json",
+        chainId: 1,
+        network: "ethereum",
+        resources: [declaredResource()],
+      }),
+    ],
+  });
+  const [bare, filled] = collect(sec, "own-group");
+  assertJson(
+    collect(bare, "decl-empty").map((e) => e.textContent),
+    ["This file declares no resources."],
+    "the file without resources",
+  );
+  assert(
+    collect(bare, "own-table").length === 0 &&
+      collect(bare, "own-row").length === 0,
+    "no table for a file without resources",
+  );
+  assert(
+    tags(bare, "a")[0].textContent === "some-org/some.repo",
+    "the bare file keeps its heading",
+  );
+  assert(
+    collect(filled, "decl-empty").length === 0 &&
+      collect(filled, "own-row").length === 1,
+    "a file with a resource carries no empty state",
+  );
+  assert(
+    collect(sec, "decl-empty").length === 1,
+    "no section-level empty state beside a listed file",
+  );
+});
+
+Deno.test("deployments: a declared file is headed by its repo link, source path, chain, network and root Safe", () => {
+  const sec = declaredSection({ declaredState: [declaredFile()] });
+  const [grp] = collect(sec, "own-group");
+  const [head, meta] = grp.children;
+  const repo = tags(head, "a")[0];
+  assert(head.className === "own-grouphead", head.className);
+  assert(repo.textContent === "some-org/some.repo", repo.textContent);
+  assert(repo.href === "https://github.com/some-org/some.repo", repo.href);
+  assertJson(
+    declaredShown(meta),
+    ["expected-state/8453.json", "chain 8453", "base", "root Safe", DECL_SAFE],
+    "file meta",
+  );
+  const safe = meta.children[4];
+  assert(
+    safe.tagName === "a" && safe.href === DECL_BASESCAN + DECL_SAFE,
+    "the root Safe links to its chain's explorer: " + safe.href,
+  );
+});
+
+Deno.test("deployments: a declared file on a chain no scanned network answers to says so and leaves its addresses unlinked", () => {
+  const sec = declaredSection({
+    declaredState: [
+      declaredFile({
+        source: "expected-state/999.json",
+        chainId: 999,
+        network: null,
+        resources: [
+          declaredResource({
+            status: "unread",
+            live: { owner: { unread: "no-chain" } },
+            unread: "no-chain",
+          }),
+        ],
+      }),
+    ],
+  });
+  const [grp] = collect(sec, "own-group");
+  const meta = grp.children[1];
+  assertJson(
+    declaredShown(meta),
+    [
+      "expected-state/999.json",
+      "chain 999",
+      "not a scanned chain",
+      "root Safe",
+      DECL_SAFE,
+    ],
+    "file meta",
+  );
+  assert(meta.children[4].tagName === "span", "the root Safe is not a link");
+  assert(tags(collect(grp, "own-table")[0], "a").length === 0, "no row links");
+});
+
+Deno.test("deployments: a declared file that was not read shows the reason, where its parse failed and the message, and claims nothing about resources", () => {
+  const MESSAGE = "the expected-state file could not be used";
+  const parse = (reason, section, resourceIndex, field) => ({
+    reason,
+    section,
+    resourceIndex,
+    field,
+  });
+  const sec = declaredSection({
+    declaredState: [
+      declaredUnreadFile("expected-state/1.json", {
+        reason: "unparsed",
+        parse: parse("malformed", "resource", 0, "owner"),
+        message: MESSAGE,
+      }),
+      declaredUnreadFile("expected-state/2.json", {
+        reason: "unparsed",
+        parse: parse("malformed", "envelope", null, "chainId"),
+        message: MESSAGE,
+      }),
+      declaredUnreadFile("expected-state/3.json", {
+        reason: "unparsed",
+        parse: parse("not-json", null, null, null),
+        message: MESSAGE,
+      }),
+      declaredUnreadFile("expected-state/4.json", {
+        reason: "file-unfetched",
+        parse: null,
+        message: MESSAGE,
+      }),
+    ],
+  });
+  const groups = collect(sec, "own-group");
+  const banners = [
+    ["Not read: unparsed", "malformed · resource · 0 · owner", MESSAGE],
+    ["Not read: unparsed", "malformed · envelope · chainId", MESSAGE],
+    ["Not read: unparsed", "not-json", MESSAGE],
+    ["Not read: file-unfetched", MESSAGE],
+  ];
+  assert(groups.length === banners.length, "one group per file");
+  groups.forEach((grp, i) => {
+    const source = `expected-state/${i + 1}.json`;
+    assertJson(
+      declaredShown(grp.children[1]),
+      [source, "chain not read"],
+      source + " meta",
+    );
+    const shown = collect(grp, "own-verify");
+    assert(
+      shown.length === 1 &&
+        shown[0].className === "own-verify own-verify-error",
+      source + " has one error banner",
+    );
+    assertJson(declaredShown(shown[0]), banners[i], source + " banner");
+    assert(
+      collect(grp, "decl-empty").length === 0,
+      source + ": an unread file is not reported as declaring no resources",
+    );
+    assert(collect(grp, "own-table").length === 0, source + ": no table");
+  });
+});
+
+Deno.test("deployments: a declared resource that matches the chain shows its label, kind, declared fields and live values as ok", () => {
+  const { row, rc, pill, groups } = declaredRow(declaredResource());
+  assert(row.className === "own-row decl-row-ok", row.className);
+  assertJson(declaredShown(rc), ["token owner", "owner"], "label then kind");
+  assert(
+    pill.className === "own-status decl-status-ok" && pill.textContent === "ok",
+    pill.className + " " + pill.textContent,
+  );
+  assertJson(
+    groups,
+    {
+      declared: [["target", [DECL_TARGET]], ["owner", [DECL_OWNER]]],
+      live: [["owner", [DECL_OWNER]]],
+    },
+    "ok row",
+  );
+});
+
+Deno.test("deployments: a drifted resource shows one line per drift entry in the scan's order, a set's missing and undeclared members each on their own line", () => {
+  const { row, pill, groups } = declaredRow(
+    declaredResource({
+      label: "root Safe policy",
+      kind: "safe-policy",
+      status: "drift",
+      declared: {
+        safe: DECL_SAFE,
+        owners: [DECL_OWNER, DECL_STRAY],
+        threshold: 2,
+        modules: [],
+        guard: DECL_TARGET,
+        fallbackHandler: DECL_TARGET,
+      },
+      live: {
+        owners: { read: [DECL_OWNER, DECL_UNDECLARED] },
+        threshold: { read: 1 },
+        modules: { read: [] },
+        guard: { read: DECL_TARGET },
+        fallbackHandler: { read: DECL_TARGET },
+      },
+      drift: [
+        { field: "owners", declared: DECL_STRAY, live: "absent" },
+        { field: "owners", declared: "absent", live: DECL_UNDECLARED },
+        { field: "threshold", declared: "2", live: "1" },
+      ],
+    }),
+  );
+  assert(row.className === "own-row decl-row-drift", row.className);
+  assert(
+    pill.className === "own-status decl-status-drift" &&
+      pill.textContent === "drift",
+    pill.className + " " + pill.textContent,
+  );
+  assertJson(
+    groups.drift,
+    [
+      ["owners", [["declared", DECL_STRAY], ["live", "absent"]]],
+      ["owners", [["declared", "absent"], ["live", DECL_UNDECLARED]]],
+      ["threshold", [["declared", "2"], ["live", "1"]]],
+    ],
+    "drift lines",
+  );
+  assertJson(
+    Object.keys(groups),
+    ["declared", "live", "drift"],
+    "drift row groups",
+  );
+});
+
+Deno.test("deployments: a drift line holds one value container of two pairs, the declared side then the live side, each a side label followed by its value", () => {
+  const { detail } = declaredRow(
+    declaredResource({
+      status: "drift",
+      live: { owner: { read: DECL_STRAY } },
+      drift: [{ field: "owner", declared: DECL_OWNER, live: DECL_STRAY }],
+    }),
+  );
+  const lines = declaredLines(detail, "drift");
+  assert(lines.length === 1, "one drift line, got " + lines.length);
+  const { key, val } = declaredLineParts(lines[0], "drift");
+  assert(key.textContent === "owner", key.textContent);
+  assert(val.className === "decl-val decl-drift", val.className);
+  assertJson(
+    val.children.map((pair) => [pair.tagName, pair.className]),
+    [["span", "decl-pair"], ["span", "decl-pair"]],
+    "the container's pairs",
+  );
+  const sides = [["declared", DECL_OWNER], ["live", DECL_STRAY]];
+  val.children.forEach((pair, i) => {
+    const [side, value] = sides[i];
+    assert(
+      pair.children.length === 2,
+      side + " pair is a label and a value, got " + pair.children.length,
+    );
+    const [label, node] = pair.children;
+    assert(
+      label.tagName === "span" && label.className === "own-note" &&
+        label.textContent === side,
+      `pair ${i} label: ${label.className} ${label.textContent}`,
+    );
+    assert(
+      node.textContent === value,
+      `pair ${i} value: ${node.textContent}`,
+    );
+  });
+});
+
+Deno.test("deployments: an address in a drift value links to the explorer of the file's chain, and the absent side is plain text", () => {
+  const resource = declaredResource({
+    label: "minters",
+    kind: "role-set",
+    status: "drift",
+    declared: {
+      target: DECL_TARGET,
+      role: "MINTER",
+      roleHash: DECL_ROLE_HASH,
+      members: [DECL_OWNER, DECL_STRAY],
+    },
+    live: {
+      holders: {
+        read: { enumerated: true, members: [DECL_OWNER, DECL_UNDECLARED] },
+      },
+    },
+    drift: [
+      { field: "members", declared: DECL_STRAY, live: "absent" },
+      { field: "members", declared: "absent", live: DECL_UNDECLARED },
+    ],
+  });
+  const driftValues = (file) =>
+    declaredLines(declaredRow(resource, file).detail, "drift").map((l) =>
+      declaredLineParts(l, "drift").val.children.map((pair) => pair.children[1])
+    );
+  for (
+    const [file, explorer] of [
+      [{}, DECL_BASESCAN],
+      [
+        { source: "expected-state/1.json", chainId: 1, network: "ethereum" },
+        "https://etherscan.io/address/",
+      ],
+    ]
+  ) {
+    const [[missing, absentLive], [absentDeclared, undeclared]] = driftValues(
+      file,
+    );
+    for (
+      const [node, address] of [
+        [missing, DECL_STRAY],
+        [undeclared, DECL_UNDECLARED],
+      ]
+    ) {
+      assert(
+        node.tagName === "a" && node.className === "own-addr" &&
+          node.textContent === address && node.href === explorer + address,
+        `${explorer}: ${node.tagName} ${node.textContent} -> ${node.href}`,
+      );
+    }
+    for (const node of [absentLive, absentDeclared]) {
+      assert(
+        node.tagName === "span" && node.className === "own-addr" &&
+          node.textContent === "absent" && node.href === undefined,
+        `${explorer}: absent is ${node.tagName} ${node.textContent} ${node.href}`,
+      );
+    }
+  }
+  const unscanned = driftValues({ chainId: 999, network: null });
+  assertJson(
+    unscanned.map((pair) => pair.map((n) => [n.tagName, n.textContent])),
+    [
+      [["span", DECL_STRAY], ["span", "absent"]],
+      [["span", "absent"], ["span", DECL_UNDECLARED]],
+    ],
+    "no explorer for the file's chain leaves a drift address unlinked",
+  );
+});
+
+Deno.test("deployments: an unread resource shows its reason and marks the live field unread", () => {
+  const { row, detail, pill, groups } = declaredRow(
+    declaredResource({
+      status: "unread",
+      live: { owner: { unread: "rpc-failed" } },
+      unread: "rpc-failed",
+    }),
+  );
+  assert(row.className === "own-row decl-row-unread", row.className);
+  assert(
+    pill.className === "own-status decl-status-unread" &&
+      pill.textContent === "unread",
+    pill.className + " " + pill.textContent,
+  );
+  assertJson(
+    groups,
+    {
+      declared: [["target", [DECL_TARGET]], ["owner", [DECL_OWNER]]],
+      live: [["owner", ["unread: rpc-failed"]]],
+      unread: [["reason", ["rpc-failed"]]],
+    },
+    "unread row",
+  );
+  assertJson(
+    collect(detail, "own-missing").map((n) => n.textContent),
+    ["unread: rpc-failed", "rpc-failed"],
+    "the unread live value and the reason are both marked missing",
+  );
+});
+
+Deno.test("deployments: a resource of an unknown kind is kept with its raw kind and fields", () => {
+  const codehash = "0x" + "ab".repeat(32);
+  const { row, rc, pill, groups } = declaredRow(
+    declaredResource({
+      label: "token code",
+      kind: "code",
+      status: "unknown-kind",
+      declared: {},
+      unknownFields: { target: DECL_TARGET, codehash },
+      live: {},
+    }),
+  );
+  assert(row.className === "own-row decl-row-unknown", row.className);
+  assertJson(declaredShown(rc), ["token code", "code"], "label then kind");
+  assert(
+    pill.className === "own-status decl-status-unknown" &&
+      pill.textContent === "unknown-kind",
+    pill.className + " " + pill.textContent,
+  );
+  assertJson(
+    groups,
+    {
+      "unknown fields": [["target", [DECL_TARGET]], ["codehash", [codehash]]],
+    },
+    "unknown-kind row",
+  );
+});
+
+Deno.test("deployments: a live value shows what was read whatever its shape, or unread with its reason", () => {
+  const typeHash = "0x" + "7e".repeat(32);
+  const live = (kind, values) =>
+    declaredRow(declaredResource({ kind, declared: {}, live: values }));
+
+  const safe = live("safe-policy", {
+    owners: { read: [DECL_OWNER, DECL_STRAY] },
+    threshold: { read: 2 },
+    modules: { read: [] },
+    guard: { unread: "undecodable" },
+    fallbackHandler: { unread: "no-code" },
+  });
+  assertJson(
+    safe.groups.live,
+    [
+      ["owners", [[DECL_OWNER, DECL_STRAY]]],
+      ["threshold", ["2"]],
+      ["modules", [["none"]]],
+      ["guard", ["unread: undecodable"]],
+      ["fallbackHandler", ["unread: no-code"]],
+    ],
+    "safe policy live values",
+  );
+  assertJson(
+    tags(safe.detail, "a").map((a) => a.href),
+    [DECL_BASESCAN + DECL_OWNER, DECL_BASESCAN + DECL_STRAY],
+    "read addresses link to the file's chain explorer",
+  );
+  assertJson(
+    collect(safe.detail, "own-missing").map((n) => n.textContent),
+    ["unread: undecodable", "unread: no-code"],
+    "only the unread values are marked missing",
+  );
+
+  assertJson(
+    live("registry-binding", { binding: { read: null } }).groups.live,
+    [["binding", ["none"]]],
+    "an unbound registry name",
+  );
+  assertJson(
+    live("registry-binding", {
+      binding: { read: { value: "0x01", typeHash } },
+    }).groups.live,
+    [["binding", [[["value", "0x01"], ["typeHash", typeHash]]]]],
+    "a bound registry name",
+  );
+  assertJson(
+    live("role-set", {
+      holders: { read: { enumerated: false, declaredHeld: [true, false] } },
+    }).groups.live,
+    [["holders", [[["enumerated", "false"], ["declaredHeld", [
+      "true",
+      "false",
+    ]]]]]],
+    "role holders checked one by one",
+  );
+  assertJson(
+    live("role-set", {
+      holders: { read: { enumerated: true, members: [DECL_OWNER] } },
+    }).groups.live,
+    [["holders", [[["enumerated", "true"], ["members", [DECL_OWNER]]]]]],
+    "role holders enumerated",
+  );
+  assertJson(
+    live("clone-initialisation", { initialised: { read: false } }).groups.live,
+    [["initialised", ["false"]]],
+    "a false read is shown, not dropped",
+  );
+  assertJson(
+    live("timelock", { minDelay: { read: 0 } }).groups.live,
+    [["minDelay", ["0"]]],
+    "a zero read is shown, not dropped",
+  );
+});
+
+Deno.test("deployments: a resource whose holders were not read whole is a partial row carrying the note that undeclared holders were not checked", () => {
+  const notes = [{ note: "undeclared-holders-not-checked", account: null }];
+  for (
+    const resource of [
+      declaredResource({
+        label: "minters",
+        kind: "role-set",
+        status: "partial",
+        declared: {
+          target: DECL_TARGET,
+          role: "MINTER",
+          roleHash: DECL_ROLE_HASH,
+          members: [DECL_OWNER],
+        },
+        live: {
+          holders: { read: { enumerated: false, declaredHeld: [true] } },
+        },
+        notes,
+      }),
+      declaredResource({
+        label: "admin timelock",
+        kind: "timelock",
+        status: "partial",
+        declared: {
+          timelock: DECL_TARGET,
+          minDelay: 86400,
+          proposers: [DECL_SAFE],
+          executors: [DECL_SAFE],
+          cancellers: [DECL_OWNER],
+        },
+        live: {
+          minDelay: { read: 86400 },
+          proposersHeld: { read: [true] },
+          executorsHeld: { read: [true] },
+          cancellersHeld: { read: [true] },
+        },
+        notes,
+      }),
+    ]
+  ) {
+    const { row, pill, groups } = declaredRow(resource);
+    assert(
+      row.className === "own-row decl-row-partial",
+      resource.kind + " row: " + row.className,
+    );
+    assert(
+      pill.className === "own-status decl-status-partial" &&
+        pill.textContent === "partial",
+      resource.kind + " pill: " + pill.className + " " + pill.textContent,
+    );
+    assertJson(
+      groups.notes,
+      [["note", ["undeclared holders not checked"]]],
+      resource.kind + " note",
+    );
+    assertJson(
+      Object.keys(groups),
+      ["declared", "live", "notes"],
+      resource.kind + " row groups",
+    );
+  }
+});
+
+Deno.test("deployments: a pending owner note names the pending account inside the note's value container, linked to the file's explorer", () => {
+  const { detail, groups } = declaredRow(
+    declaredResource({
+      kind: "two-step-owner",
+      live: { owner: { read: DECL_OWNER }, pendingOwner: { read: DECL_STRAY } },
+      notes: [{ note: "pending-owner", account: DECL_STRAY }],
+    }),
+  );
+  assertJson(
+    groups.notes,
+    [["note", ["pending owner", DECL_STRAY]]],
+    "pending owner note",
+  );
+  const [line] = declaredLines(detail, "notes");
+  const { val } = declaredLineParts(line, "note");
+  assert(val.className === "decl-val", val.className);
+  const [text, account] = val.children;
+  assert(
+    text.tagName === "span" && text.className === "own-note",
+    "note text: " + text.tagName + "." + text.className,
+  );
+  assert(
+    account.tagName === "a" && account.href === DECL_BASESCAN + DECL_STRAY,
+    "note account: " + account.tagName + " " + account.href,
+  );
+});
+
+Deno.test("deployments: every declared-state line is its key and one value container, a list value kept as a list and an object value as key/value pairs", () => {
+  const typeHash = "0x" + "7e".repeat(32);
+  const sec = declaredSection({
+    declaredState: [
+      declaredFile({
+        unknownFields: { schema: 2 },
+        resources: [
+          declaredResource({
+            kind: "safe-policy",
+            status: "unread",
+            declared: { safe: DECL_SAFE, owners: [DECL_OWNER, DECL_STRAY] },
+            unknownFields: { salt: "0x01" },
+            live: {
+              owners: { read: [DECL_OWNER, DECL_STRAY] },
+              binding: { read: { value: "0x01", typeHash } },
+              guard: { unread: "rpc-failed" },
+            },
+            drift: [{ field: "threshold", declared: "2", live: "1" }],
+            unread: "rpc-failed",
+            notes: [{ note: "pending-owner", account: DECL_STRAY }],
+          }),
+        ],
+      }),
+    ],
+  });
+  const [grp] = collect(sec, "own-group");
+  const lines = collect(grp, "bcn-line");
+  assertJson(
+    lines.map((l) => l.children[0].textContent),
+    [
+      "schema",
+      "safe",
+      "owners",
+      "salt",
+      "owners",
+      "binding",
+      "guard",
+      "threshold",
+      "reason",
+      "note",
+    ],
+    "the lines of the file and its resource",
+  );
+  const containers = lines.map((l, i) => declaredLineParts(l, "line " + i).val);
+  assertJson(
+    containers.map((v) => v.className),
+    [
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val decl-drift",
+      "decl-val",
+      "decl-val",
+    ],
+    "value container classes",
+  );
+  const only = (i) => {
+    const v = containers[i];
+    assert(v.children.length === 1, `line ${i} holds one value node`);
+    return v.children[0];
+  };
+  for (const i of [2, 4]) {
+    const list = only(i);
+    assert(
+      list.tagName === "span" && list.className === "decl-list",
+      `line ${i} list: ${list.tagName}.${list.className}`,
+    );
+    assertJson(
+      list.children.map((n) => [n.tagName, n.textContent]),
+      [["a", DECL_OWNER], ["a", DECL_STRAY]],
+      `line ${i} list items`,
+    );
+  }
+  const pairs = only(5);
+  assert(
+    pairs.tagName === "span" && pairs.className === "decl-pairs",
+    "object value: " + pairs.tagName + "." + pairs.className,
+  );
+  assertJson(
+    pairs.children.map((pair) => [
+      pair.className,
+      ...pair.children.map((n) => [n.className, n.textContent]),
+    ]),
+    [
+      ["decl-pair", ["bcn-key decl-key", "value"], ["own-addr", "0x01"]],
+      ["decl-pair", ["bcn-key decl-key", "typeHash"], ["own-addr", typeHash]],
+    ],
+    "object value pairs",
+  );
+});
+
+Deno.test("deployments: fields the reader does not know are shown on the file and on the resource", () => {
+  const sec = declaredSection({
+    declaredState: [
+      declaredFile({
+        unknownFields: { schema: 2, extra: ["a", "b"] },
+        resources: [declaredResource({ unknownFields: { salt: "0x01" } })],
+      }),
+    ],
+  });
+  const [grp] = collect(sec, "own-group");
+  const ofFile = collect(grp, "bcn-detail").filter((d) => d.parent === grp);
+  assert(ofFile.length === 1, "one file-level detail block");
+  assertJson(
+    declaredGroups(ofFile[0]),
+    { "unknown fields": [["schema", ["2"]], ["extra", [["a", "b"]]]] },
+    "file-level unknown fields",
+  );
+  const detail = collect(grp, "own-row")[0].children[1];
+  assertJson(
+    declaredGroups(detail),
+    {
+      declared: [["target", [DECL_TARGET]], ["owner", [DECL_OWNER]]],
+      "unknown fields": [["salt", ["0x01"]]],
+      live: [["owner", [DECL_OWNER]]],
+    },
+    "resource-level unknown fields",
+  );
+});
+
+Deno.test("deployments: a declared file without unknown fields shows no unknown-fields block", () => {
+  const sec = declaredSection({
+    declaredState: [declaredFile({ resources: [declaredResource()] })],
+  });
+  const [grp] = collect(sec, "own-group");
+  assert(
+    collect(grp, "bcn-detail").every((d) => d.parent !== grp),
+    "no file-level detail block",
+  );
+  assert(
+    collect(grp, "decl-grouphead").every((h) =>
+      h.textContent !== "unknown fields"
+    ),
+    "no unknown-fields heading",
+  );
+});
+
+Deno.test("hostile input: a declared label, kind, status, field name and value, and every file and error string render as text", () => {
+  const p = (k) => `<img src=x onerror="alert('${k}')">`;
+  const sec = declaredSection({
+    declaredState: [
+      declaredFile({
+        org: p("org"),
+        repo: p("repo"),
+        source: p("source"),
+        chainId: p("chainId"),
+        network: p("network"),
+        rootSafe: p("rootSafe"),
+        unknownFields: { [p("file field")]: p("file field value") },
+        resources: [
+          declaredResource({
+            label: XSS_IMG,
+            kind: p("kind"),
+            status: p("status"),
+            declared: {
+              [p("declared field")]: XSS_SCRIPT,
+              list: [XSS_SVG],
+              nested: { [XSS_OBJ]: XSS_ATTR },
+            },
+            unknownFields: { [p("unknown field")]: p("unknown value") },
+            live: {
+              [p("live field")]: { read: p("live value") },
+              owner: { unread: p("live unread") },
+            },
+            drift: [{
+              field: p("drift field"),
+              declared: p("drift declared"),
+              live: p("drift live"),
+            }],
+            unread: p("unread"),
+            notes: [{ note: p("note"), account: p("account") }],
+          }),
+        ],
+      }),
+      declaredUnreadFile(XSS_EMBED, {
+        reason: p("error reason"),
+        parse: {
+          reason: p("parse reason"),
+          section: p("parse section"),
+          resourceIndex: p("parse index"),
+          field: p("parse field"),
+        },
+        message: XSS_STYLE,
+      }),
+    ],
+  });
+  for (
+    const [payload, where] of [
+      [p("org"), "org"],
+      [p("repo"), "repo"],
+      [p("source"), "source"],
+      [p("chainId"), "chain id"],
+      [p("network"), "network"],
+      [p("rootSafe"), "root Safe"],
+      [p("file field"), "file unknown field name"],
+      [p("file field value"), "file unknown field value"],
+      [XSS_IMG, "label"],
+      [p("kind"), "kind"],
+      [p("status"), "status"],
+      [p("declared field"), "declared field name"],
+      [XSS_SCRIPT, "declared value"],
+      [XSS_SVG, "declared list item"],
+      [XSS_OBJ, "declared nested field name"],
+      [XSS_ATTR, "declared nested value"],
+      [p("unknown field"), "resource unknown field name"],
+      [p("unknown value"), "resource unknown field value"],
+      [p("live field"), "live field name"],
+      [p("live value"), "live value"],
+      [p("live unread"), "live unread reason"],
+      [p("drift field"), "drift field"],
+      [p("drift declared"), "drift declared value"],
+      [p("drift live"), "drift live value"],
+      [p("unread"), "unread reason"],
+      [p("note"), "note"],
+      [p("account"), "note account"],
+      [XSS_EMBED, "unread file source"],
+      [p("error reason"), "error reason"],
+      [p("parse reason"), "parse reason"],
+      [p("parse section"), "parse section"],
+      [p("parse index"), "parse resource index"],
+      [p("parse field"), "parse field"],
+      [XSS_STYLE, "error message"],
+    ]
+  ) assertInert(sec, payload, "declared state " + where);
+  const row = collect(sec, "own-row")[0];
+  assert(
+    row.className === "own-row decl-row-unknown" &&
+      row.children[2].className === "own-status decl-status-unknown",
+    "an unrecognised status never reaches a class name: " + row.className,
+  );
+});
+
+// `declared_json::document` over rain.deploy's generator output for st0x.deploy on Base with
+// every live value equal to its declaration; roh-scan's declared_json tests pin the file.
+const DECL_BASE_DOCUMENT =
+  "../plugins/rain-org-health-check/roh-scan/testdata/st0x-deploy-base-8453-declared-state-document.json";
+
+Deno.test("deployments: every line of the generated Base file is one key node and one value node, each code hash a declared line and a live line and none an unknown field", () => {
+  const declaredState = JSON.parse(
+    Deno.readTextFileSync(new URL(DECL_BASE_DOCUMENT, import.meta.url)),
+  );
+  assert(declaredState.length === 1, "one file, got " + declaredState.length);
+  const [file] = declaredState;
+  const sec = declaredSection({ declaredState });
+  const rows = collect(sec, "own-row");
+  assert(rows.length === 28, "one row per resource, got " + rows.length);
+  const isKey = (n) => String(n.className || "").split(" ").includes("decl-key");
+  rows.forEach((row, i) => {
+    const r = file.resources[i];
+    const keys = collect(row, "decl-line").map((l, j) => {
+      const what = r.label + " line " + j;
+      const { key, val } = declaredLineParts(l, what);
+      assert(
+        (key.children || []).length === 0,
+        what + ": the key node holds only the field name",
+      );
+      assert(
+        val.className === "decl-val",
+        what + " value container: " + val.className,
+      );
+      assert(
+        val.children.length >= 1 && !val.children.some(isKey),
+        what + ": the value container holds values and no key",
+      );
+      return key.textContent;
+    });
+    assertJson(
+      keys,
+      [
+        ...Object.keys(r.declared),
+        ...Object.keys(r.unknownFields),
+        ...Object.keys(r.live),
+        ...r.notes.map(() => "note"),
+      ],
+      r.label + " line keys",
+    );
+    for (const pair of collect(row, "decl-pair")) {
+      assert(
+        pair.children.length === 2 && isKey(pair.children[0]) &&
+          !isKey(pair.children[1]),
+        r.label + ": a nested pair is one key node and one value node",
+      );
+    }
+  });
+  const lines = collect(sec, "decl-line");
+  assert(lines.length === 161, "lines of the 28 rows, got " + lines.length);
+  assertJson(
+    [...new Set(collect(sec, "decl-grouphead").map((h) => h.textContent))],
+    ["declared", "live", "notes"],
+    "the groups shown",
+  );
+  const groupsOf = (name) =>
+    rows.flatMap((row) => {
+      const under = [];
+      let title = null;
+      for (const c of row.children[1].children) {
+        if (c.className === "decl-grouphead") title = c.textContent;
+        else if (c.children[0].textContent === name) under.push(title);
+      }
+      return under;
+    });
+  const valuesUnder = (name) =>
+    lines.filter((l) => l.children[0].textContent === name).map((l) =>
+      l.children[1].children.map((n) => [n.tagName, n.className, n.textContent])
+    );
+  const hash = (text) => [["span", "own-addr", text]];
+  const declaredThenLive = (...hashes) => hashes.flatMap((h) => [hash(h), hash(h)]);
+  const beaconHash =
+    "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630";
+  assertJson(
+    groupsOf("fallbackHandlerCodehash"),
+    ["declared", "live"],
+    "the fallback handler code hash groups",
+  );
+  assertJson(
+    valuesUnder("fallbackHandlerCodehash"),
+    declaredThenLive(
+      "0x7c6007a5d711cea8dfd5d91f5940ec29c7f200fe511eb1fc1397b367af3c42f9",
+    ),
+    "the fallback handler code hash lines",
+  );
+  assertJson(
+    groupsOf("codehash"),
+    ["declared", "live"],
+    "the timelock code hash groups",
+  );
+  assertJson(
+    valuesUnder("codehash"),
+    declaredThenLive(
+      "0xb6234401d5b271d66957815831adcde1e66f80a4c7a9d01881c7eecb70e96993",
+    ),
+    "the timelock code hash lines",
+  );
+  assertJson(
+    groupsOf("beaconCodehash"),
+    [
+      "declared",
+      "live",
+      "declared",
+      "live",
+      "declared",
+      "live",
+      "declared",
+      "live",
+    ],
+    "the beacon code hash groups",
+  );
+  assertJson(
+    valuesUnder("beaconCodehash"),
+    declaredThenLive(
+      beaconHash,
+      beaconHash,
+      beaconHash,
+      "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
+    ),
+    "the beacon code hash lines",
+  );
+  assertJson(
+    [
+      collect(sec, "decl-row-ok").length,
+      collect(sec, "decl-row-partial").length,
+    ],
+    [13, 15],
+    "ok and partial rows",
+  );
+});
+
+const DECL_SALT_DOCUMENT =
+  "../plugins/rain-org-health-check/roh-scan/testdata/salt-deploy-ethereum-1-declared-state-document.json";
+
+Deno.test("deployments: the code resource of the generated salt file is an ok row with its declared target and code hash and its live code hash", () => {
+  const declaredState = JSON.parse(
+    Deno.readTextFileSync(new URL(DECL_SALT_DOCUMENT, import.meta.url)),
+  );
+  const rows = collect(declaredSection({ declaredState }), "own-row");
+  assert(rows.length === 19, "one row per resource, got " + rows.length);
+  const codeRows = rows.filter((row) =>
+    row.children[0].children[1].textContent === "code"
+  );
+  assert(codeRows.length === 1, "one code row, got " + codeRows.length);
+  const [row] = codeRows;
+  const [rc, detail, pill] = row.children;
+  assert(row.className === "own-row decl-row-ok", row.className);
+  assertJson(
+    declaredShown(rc),
+    ["authoriser-clone.code", "code"],
+    "label then kind",
+  );
+  assert(
+    pill.className === "own-status decl-status-ok" && pill.textContent === "ok",
+    pill.className + " " + pill.textContent,
+  );
+  const codehash =
+    "0x27a1d2ba57971448796408b5c292bdecff7b30ec23e3a65835127a2b745f893e";
+  assertJson(
+    declaredGroups(detail),
+    {
+      declared: [
+        ["target", ["0x26E49563Ef2B3156bE7880984F21c72e0282A693"]],
+        ["codehash", [codehash]],
+      ],
+      live: [["codehash", [codehash]]],
+    },
+    "code row",
+  );
+});
