@@ -311,6 +311,12 @@ mod tests {
     use crate::declared_source::DeclaredFile;
 
     const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
+    const BEACON_CODEHASH: &str =
+        "0x00000000000000000000000000000000000000000000000000000000000000bc";
+    const HANDLER_CODEHASH: &str =
+        "0x00000000000000000000000000000000000000000000000000000000000000fc";
+    const TIMELOCK_CODEHASH: &str =
+        "0x000000000000000000000000000000000000000000000000000000000000007c";
     const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
     const ROOT_SAFE: &str = "0x0000000000000000000000000000000000005aFE";
     const A: &str = "0x00000000000000000000000000000000000000A1";
@@ -388,6 +394,7 @@ mod tests {
                 owner: text(&ROOT_SAFE.to_lowercase()),
             },
             Live::BeaconImplementation {
+                beacon_codehash: text(BEACON_CODEHASH),
                 implementation: text(B),
             },
             Live::TwoStepOwner {
@@ -703,6 +710,7 @@ mod tests {
                 modules: Ok(Vec::new()),
                 guard: text(ZERO),
                 fallback_handler: Err(UnreadReason::NoCode),
+                fallback_handler_codehash: Ok(Some(HANDLER_CODEHASH.to_string())),
             },
         );
         assert_eq!(
@@ -721,6 +729,7 @@ mod tests {
         let timelock = every_kind_resource(
             7,
             Live::Timelock {
+                codehash: Ok(TIMELOCK_CODEHASH.to_string()),
                 min_delay: Ok(172800),
                 proposers_held: Ok(vec![true, false]),
                 executors_held: Ok(vec![true]),
@@ -755,6 +764,7 @@ mod tests {
         let timelock = every_kind_resource(
             7,
             Live::Timelock {
+                codehash: Ok(TIMELOCK_CODEHASH.to_string()),
                 min_delay: Ok(172800),
                 proposers_held: Ok(vec![true, true]),
                 executors_held: Ok(vec![true]),
@@ -787,6 +797,7 @@ mod tests {
         let timelock = every_kind_resource(
             7,
             Live::Timelock {
+                codehash: Ok(TIMELOCK_CODEHASH.to_string()),
                 min_delay: Ok(0),
                 proposers_held: Ok(vec![true, true]),
                 executors_held: Ok(vec![false]),
@@ -841,6 +852,7 @@ mod tests {
                 modules: Ok(list(&[&written(6, "modules", 1), BEACON])),
                 guard: text(safe_written["guard"].as_str().unwrap()),
                 fallback_handler: text(safe_written["fallbackHandler"].as_str().unwrap()),
+                fallback_handler_codehash: Ok(Some(HANDLER_CODEHASH.to_string())),
             },
         );
         assert_eq!(safe["status"], json!("drift"));

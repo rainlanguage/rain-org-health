@@ -391,6 +391,9 @@ mod tests {
     const ADDRESS_TYPE_HASH: &str =
         "0x421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
     const VALUE: &str = "0x00000000000000000000000000000000000000000000000000000000000000d0";
+    const CODE_HASH: &str = "0x27a1d2ba57971448796408b5c292bdecff7b30ec23e3a65835127a2b745f893e";
+    const OTHER_CODE_HASH: &str =
+        "0x1281c405d5d658e44d2e7d02ec1f2fbbddff2317d9008b27ac251181dac4cfde";
     const REASONS: [UnreadReason; 4] = [
         UnreadReason::NoChain,
         UnreadReason::RpcFailed,
@@ -469,6 +472,7 @@ mod tests {
     fn beacon_implementation() -> ResourceKind {
         ResourceKind::BeaconImplementation {
             beacon: TARGET.to_string(),
+            beacon_codehash: CODE_HASH.to_string(),
             implementation: A.to_string(),
         }
     }
@@ -525,6 +529,7 @@ mod tests {
             modules: list(&[C]),
             guard: ZERO.to_string(),
             fallback_handler: C.to_string(),
+            fallback_handler_codehash: CODE_HASH.to_string(),
         }
     }
 
@@ -534,6 +539,7 @@ mod tests {
         modules: Read<Vec<String>>,
         guard: Read<String>,
         fallback_handler: Read<String>,
+        fallback_handler_codehash: Read<Option<String>>,
     }
 
     impl SafeLive {
@@ -544,6 +550,7 @@ mod tests {
                 modules: Ok(list(&[C])),
                 guard: Ok(ZERO.to_string()),
                 fallback_handler: Ok(C.to_string()),
+                fallback_handler_codehash: Ok(Some(CODE_HASH.to_string())),
             }
         }
 
@@ -554,6 +561,7 @@ mod tests {
                 modules: self.modules,
                 guard: self.guard,
                 fallback_handler: self.fallback_handler,
+                fallback_handler_codehash: self.fallback_handler_codehash,
             }
         }
     }
@@ -561,6 +569,7 @@ mod tests {
     fn timelock() -> ResourceKind {
         ResourceKind::Timelock {
             timelock: TARGET.to_string(),
+            codehash: CODE_HASH.to_string(),
             min_delay: 172800,
             proposers: list(&[A, B]),
             executors: list(&[ZERO]),
@@ -575,6 +584,7 @@ mod tests {
         cancellers_held: Read<&[bool]>,
     ) -> Live {
         Live::Timelock {
+            codehash: Ok(CODE_HASH.to_string()),
             min_delay,
             proposers_held: proposers_held.map(<[bool]>::to_vec),
             executors_held: executors_held.map(<[bool]>::to_vec),
@@ -649,6 +659,7 @@ mod tests {
     #[test]
     fn a_beacon_implementation_is_ok_drift_or_unread() {
         let live = |implementation: Read<&str>| Live::BeaconImplementation {
+            beacon_codehash: Ok(CODE_HASH.to_string()),
             implementation: implementation.map(str::to_string),
         };
         let kind = beacon_implementation();
@@ -1015,6 +1026,7 @@ mod tests {
     fn a_timelock_declaring_no_accounts_is_still_partial() {
         let kind = ResourceKind::Timelock {
             timelock: TARGET.to_string(),
+            codehash: CODE_HASH.to_string(),
             min_delay: 172800,
             proposers: Vec::new(),
             executors: Vec::new(),
@@ -1136,6 +1148,188 @@ mod tests {
             unread(UnreadReason::Undecodable)
         );
     }
+    fn upper(hash: &str) -> String {
+        hash.to_uppercase().replace("0X", "0x")
+    }
+
+    fn code() -> ResourceKind {
+        ResourceKind::Code {
+            target: TARGET.to_string(),
+            codehash: CODE_HASH.to_string(),
+        }
+    }
+
+    fn code_live(codehash: Read<&str>) -> Live {
+        Live::Code {
+            codehash: codehash.map(str::to_string),
+        }
+    }
+
+    fn timelock_with_hash(codehash: Read<&str>) -> Live {
+        Live::Timelock {
+            codehash: codehash.map(str::to_string),
+            min_delay: Ok(172800),
+            proposers_held: Ok(vec![true, true]),
+            executors_held: Ok(vec![true]),
+            cancellers_held: Ok(vec![true]),
+        }
+    }
+
+    fn beacon_with_hash(beacon_codehash: Read<&str>) -> Live {
+        Live::BeaconImplementation {
+            beacon_codehash: beacon_codehash.map(str::to_string),
+            implementation: Ok(A.to_string()),
+        }
+    }
+
+    fn safe_with_handler_hash(hash: Read<Option<&str>>) -> Live {
+        SafeLive {
+            fallback_handler_codehash: hash.map(|read| read.map(str::to_string)),
+            ..SafeLive::matching()
+        }
+        .live()
+    }
+
+    #[test]
+    fn a_code_hash_matching_in_any_case_is_ok() {
+        for hash in [CODE_HASH.to_string(), upper(CODE_HASH)] {
+            assert_eq!(
+                check(&code(), &code_live(Ok(&hash))),
+                checked(ResourceStatus::Ok)
+            );
+        }
+    }
+
+    #[test]
+    fn another_code_hash_is_one_drift_on_codehash() {
+        assert_eq!(
+            check(&code(), &code_live(Ok(OTHER_CODE_HASH))),
+            drifted(vec![drift("codehash", CODE_HASH, OTHER_CODE_HASH)])
+        );
+    }
+
+    #[test]
+    fn an_unread_code_hash_makes_the_code_resource_unread_with_its_reason() {
+        for reason in REASONS {
+            assert_eq!(check(&code(), &code_live(Err(reason))), unread(reason));
+        }
+    }
+
+    #[test]
+    fn a_timelock_code_hash_matching_in_any_case_is_no_drift() {
+        for hash in [CODE_HASH.to_string(), upper(CODE_HASH)] {
+            assert_eq!(
+                check(&timelock(), &timelock_with_hash(Ok(&hash))),
+                not_read_whole(ResourceStatus::Partial)
+            );
+        }
+    }
+
+    #[test]
+    fn another_timelock_code_hash_is_one_drift_on_codehash() {
+        assert_eq!(
+            check(&timelock(), &timelock_with_hash(Ok(OTHER_CODE_HASH))),
+            not_read_whole(ResourceStatus::Drift(vec![drift(
+                "codehash",
+                CODE_HASH,
+                OTHER_CODE_HASH
+            )]))
+        );
+    }
+
+    #[test]
+    fn an_unread_timelock_code_hash_makes_the_timelock_unread_with_its_reason() {
+        for reason in REASONS {
+            assert_eq!(
+                check(&timelock(), &timelock_with_hash(Err(reason))),
+                unread(reason)
+            );
+        }
+    }
+
+    #[test]
+    fn a_beacon_code_hash_matching_in_any_case_is_ok() {
+        for hash in [CODE_HASH.to_string(), upper(CODE_HASH)] {
+            assert_eq!(
+                check(&beacon_implementation(), &beacon_with_hash(Ok(&hash))),
+                checked(ResourceStatus::Ok)
+            );
+        }
+    }
+
+    #[test]
+    fn another_beacon_code_hash_is_one_drift_on_beacon_codehash() {
+        assert_eq!(
+            check(
+                &beacon_implementation(),
+                &beacon_with_hash(Ok(OTHER_CODE_HASH))
+            ),
+            drifted(vec![drift("beaconCodehash", CODE_HASH, OTHER_CODE_HASH)])
+        );
+    }
+
+    #[test]
+    fn an_unread_beacon_code_hash_makes_the_beacon_unread_with_its_reason() {
+        for reason in REASONS {
+            assert_eq!(
+                check(&beacon_implementation(), &beacon_with_hash(Err(reason))),
+                unread(reason)
+            );
+        }
+    }
+
+    #[test]
+    fn a_fallback_handler_code_hash_matching_in_any_case_is_ok() {
+        for hash in [CODE_HASH.to_string(), upper(CODE_HASH)] {
+            assert_eq!(
+                check(&safe_policy(), &safe_with_handler_hash(Ok(Some(&hash)))),
+                checked(ResourceStatus::Ok)
+            );
+        }
+    }
+
+    #[test]
+    fn another_fallback_handler_code_hash_is_one_drift_on_fallback_handler_codehash() {
+        assert_eq!(
+            check(
+                &safe_policy(),
+                &safe_with_handler_hash(Ok(Some(OTHER_CODE_HASH)))
+            ),
+            drifted(vec![drift(
+                "fallbackHandlerCodehash",
+                CODE_HASH,
+                OTHER_CODE_HASH
+            )])
+        );
+    }
+
+    #[test]
+    fn an_unread_fallback_handler_code_hash_makes_the_safe_unread_with_its_reason() {
+        for reason in REASONS {
+            assert_eq!(
+                check(&safe_policy(), &safe_with_handler_hash(Err(reason))),
+                unread(reason)
+            );
+        }
+    }
+
+    #[test]
+    fn no_live_fallback_handler_code_hash_compares_nothing_whatever_is_declared() {
+        let mut other = safe_policy();
+        if let ResourceKind::SafePolicy {
+            fallback_handler_codehash,
+            ..
+        } = &mut other
+        {
+            *fallback_handler_codehash = OTHER_CODE_HASH.to_string();
+        }
+        for kind in [safe_policy(), other] {
+            assert_eq!(
+                check(&kind, &safe_with_handler_hash(Ok(None))),
+                checked(ResourceStatus::Ok)
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -1162,8 +1356,13 @@ pub(crate) mod generated_output_tests {
             ResourceKind::Owner { owner, .. } => Live::Owner {
                 owner: Ok(owner.clone()),
             },
-            ResourceKind::BeaconImplementation { implementation, .. } => {
+            ResourceKind::BeaconImplementation {
+                beacon_codehash,
+                implementation,
+                ..
+            } => {
                 Live::BeaconImplementation {
+                    beacon_codehash: Ok(beacon_codehash.clone()),
                     implementation: Ok(implementation.clone()),
                 }
             }
@@ -1191,6 +1390,7 @@ pub(crate) mod generated_output_tests {
                 modules,
                 guard,
                 fallback_handler,
+                fallback_handler_codehash,
                 ..
             } => Live::SafePolicy {
                 owners: Ok(owners.clone()),
@@ -1198,18 +1398,24 @@ pub(crate) mod generated_output_tests {
                 modules: Ok(modules.clone()),
                 guard: Ok(guard.clone()),
                 fallback_handler: Ok(fallback_handler.clone()),
+                fallback_handler_codehash: Ok(Some(fallback_handler_codehash.clone())),
             },
             ResourceKind::Timelock {
+                codehash,
                 min_delay,
                 proposers,
                 executors,
                 cancellers,
                 ..
             } => Live::Timelock {
+                codehash: Ok(codehash.clone()),
                 min_delay: Ok(*min_delay),
                 proposers_held: Ok(vec![true; proposers.len()]),
                 executors_held: Ok(vec![true; executors.len()]),
                 cancellers_held: Ok(vec![true; cancellers.len()]),
+            },
+            ResourceKind::Code { codehash, .. } => Live::Code {
+                codehash: Ok(codehash.clone()),
             },
             other => panic!("the generated files hold no {}", other.name()),
         }
