@@ -1150,10 +1150,6 @@ mod tests {
             unread(UnreadReason::Undecodable)
         );
     }
-    fn upper(hash: &str) -> String {
-        hash.to_uppercase().replace("0X", "0x")
-    }
-
     fn code() -> ResourceKind {
         ResourceKind::Code {
             target: TARGET.to_string(),
