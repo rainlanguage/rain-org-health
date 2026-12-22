@@ -21,6 +21,7 @@ pub enum UnreadReason {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ResourceStatus {
     Ok,
+    Partial,
     Drift(Vec<FieldDrift>),
     Unread(UnreadReason),
     UnknownKind,
@@ -317,6 +318,7 @@ fn drifts_of(
             held_drift("executors", executors, executors_read, &mut drifts)?;
             let cancellers_read = cancellers_held.as_ref().map_err(|e| *e)?;
             held_drift("cancellers", cancellers, cancellers_read, &mut drifts)?;
+            notes.push(Note::UndeclaredHoldersNotChecked);
         }
         _ => return Err(UnreadReason::Undecodable),
     }
@@ -333,6 +335,9 @@ pub fn check(kind: &ResourceKind, live: &Live) -> Checked {
     let mut notes = Vec::new();
     let status = match drifts_of(kind, live, &mut notes) {
         Err(reason) => ResourceStatus::Unread(reason),
+        Ok(drifts) if drifts.is_empty() && notes.contains(&Note::UndeclaredHoldersNotChecked) => {
+            ResourceStatus::Partial
+        }
         Ok(drifts) if drifts.is_empty() => ResourceStatus::Ok,
         Ok(drifts) => ResourceStatus::Drift(drifts),
     };

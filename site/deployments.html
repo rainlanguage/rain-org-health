@@ -196,15 +196,17 @@
   .decl-meta { margin: 0 0 9px; }
   .decl-grouphead { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 650;
                     color: var(--ink-3); margin-top: 4px; }
-  .bcn-line.decl-line { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: baseline; gap: 2px 8px; }
+  .bcn-line.decl-line { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: baseline; gap: 2px 8px; }
   .bcn-key.decl-key { width: auto; }
   .decl-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; overflow-wrap: anywhere; }
+  .decl-val .own-addr { font-size: 12px; }
   .decl-val.decl-drift { flex-direction: column; gap: 2px; }
   .decl-drift .decl-pair > .own-note { min-width: 56px; margin-top: 0; }
   .decl-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
   .decl-pairs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; min-width: 0; }
   .decl-pair { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
   .decl-status-ok { color: var(--clean); border-color: var(--clean); }
+  .decl-status-partial { color: var(--debt); border-color: var(--debt-border); }
   .decl-status-drift { color: var(--crit); border-color: var(--crit); }
   .decl-status-unread { color: var(--debt); border-color: var(--debt-border); background: var(--debt-bg); }
   .decl-status-unknown { color: var(--ink-3); border-color: var(--border); font-style: italic; }
@@ -3572,7 +3574,7 @@ function renderDeployments(document, $, data, io) {
       }
       const table = el("div", "own-table");
       for (const r of resources) {
-        const cls = ["ok", "drift", "unread"].includes(r.status) ? r.status : "unknown";
+        const cls = ["ok", "partial", "drift", "unread"].includes(r.status) ? r.status : "unknown";
         const row = el("div", `own-row decl-row-${cls}`);
         const rc = el("div", "own-rc");
         rc.append(el("div", "own-role", r.label), el("div", "own-note", r.kind));

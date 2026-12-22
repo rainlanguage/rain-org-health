@@ -22,6 +22,7 @@ fn unread_reason(reason: UnreadReason) -> &'static str {
 fn status_name(status: &ResourceStatus) -> &'static str {
     match status {
         ResourceStatus::Ok => "ok",
+        ResourceStatus::Partial => "partial",
         ResourceStatus::Drift(_) => "drift",
         ResourceStatus::Unread(_) => "unread",
         ResourceStatus::UnknownKind => "unknown-kind",
