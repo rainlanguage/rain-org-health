@@ -122,7 +122,8 @@ fn bound(session: Session, registry: &str, authority: &str, name: &str) -> Read<
     if registry.parse::<Address>().is_err() {
         return Err(UnreadReason::Undecodable);
     }
-    let data = rpc::get_v5_calldata(authority, &name_hash(name)).ok_or(UnreadReason::Undecodable)?;
+    let data =
+        rpc::get_v5_calldata(authority, &name_hash(name)).ok_or(UnreadReason::Undecodable)?;
     let body =
         curl_json(session, &eth_call_payload(registry, &data)).ok_or(UnreadReason::RpcFailed)?;
     if rpc::get_v5_reply_unbound(&body) {
@@ -262,7 +263,11 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
             let mut calls = vec![call(timelock, Some(rpc::min_delay_calldata()))];
             calls.extend(held_calls(timelock, rpc::role_id(PROPOSER_ROLE), proposers));
             calls.extend(held_calls(timelock, rpc::role_id(EXECUTOR_ROLE), executors));
-            calls.extend(held_calls(timelock, rpc::role_id(CANCELLER_ROLE), cancellers));
+            calls.extend(held_calls(
+                timelock,
+                rpc::role_id(CANCELLER_ROLE),
+                cancellers,
+            ));
             let read = answers(session, &calls);
             let (proposers_read, rest) = read[1..].split_at(proposers.len());
             let (executors_read, cancellers_read) = rest.split_at(executors.len());
