@@ -196,7 +196,9 @@
   .decl-meta { margin: 0 0 9px; }
   .decl-grouphead { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 650;
                     color: var(--ink-3); margin-top: 4px; }
-  .bcn-line.decl-line { display: grid; grid-template-columns: 108px minmax(0, 1fr); align-items: baseline; gap: 2px 8px; }
+  .bcn-detail.decl-detail { display: grid; grid-template-columns: max-content minmax(0, 1fr); align-items: baseline; gap: 3px 12px; }
+  .decl-detail > .decl-grouphead { grid-column: 1 / -1; }
+  .bcn-line.decl-line { display: contents; }
   .bcn-key.decl-key { width: auto; }
   .decl-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; overflow-wrap: anywhere; }
   .decl-val .own-addr { font-size: 12px; }
@@ -3564,7 +3566,7 @@ function renderDeployments(document, $, data, io) {
       }
       const extra = fields(f.unknownFields, valueNode, f.network);
       if (extra.length > 0) {
-        const detail = el("div", "bcn-detail");
+        const detail = el("div", "bcn-detail decl-detail");
         group(detail, "unknown fields", extra);
         grp.append(detail);
       }
@@ -3578,7 +3580,7 @@ function renderDeployments(document, $, data, io) {
         const row = el("div", `own-row decl-row-${cls}`);
         const rc = el("div", "own-rc");
         rc.append(el("div", "own-role", r.label), el("div", "own-note", r.kind));
-        const detail = el("div", "bcn-detail");
+        const detail = el("div", "bcn-detail decl-detail");
         group(detail, "declared", fields(r.declared, valueNode, f.network));
         group(detail, "unknown fields", fields(r.unknownFields, valueNode, f.network));
         group(detail, "live", fields(r.live, liveNode, f.network));
