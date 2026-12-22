@@ -1044,7 +1044,10 @@ mod declared_state_read_tests {
     #[test]
     fn decode_role_members_is_none_for_an_empty_truncated_or_non_hex_return() {
         assert_eq!(decode_role_members("0x"), None);
-        assert_eq!(decode_role_members(&format!("0x{WORD_20}{WORD_2}{WORD_A1}")), None);
+        assert_eq!(
+            decode_role_members(&format!("0x{WORD_20}{WORD_2}{WORD_A1}")),
+            None
+        );
         assert_eq!(decode_role_members(&format!("0x{WORD_20}")), None);
         assert_eq!(decode_role_members("0xzz"), None);
     }
@@ -1084,14 +1087,10 @@ mod declared_state_read_tests {
 
     #[test]
     fn decode_get_v5_binding_reads_the_raw_value_and_its_type_hash() {
-        let address_value =
-            format!("0x{WORD_60}{WORD_1}{ADDRESS_TYPE_HASH}{WORD_20}{WORD_D0}");
+        let address_value = format!("0x{WORD_60}{WORD_1}{ADDRESS_TYPE_HASH}{WORD_20}{WORD_D0}");
         assert_eq!(
             decode_get_v5_binding(&address_value),
-            Some((
-                format!("0x{WORD_D0}"),
-                format!("0x{ADDRESS_TYPE_HASH}")
-            ))
+            Some((format!("0x{WORD_D0}"), format!("0x{ADDRESS_TYPE_HASH}")))
         );
         let one_byte = format!(
             "0x{WORD_60}{WORD_0}{WORD_BEEF}{WORD_1}ab{}",

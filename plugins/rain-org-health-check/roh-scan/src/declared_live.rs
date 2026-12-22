@@ -444,10 +444,7 @@ mod tests {
         assert_eq!(
             held_calls(TARGET, role, &accounts),
             vec![
-                Some((
-                    TARGET.to_string(),
-                    rpc::has_role_calldata(role, A).unwrap()
-                )),
+                Some((TARGET.to_string(), rpc::has_role_calldata(role, A).unwrap())),
                 None,
                 Some((
                     TARGET.to_string(),

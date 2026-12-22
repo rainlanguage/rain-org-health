@@ -531,10 +531,7 @@ mod tests {
         let live = Live::Owner {
             owner: Ok(B.to_string()),
         };
-        assert_eq!(
-            check(&owner(), &live),
-            drifted(vec![drift("owner", A, B)])
-        );
+        assert_eq!(check(&owner(), &live), drifted(vec![drift("owner", A, B)]));
     }
 
     #[test]
@@ -943,10 +940,7 @@ mod tests {
             timelock_live(Ok(172800), two, two, held),
             timelock_live(Ok(172800), two, held, Ok(&[])),
         ] {
-            assert_eq!(
-                check(&timelock(), &live),
-                unread(UnreadReason::Undecodable)
-            );
+            assert_eq!(check(&timelock(), &live), unread(UnreadReason::Undecodable));
         }
     }
 
@@ -977,10 +971,7 @@ mod tests {
             safe_policy(),
             timelock(),
         ] {
-            assert_eq!(
-                check(&kind, &owner_read),
-                unread(UnreadReason::Undecodable)
-            );
+            assert_eq!(check(&kind, &owner_read), unread(UnreadReason::Undecodable));
         }
         assert_eq!(
             check(&owner(), &Live::Unknown),

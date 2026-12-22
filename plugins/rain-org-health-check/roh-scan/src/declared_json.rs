@@ -478,9 +478,7 @@ mod tests {
 
     #[test]
     fn every_file_error_has_its_own_reason_parse_detail_and_message() {
-        let no_parse = |reason: &str, message: &str| {
-            json!({ "reason": reason, "parse": null, "message": message })
-        };
+        let no_parse = |reason: &str, message: &str| json!({ "reason": reason, "parse": null, "message": message });
         let unparsed = |reason: &str, section: Value, field: Value, message: &str| {
             json!({
                 "reason": "unparsed",
@@ -641,8 +639,7 @@ mod tests {
         assert_eq!(resource["status"], json!("drift"));
         assert_eq!(
             resource["live"].to_string(),
-            json!({ "holders": { "read": { "enumerated": true, "members": [A, B] } } })
-                .to_string()
+            json!({ "holders": { "read": { "enumerated": true, "members": [A, B] } } }).to_string()
         );
         assert_eq!(resource["notes"], json!([]));
         let declared_held = Live::RoleSet {
@@ -665,21 +662,27 @@ mod tests {
 
     #[test]
     fn clone_safe_policy_and_timelock_reads_are_plain_values() {
-        let clone = every_kind_resource(5, Live::CloneInitialisation {
-            initialised: Ok(false),
-        });
+        let clone = every_kind_resource(
+            5,
+            Live::CloneInitialisation {
+                initialised: Ok(false),
+            },
+        );
         assert_eq!(clone["live"], json!({ "initialised": { "read": false } }));
         assert_eq!(
             clone["drift"].to_string(),
             json!([{ "field": "initialised", "declared": "true", "live": "false" }]).to_string()
         );
-        let safe = every_kind_resource(6, Live::SafePolicy {
-            owners: Ok(list(&[A])),
-            threshold: Ok(1),
-            modules: Ok(Vec::new()),
-            guard: text(ZERO),
-            fallback_handler: Err(UnreadReason::NoCode),
-        });
+        let safe = every_kind_resource(
+            6,
+            Live::SafePolicy {
+                owners: Ok(list(&[A])),
+                threshold: Ok(1),
+                modules: Ok(Vec::new()),
+                guard: text(ZERO),
+                fallback_handler: Err(UnreadReason::NoCode),
+            },
+        );
         assert_eq!(
             safe["live"].to_string(),
             json!({
@@ -693,12 +696,15 @@ mod tests {
         );
         assert_eq!(safe["status"], json!("unread"));
         assert_eq!(safe["drift"], json!([]));
-        let timelock = every_kind_resource(7, Live::Timelock {
-            min_delay: Ok(172800),
-            proposers_held: Ok(vec![true, false]),
-            executors_held: Ok(vec![true]),
-            cancellers_held: Ok(vec![true]),
-        });
+        let timelock = every_kind_resource(
+            7,
+            Live::Timelock {
+                min_delay: Ok(172800),
+                proposers_held: Ok(vec![true, false]),
+                executors_held: Ok(vec![true]),
+                cancellers_held: Ok(vec![true]),
+            },
+        );
         assert_eq!(
             timelock["live"].to_string(),
             json!({
