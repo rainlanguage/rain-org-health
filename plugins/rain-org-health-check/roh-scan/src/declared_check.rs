@@ -1358,12 +1358,10 @@ pub(crate) mod generated_output_tests {
                 beacon_codehash,
                 implementation,
                 ..
-            } => {
-                Live::BeaconImplementation {
-                    beacon_codehash: Ok(beacon_codehash.clone()),
-                    implementation: Ok(implementation.clone()),
-                }
-            }
+            } => Live::BeaconImplementation {
+                beacon_codehash: Ok(beacon_codehash.clone()),
+                implementation: Ok(implementation.clone()),
+            },
             ResourceKind::RegistryBinding {
                 value_type, value, ..
             } => {

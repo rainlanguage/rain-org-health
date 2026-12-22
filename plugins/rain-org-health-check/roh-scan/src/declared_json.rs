@@ -377,9 +377,10 @@ mod tests {
                 r#"{{"chainId":8453,"rootSafe":"{safe}","resources":["#,
                 r#"{{"label":"vault","kind":"owner","target":"{target}","owner":"{safe}"}},"#,
                 r#"{{"label":"beacon","kind":"beacon-implementation","beacon":"{beacon}","#,
+                r#""beaconCodehash":"0x00000000000000000000000000000000000000000000000000000000000000bc","#,
                 r#""implementation":"{implementation}"}},"#,
                 r#"{{"label":"token","kind":"two-step-owner","target":"{target}","owner":"{d0}"}},"#,
-                r#"{{"label":"impl code","kind":"code","target":"{target}","codehash":"{hash}"}}"#,
+                r#"{{"label":"impl code","kind":"code-v2","target":"{target}","codehash":"{hash}"}}"#,
                 r#"]}}"#
             ),
             safe = ROOT_SAFE,
@@ -428,9 +429,16 @@ mod tests {
                     "label": "beacon",
                     "kind": "beacon-implementation",
                     "status": "drift",
-                    "declared": { "beacon": BEACON, "implementation": IMPLEMENTATION },
+                    "declared": {
+                        "beacon": BEACON,
+                        "beaconCodehash": BEACON_CODEHASH,
+                        "implementation": IMPLEMENTATION,
+                    },
                     "unknownFields": {},
-                    "live": { "implementation": { "read": B } },
+                    "live": {
+                        "beaconCodehash": { "read": BEACON_CODEHASH },
+                        "implementation": { "read": B },
+                    },
                     "drift": [
                         { "field": "implementation", "declared": IMPLEMENTATION, "live": B },
                     ],
@@ -453,7 +461,7 @@ mod tests {
                 },
                 {
                     "label": "impl code",
-                    "kind": "code",
+                    "kind": "code-v2",
                     "status": "unknown-kind",
                     "declared": {},
                     "unknownFields": { "target": TARGET, "codehash": CODEHASH },
@@ -721,6 +729,7 @@ mod tests {
                 "modules": { "read": [] },
                 "guard": { "read": ZERO },
                 "fallbackHandler": { "unread": "no-code" },
+                "fallbackHandlerCodehash": { "read": HANDLER_CODEHASH },
             })
             .to_string()
         );
@@ -739,6 +748,7 @@ mod tests {
         assert_eq!(
             timelock["live"].to_string(),
             json!({
+                "codehash": { "read": TIMELOCK_CODEHASH },
                 "minDelay": { "read": 172800 },
                 "proposersHeld": { "read": [true, false] },
                 "executorsHeld": { "read": [true] },

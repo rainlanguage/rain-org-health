@@ -529,6 +529,48 @@ mod tests {
         ));
     }
 
+    fn code_document() -> Value {
+        json!({
+            "chainId": 8453,
+            "rootSafe": ROOT_SAFE,
+            "resources": [
+                { "label": "impl code", "kind": "code", "target": TARGET, "codehash": WORD_D0 },
+            ],
+        })
+    }
+
+    #[test]
+    fn a_code_resource_parses_to_its_target_and_code_hash() {
+        let state = reparsed(&code_document()).unwrap();
+        assert_eq!(
+            state.resources,
+            vec![resource(
+                "impl code",
+                ResourceKind::Code {
+                    target: TARGET.to_string(),
+                    codehash: WORD_D0.to_string(),
+                },
+            )]
+        );
+        assert_eq!(state.resources[0].kind.name(), "code");
+    }
+
+    #[test]
+    fn a_code_resource_missing_or_malformed_in_either_field_is_malformed_naming_it() {
+        for (field, bad) in [("target", json!(WORD_D0)), ("codehash", json!(A))] {
+            let mut without = code_document();
+            without["resources"][0]
+                .as_object_mut()
+                .unwrap()
+                .shift_remove(field);
+            let mut wrong = code_document();
+            wrong["resources"][0][field] = bad;
+            for document in [without, wrong] {
+                assert_eq!(reparsed(&document), malformed(Section::Resource(0), field));
+            }
+        }
+    }
+
     #[test]
     fn an_unknown_kind_is_kept_with_every_field_raw() {
         let body = format!(
@@ -727,6 +769,8 @@ mod tests {
             (1, "target", json!(format!("{TARGET}00"))),
             (1, "owner", json!(7)),
             (2, "beacon", short.clone()),
+            (2, "beaconCodehash", json!(A)),
+            (2, "beaconCodehash", json!(format!("{WORD_D0}00"))),
             (2, "implementation", json!(WORD_D0)),
             (3, "registry", short.clone()),
             (3, "authority", json!("rain")),
@@ -755,7 +799,11 @@ mod tests {
             (6, "modules", json!({})),
             (6, "guard", json!("")),
             (6, "fallbackHandler", short.clone()),
+            (6, "fallbackHandlerCodehash", json!(A)),
+            (6, "fallbackHandlerCodehash", json!(7)),
             (7, "timelock", short.clone()),
+            (7, "codehash", json!(A)),
+            (7, "codehash", json!(null)),
             (7, "minDelay", json!("172800")),
             (7, "proposers", json!([null])),
             (7, "executors", json!("0x")),
@@ -827,7 +875,6 @@ mod tests {
 #[cfg(test)]
 mod generated_output_tests {
     use super::*;
-    use serde_json::json;
 
     /// rain.deploy's generator output over st0x.deploy's production state, byte for byte.
     const BASE: &str =
@@ -835,6 +882,8 @@ mod generated_output_tests {
     const ETHEREUM: &str =
         include_str!("../testdata/st0x-deploy-ethereum-1-generated-expected-state.json");
 
+    const SALT: &str =
+        include_str!("../testdata/salt-deploy-ethereum-1-generated-expected-state.json");
     const ZERO: &str = "0x0000000000000000000000000000000000000000";
     const BASE_ROOT_SAFE: &str = "0xe70d821f3462a074e63b42d0AaC6523faAe1d611";
     const BASE_TIMELOCK: &str = "0x48ba1371A78E6cC54157c63721756ab444510DB3";
@@ -1045,7 +1094,7 @@ mod generated_output_tests {
 
     #[test]
     fn no_resource_of_a_generated_file_has_an_unknown_field() {
-        for body in [BASE, ETHEREUM] {
+        for body in [BASE, ETHEREUM, SALT] {
             let state = parse(body).unwrap();
             for resource in &state.resources {
                 assert_eq!(resource.unknown_fields, Map::new(), "{}", resource.label);
@@ -1182,6 +1231,26 @@ mod generated_output_tests {
                     role_hash: "0xfdf81848136595c31bb5f76217767372bc4bf906663038eb38381131ea27ecba"
                         .to_string(),
                     members: list(&["0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE"]),
+                },
+            )
+        );
+    }
+    #[test]
+    fn the_salt_generated_file_parses_to_19_resources_with_its_code_resource_typed() {
+        let state = parse(SALT).unwrap();
+        assert_eq!(state.chain_id, 1);
+        assert_eq!(state.root_safe, ETHEREUM_ROOT_SAFE);
+        assert_eq!(state.unknown_fields, Map::new());
+        assert_eq!(state.resources.len(), 19);
+        assert_eq!(count_per_variant(&state), [0, 0, 2, 2, 5, 8, 0, 1, 1, 0]);
+        assert_eq!(
+            state.resources[6],
+            resource(
+                "authoriser-clone.code",
+                ResourceKind::Code {
+                    target: "0x26E49563Ef2B3156bE7880984F21c72e0282A693".to_string(),
+                    codehash: "0x27a1d2ba57971448796408b5c292bdecff7b30ec23e3a65835127a2b745f893e"
+                        .to_string(),
                 },
             )
         );

@@ -542,12 +542,20 @@ mod tests {
         let fields: [&[&str]; 8] = [
             &["owner"],
             &["owner", "pendingOwner"],
-            &["implementation"],
+            &["beaconCodehash", "implementation"],
             &["binding"],
             &["holders"],
             &["initialised"],
-            &["owners", "threshold", "modules", "guard", "fallbackHandler"],
             &[
+                "owners",
+                "threshold",
+                "modules",
+                "guard",
+                "fallbackHandler",
+                "fallbackHandlerCodehash",
+            ],
+            &[
+                "codehash",
                 "minDelay",
                 "proposersHeld",
                 "executorsHeld",
