@@ -14926,7 +14926,6 @@ function declaredSection(data) {
   return sectionUnder(panels.contracts, "Declared state");
 }
 
-// A rendered node as its text, or as the list of what each child shows.
 function declaredShown(node) {
   if (typeof node === "string") return node;
   return node._text !== undefined
@@ -14934,7 +14933,6 @@ function declaredShown(node) {
     : node.children.map(declaredShown);
 }
 
-// A detail block's lines as shown, keyed by the group heading above them.
 function declaredGroups(detail) {
   const groups = {};
   let title = null;
@@ -14952,7 +14950,6 @@ function assertJson(actual, expected, what) {
   assert(got === JSON.stringify(expected), what + ": " + got);
 }
 
-// The one resource row a single-resource file renders, as its three cells.
 function declaredRow(resource, file = {}) {
   const sec = declaredSection({
     declaredState: [declaredFile({ ...file, resources: [resource] })],
