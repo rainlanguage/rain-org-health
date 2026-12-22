@@ -385,6 +385,7 @@ mod tests {
     const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
     const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
     const A: &str = "0x00000000000000000000000000000000000000A1";
+    const ZERO: &str = "0x0000000000000000000000000000000000000000";
     const TRUE_WORD: &str = "0x0000000000000000000000000000000000000000000000000000000000000001";
     const FALSE_WORD: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
@@ -516,6 +517,26 @@ mod tests {
             name_hash("rain.declared-owner"),
             "0x3fabbebfec2fca7e779f718a633fce3d6fc6c9a73cbbd5f7d695e6390c4164f8"
         );
+    }
+
+    #[test]
+    fn a_declared_zero_fallback_handler_has_no_code_hash_on_any_chain() {
+        for chain in Chain::ALL {
+            assert_eq!(handler_code_hash(rpc_session(*chain), ZERO), Ok(None));
+        }
+    }
+
+    #[test]
+    fn the_code_hash_of_text_that_is_not_an_address_is_undecodable() {
+        let session = rpc_session(Chain::Base);
+        let short = &TARGET[..TARGET.len() - 2];
+        for text in ["", "0x", "not an address", short] {
+            assert_eq!(code_hash(session, text), Err(UnreadReason::Undecodable));
+            assert_eq!(
+                handler_code_hash(session, text),
+                Err(UnreadReason::Undecodable)
+            );
+        }
     }
 
     #[test]
