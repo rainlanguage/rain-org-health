@@ -1106,3 +1106,179 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+pub(crate) mod generated_output_tests {
+    use super::*;
+    use crate::declared::{self, Resource};
+
+    /// rain.deploy's generator output over st0x.deploy's production state, byte for byte.
+    const BASE: &str =
+        include_str!("../testdata/st0x-deploy-base-8453-generated-expected-state.json");
+    const ETHEREUM: &str =
+        include_str!("../testdata/st0x-deploy-ethereum-1-generated-expected-state.json");
+    // cast keccak address
+    const ADDRESS_TYPE_HASH: &str =
+        "0x421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
+
+    fn resources(body: &str) -> Vec<Resource> {
+        declared::parse(body).unwrap().resources
+    }
+
+    /// Live reads equal to what `kind` declares, its role set read whole or member by member.
+    pub(crate) fn matching(kind: &ResourceKind, enumerated: bool) -> Live {
+        match kind {
+            ResourceKind::Owner { owner, .. } => Live::Owner {
+                owner: Ok(owner.clone()),
+            },
+            ResourceKind::BeaconImplementation { implementation, .. } => {
+                Live::BeaconImplementation {
+                    implementation: Ok(implementation.clone()),
+                }
+            }
+            ResourceKind::RegistryBinding {
+                value_type, value, ..
+            } => {
+                assert_eq!(value_type, "address");
+                Live::RegistryBinding {
+                    bound: Ok(Some(Bound {
+                        value: value.clone(),
+                        type_hash: ADDRESS_TYPE_HASH.to_string(),
+                    })),
+                }
+            }
+            ResourceKind::RoleSet { members, .. } => Live::RoleSet {
+                holders: Ok(if enumerated {
+                    RoleHolders::Whole(members.clone())
+                } else {
+                    RoleHolders::DeclaredHeld(vec![true; members.len()])
+                }),
+            },
+            ResourceKind::SafePolicy {
+                owners,
+                threshold,
+                modules,
+                guard,
+                fallback_handler,
+                ..
+            } => Live::SafePolicy {
+                owners: Ok(owners.clone()),
+                threshold: Ok(*threshold),
+                modules: Ok(modules.clone()),
+                guard: Ok(guard.clone()),
+                fallback_handler: Ok(fallback_handler.clone()),
+            },
+            ResourceKind::Timelock {
+                min_delay,
+                proposers,
+                executors,
+                cancellers,
+                ..
+            } => Live::Timelock {
+                min_delay: Ok(*min_delay),
+                proposers_held: Ok(vec![true; proposers.len()]),
+                executors_held: Ok(vec![true; executors.len()]),
+                cancellers_held: Ok(vec![true; cancellers.len()]),
+            },
+            other => panic!("the generated files hold no {}", other.name()),
+        }
+    }
+
+    fn clean() -> Checked {
+        Checked {
+            status: ResourceStatus::Ok,
+            notes: Vec::new(),
+        }
+    }
+
+    fn not_read_whole() -> Checked {
+        Checked {
+            status: ResourceStatus::Partial,
+            notes: vec![Note::UndeclaredHoldersNotChecked],
+        }
+    }
+
+    fn tally(body: &str, enumerated: bool) -> [usize; 5] {
+        let mut counts = [0; 5];
+        for resource in resources(body) {
+            let checked = check(&resource.kind, &matching(&resource.kind, enumerated));
+            let slot = match checked.status {
+                ResourceStatus::Ok => 0,
+                ResourceStatus::Partial => 1,
+                ResourceStatus::Drift(_) => 2,
+                ResourceStatus::Unread(_) => 3,
+                ResourceStatus::UnknownKind => 4,
+            };
+            counts[slot] += 1;
+        }
+        counts
+    }
+
+    #[test]
+    fn a_generated_resource_other_than_the_timelock_is_ok_without_notes_when_the_chain_matches_it()
+    {
+        for (body, count) in [(BASE, 27), (ETHEREUM, 17)] {
+            let others: Vec<Resource> = resources(body)
+                .into_iter()
+                .filter(|resource| !matches!(resource.kind, ResourceKind::Timelock { .. }))
+                .collect();
+            assert_eq!(others.len(), count);
+            for resource in others {
+                assert_eq!(
+                    check(&resource.kind, &matching(&resource.kind, true)),
+                    clean(),
+                    "{}",
+                    resource.label
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_generated_timelock_the_chain_matches_is_partial_with_the_one_note() {
+        for body in [BASE, ETHEREUM] {
+            let timelocks: Vec<Resource> = resources(body)
+                .into_iter()
+                .filter(|resource| matches!(resource.kind, ResourceKind::Timelock { .. }))
+                .collect();
+            assert_eq!(timelocks.len(), 1);
+            for enumerated in [true, false] {
+                assert_eq!(
+                    check(
+                        &timelocks[0].kind,
+                        &matching(&timelocks[0].kind, enumerated)
+                    ),
+                    not_read_whole()
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_generated_role_set_held_by_each_declared_member_but_not_enumerated_is_partial_with_the_one_note(
+    ) {
+        for (body, count) in [(BASE, 14), (ETHEREUM, 4)] {
+            let role_sets: Vec<Resource> = resources(body)
+                .into_iter()
+                .filter(|resource| matches!(resource.kind, ResourceKind::RoleSet { .. }))
+                .collect();
+            assert_eq!(role_sets.len(), count);
+            for resource in role_sets {
+                assert_eq!(
+                    check(&resource.kind, &matching(&resource.kind, false)),
+                    not_read_whole(),
+                    "{}",
+                    resource.label
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn generated_resources_the_chain_matches_are_ok_or_partial_and_never_drift_unread_or_unknown() {
+        assert_eq!(tally(BASE, true), [27, 1, 0, 0, 0]);
+        assert_eq!(tally(BASE, false), [13, 15, 0, 0, 0]);
+        assert_eq!(tally(ETHEREUM, true), [17, 1, 0, 0, 0]);
+        assert_eq!(tally(ETHEREUM, false), [13, 5, 0, 0, 0]);
+    }
+}
