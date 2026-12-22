@@ -306,3 +306,495 @@ pub fn parse(body: &str) -> Result<DeclaredState, DeclaredError> {
         unknown_fields: envelope.unread(),
     })
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The eight kinds as rain.deploy `expectedStateJson` and each kind's `emitJson` write them.
+    const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
+    const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
+    const ROOT_SAFE: &str = "0x0000000000000000000000000000000000005aFE";
+    const A: &str = "0x00000000000000000000000000000000000000A1";
+    const BEACON: &str = "0x00000000000000000000000000000000000000Be";
+    const IMPLEMENTATION: &str = "0x000000000000000000000000000000000000001a";
+    const WORD_D0: &str = "0x00000000000000000000000000000000000000000000000000000000000000d0";
+
+    fn list(entries: &[&str]) -> Vec<String> {
+        entries.iter().map(|entry| entry.to_string()).collect()
+    }
+
+    fn resource(label: &str, kind: ResourceKind) -> Resource {
+        Resource {
+            label: label.to_string(),
+            kind,
+            unknown_fields: Map::new(),
+        }
+    }
+
+    fn malformed(section: Section, field: &'static str) -> Result<DeclaredState, DeclaredError> {
+        Err(DeclaredError::Malformed { section, field })
+    }
+
+    fn every_kind() -> Value {
+        serde_json::from_str(EVERY_KIND).unwrap()
+    }
+
+    fn reparsed(document: &Value) -> Result<DeclaredState, DeclaredError> {
+        parse(&document.to_string())
+    }
+
+    #[test]
+    fn every_kind_parses_as_rain_deploy_emits_it() {
+        let expected = DeclaredState {
+            chain_id: 8453,
+            root_safe: ROOT_SAFE.to_string(),
+            resources: vec![
+                resource(
+                    "vault \"main\"",
+                    ResourceKind::Owner {
+                        target: TARGET.to_string(),
+                        owner: ROOT_SAFE.to_string(),
+                    },
+                ),
+                resource(
+                    "token",
+                    ResourceKind::TwoStepOwner {
+                        target: TARGET.to_string(),
+                        owner: "0x00000000000000000000000000000000000000d0".to_string(),
+                    },
+                ),
+                resource(
+                    "beacon",
+                    ResourceKind::BeaconImplementation {
+                        beacon: BEACON.to_string(),
+                        implementation: IMPLEMENTATION.to_string(),
+                    },
+                ),
+                resource(
+                    "rain.declared-owner",
+                    ResourceKind::RegistryBinding {
+                        registry: "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9".to_string(),
+                        authority: "0x00000000000000000000000000000000000A11cE".to_string(),
+                        name: "rain.declared-owner".to_string(),
+                        value_type: "address".to_string(),
+                        value: WORD_D0.to_string(),
+                    },
+                ),
+                resource(
+                    "minters",
+                    ResourceKind::RoleSet {
+                        target: TARGET.to_string(),
+                        role: "a\"b".to_string(),
+                        role_hash:
+                            "0xf0887ba65ee2024ea881d91b74c2450ef19e1557f03bed3ea9f16b037cbe2dc9"
+                                .to_string(),
+                        members: list(&[
+                            A,
+                            "0x00000000000000000000000000000000000000b2",
+                            "0x00000000000000000000000000000000000000C3",
+                        ]),
+                    },
+                ),
+                resource(
+                    "clone",
+                    ResourceKind::CloneInitialisation {
+                        target: TARGET.to_string(),
+                        beacon: BEACON.to_string(),
+                        implementation: IMPLEMENTATION.to_string(),
+                        initialize_call: format!("0xfe4b84df{}07", "00".repeat(31)),
+                    },
+                ),
+                resource(
+                    "root safe",
+                    ResourceKind::SafePolicy {
+                        safe: TARGET.to_string(),
+                        owners: list(&[A, "0x00000000000000000000000000000000000000B1"]),
+                        threshold: 2,
+                        modules: list(&[
+                            "0x0000000000000000000000000000000000001001",
+                            "0x0000000000000000000000000000000000001002",
+                        ]),
+                        guard: "0x000000000000000000000000000000000000bEEF".to_string(),
+                        fallback_handler: "0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99".to_string(),
+                    },
+                ),
+                resource(
+                    "timelock",
+                    ResourceKind::Timelock {
+                        timelock: TARGET.to_string(),
+                        min_delay: 172800,
+                        proposers: list(&[ROOT_SAFE, A]),
+                        executors: list(&["0x0000000000000000000000000000000000000000"]),
+                        cancellers: list(&[ROOT_SAFE]),
+                    },
+                ),
+            ],
+            unknown_fields: Map::new(),
+        };
+        assert_eq!(parse(EVERY_KIND), Ok(expected));
+    }
+
+    #[test]
+    fn a_parsed_kind_is_named_as_the_file_names_it() {
+        let state = parse(EVERY_KIND).unwrap();
+        let names: Vec<&str> = state.resources.iter().map(|r| r.kind.name()).collect();
+        assert_eq!(
+            names,
+            [
+                "owner",
+                "two-step-owner",
+                "beacon-implementation",
+                "registry-binding",
+                "role-set",
+                "clone-initialisation",
+                "safe-policy",
+                "timelock",
+            ]
+        );
+    }
+
+    #[test]
+    fn a_file_with_no_resources_parses_to_none() {
+        let body = format!(r#"{{"chainId":31337,"rootSafe":"{ROOT_SAFE}","resources":[]}}"#);
+        assert_eq!(
+            parse(&body),
+            Ok(DeclaredState {
+                chain_id: 31337,
+                root_safe: ROOT_SAFE.to_string(),
+                resources: Vec::new(),
+                unknown_fields: Map::new(),
+            })
+        );
+    }
+
+    #[test]
+    fn empty_members_modules_and_role_lists_and_empty_bytes_parse() {
+        let mut document = every_kind();
+        document["resources"][3]["value"] = json!("0x");
+        document["resources"][4]["members"] = json!([]);
+        document["resources"][5]["initializeCall"] = json!("0x");
+        document["resources"][6]["modules"] = json!([]);
+        document["resources"][7]["minDelay"] = json!(0);
+        for role in ["proposers", "executors", "cancellers"] {
+            document["resources"][7][role] = json!([]);
+        }
+        let state = reparsed(&document).unwrap();
+        assert!(matches!(
+            &state.resources[3].kind,
+            ResourceKind::RegistryBinding { value, .. } if value == "0x"
+        ));
+        assert!(matches!(
+            &state.resources[4].kind,
+            ResourceKind::RoleSet { members, .. } if members.is_empty()
+        ));
+        assert!(matches!(
+            &state.resources[5].kind,
+            ResourceKind::CloneInitialisation { initialize_call, .. } if initialize_call == "0x"
+        ));
+        assert!(matches!(
+            &state.resources[6].kind,
+            ResourceKind::SafePolicy { modules, .. } if modules.is_empty()
+        ));
+        assert!(matches!(
+            &state.resources[7].kind,
+            ResourceKind::Timelock { min_delay: 0, proposers, executors, cancellers, .. }
+                if proposers.is_empty() && executors.is_empty() && cancellers.is_empty()
+        ));
+    }
+
+    #[test]
+    fn an_unknown_kind_is_kept_with_every_field_raw() {
+        let body = format!(
+            concat!(
+                r#"{{"chainId":8453,"rootSafe":"{safe}","resources":[{{"label":"impl code","#,
+                r#""kind":"code","target":"{target}","codehash":"{hash}","depth":7}}]}}"#
+            ),
+            safe = ROOT_SAFE,
+            target = TARGET,
+            hash = WORD_D0
+        );
+        let mut raw = Map::new();
+        raw.insert("target".to_string(), json!(TARGET));
+        raw.insert("codehash".to_string(), json!(WORD_D0));
+        raw.insert("depth".to_string(), json!(7));
+        let state = parse(&body).unwrap();
+        assert_eq!(
+            state.resources,
+            vec![Resource {
+                label: "impl code".to_string(),
+                kind: ResourceKind::Unknown {
+                    name: "code".to_string()
+                },
+                unknown_fields: raw.clone(),
+            }]
+        );
+        assert_eq!(state.resources[0].kind.name(), "code");
+        let kept: Vec<&String> = state.resources[0].unknown_fields.keys().collect();
+        assert_eq!(kept, ["target", "codehash", "depth"]);
+    }
+
+    #[test]
+    fn an_unknown_kind_does_not_fail_on_fields_a_known_kind_would_refuse() {
+        let mut document = every_kind();
+        document["resources"][0]["kind"] = json!("owner-v2");
+        document["resources"][0]["target"] = json!(5);
+        let state = reparsed(&document).unwrap();
+        assert_eq!(
+            state.resources[0].kind,
+            ResourceKind::Unknown {
+                name: "owner-v2".to_string()
+            }
+        );
+        assert_eq!(state.resources[0].unknown_fields["target"], json!(5));
+        assert_eq!(state.resources[0].unknown_fields["owner"], json!(ROOT_SAFE));
+        assert_eq!(state.resources.len(), 8);
+    }
+
+    #[test]
+    fn unknown_fields_are_kept_on_the_envelope_and_on_a_known_kind() {
+        let mut document = every_kind();
+        document["safetyRules"] = json!([{"rule": "no-eoa"}]);
+        document["schema"] = json!(2);
+        document["resources"][0]["pendingOwner"] = json!(A);
+        document["resources"][6]["version"] = json!({"safe": "1.4.1"});
+        let state = reparsed(&document).unwrap();
+        let mut envelope = Map::new();
+        envelope.insert("safetyRules".to_string(), json!([{"rule": "no-eoa"}]));
+        envelope.insert("schema".to_string(), json!(2));
+        assert_eq!(state.unknown_fields, envelope);
+        let mut owner = Map::new();
+        owner.insert("pendingOwner".to_string(), json!(A));
+        assert_eq!(state.resources[0].unknown_fields, owner);
+        let mut safe = Map::new();
+        safe.insert("version".to_string(), json!({"safe": "1.4.1"}));
+        assert_eq!(state.resources[6].unknown_fields, safe);
+        assert_eq!(state.resources[1].unknown_fields, Map::new());
+        let known = parse(EVERY_KIND).unwrap();
+        for (with_unknown, plain) in state.resources.iter().zip(&known.resources) {
+            assert_eq!(with_unknown.kind, plain.kind);
+        }
+    }
+
+    #[test]
+    fn an_empty_or_blank_file_is_empty() {
+        for body in ["", " ", "\n\t \n"] {
+            assert_eq!(parse(body), Err(DeclaredError::Empty));
+        }
+    }
+
+    #[test]
+    fn a_file_that_is_not_json_is_not_json() {
+        let truncated = &EVERY_KIND[..EVERY_KIND.len() / 2];
+        for body in ["not json", "{\"chainId\":", "{'chainId':1}", truncated] {
+            assert_eq!(parse(body), Err(DeclaredError::NotJson));
+        }
+    }
+
+    #[test]
+    fn a_document_that_is_not_an_object_names_the_envelope() {
+        for body in ["[]", "8453", "\"owner\"", "null", "true"] {
+            assert_eq!(
+                parse(body),
+                Err(DeclaredError::NotAnObject(Section::Envelope))
+            );
+        }
+    }
+
+    #[test]
+    fn a_resource_that_is_not_an_object_names_its_index() {
+        for (index, entry) in [(0, json!("owner")), (2, json!([])), (7, json!(null))] {
+            let mut document = every_kind();
+            document["resources"][index] = entry;
+            assert_eq!(
+                reparsed(&document),
+                Err(DeclaredError::NotAnObject(Section::Resource(index)))
+            );
+        }
+    }
+
+    #[test]
+    fn a_missing_envelope_field_is_malformed_naming_it() {
+        for field in ["chainId", "rootSafe", "resources"] {
+            let mut document = every_kind();
+            document.as_object_mut().unwrap().shift_remove(field);
+            let error = reparsed(&document).unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    DeclaredError::Malformed { section: Section::Envelope, field: named }
+                        if named == field
+                ),
+                "{field}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_malformed_envelope_value_is_malformed_naming_its_field() {
+        let cases = [
+            ("chainId", json!("8453")),
+            ("chainId", json!(-1)),
+            ("chainId", json!(8453.5)),
+            ("chainId", json!(null)),
+            ("rootSafe", json!("0x5aFE")),
+            ("rootSafe", json!(&ROOT_SAFE[2..])),
+            ("rootSafe", json!(format!("{ROOT_SAFE}00"))),
+            ("rootSafe", json!(ROOT_SAFE.replace("5aFE", "5aGE"))),
+            ("rootSafe", json!(null)),
+            ("resources", json!({})),
+            ("resources", json!("owner")),
+            ("resources", json!(null)),
+        ];
+        for (field, value) in cases {
+            let mut document = every_kind();
+            document[field] = value.clone();
+            let error = reparsed(&document).unwrap_err();
+            assert!(
+                matches!(
+                    error,
+                    DeclaredError::Malformed { section: Section::Envelope, field: named }
+                        if named == field
+                ),
+                "{field} = {value}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn every_emitted_field_of_every_kind_is_required() {
+        let document = every_kind();
+        let resources = document["resources"].as_array().unwrap();
+        let mut checked = 0;
+        for (index, resource) in resources.iter().enumerate() {
+            for field in resource.as_object().unwrap().keys() {
+                let mut without = document.clone();
+                without["resources"][index]
+                    .as_object_mut()
+                    .unwrap()
+                    .shift_remove(field);
+                let error = reparsed(&without).unwrap_err();
+                assert!(
+                    matches!(
+                        &error,
+                        DeclaredError::Malformed { section: Section::Resource(at), field: named }
+                            if *at == index && named == field
+                    ),
+                    "resource {index} without {field}: {error:?}"
+                );
+                checked += 1;
+            }
+        }
+        assert_eq!(checked, 46);
+    }
+
+    #[test]
+    fn a_malformed_resource_value_is_malformed_naming_resource_and_field() {
+        let short = json!("0x5aFE");
+        let cases = [
+            (0, "label", json!(5)),
+            (0, "kind", json!(["owner"])),
+            (0, "target", short.clone()),
+            (0, "target", json!(&TARGET[2..])),
+            (0, "target", json!(TARGET.replace("5615", "56zz"))),
+            (0, "owner", json!(null)),
+            (1, "target", json!(format!("{TARGET}00"))),
+            (1, "owner", json!(7)),
+            (2, "beacon", short.clone()),
+            (2, "implementation", json!(WORD_D0)),
+            (3, "registry", short.clone()),
+            (3, "authority", json!("rain")),
+            (3, "name", json!(1)),
+            (3, "valueType", json!(null)),
+            (3, "value", json!("0x0d0")),
+            (3, "value", json!("d0")),
+            (3, "value", json!("0xzz")),
+            (4, "target", short.clone()),
+            (4, "role", json!(7)),
+            (4, "roleHash", json!(A)),
+            (4, "roleHash", json!(format!("{WORD_D0}00"))),
+            (4, "members", json!(A)),
+            (4, "members", json!([A, "0x12"])),
+            (4, "members", json!([7])),
+            (5, "target", short.clone()),
+            (5, "beacon", json!(null)),
+            (5, "implementation", short.clone()),
+            (5, "initializeCall", json!("0xfe4b84d")),
+            (5, "initializeCall", json!(7)),
+            (6, "safe", short.clone()),
+            (6, "owners", json!([WORD_D0])),
+            (6, "threshold", json!("2")),
+            (6, "threshold", json!(-1)),
+            (6, "threshold", json!(1.5)),
+            (6, "modules", json!({})),
+            (6, "guard", json!("")),
+            (6, "fallbackHandler", short.clone()),
+            (7, "timelock", short.clone()),
+            (7, "minDelay", json!("172800")),
+            (7, "proposers", json!([null])),
+            (7, "executors", json!("0x")),
+            (7, "cancellers", json!([short])),
+        ];
+        for (index, field, value) in cases {
+            let mut document = every_kind();
+            document["resources"][index][field] = value.clone();
+            let error = reparsed(&document).unwrap_err();
+            assert!(
+                matches!(
+                    &error,
+                    DeclaredError::Malformed { section: Section::Resource(at), field: named }
+                        if *at == index && *named == field
+                ),
+                "resource {index} {field} = {value}: {error:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_first_malformed_resource_is_the_one_named() {
+        let mut document = every_kind();
+        document["resources"][5]["target"] = json!(null);
+        document["resources"][2]["beacon"] = json!(null);
+        assert_eq!(
+            reparsed(&document),
+            malformed(Section::Resource(2), "beacon")
+        );
+    }
+
+    #[test]
+    fn errors_read_as_the_section_and_field_at_fault() {
+        let texts = [
+            (DeclaredError::Empty, "the expected-state file is empty"),
+            (
+                DeclaredError::NotJson,
+                "the expected-state file is not valid JSON",
+            ),
+            (
+                DeclaredError::NotAnObject(Section::Envelope),
+                "the envelope of the expected-state file is not a JSON object",
+            ),
+            (
+                DeclaredError::NotAnObject(Section::Resource(3)),
+                "resource 3 of the expected-state file is not a JSON object",
+            ),
+            (
+                DeclaredError::Malformed {
+                    section: Section::Envelope,
+                    field: "chainId",
+                },
+                "the envelope of the expected-state file has a missing or malformed chainId",
+            ),
+            (
+                DeclaredError::Malformed {
+                    section: Section::Resource(0),
+                    field: "roleHash",
+                },
+                "resource 0 of the expected-state file has a missing or malformed roleHash",
+            ),
+        ];
+        for (error, text) in texts {
+            assert_eq!(error.to_string(), text);
+        }
+    }
+}
