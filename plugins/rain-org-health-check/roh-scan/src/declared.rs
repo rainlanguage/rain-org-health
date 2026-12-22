@@ -398,7 +398,6 @@ mod tests {
                 resource(
                     "rain.declared-owner",
                     ResourceKind::RegistryBinding {
-                        registry: "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9".to_string(),
                         authority: "0x00000000000000000000000000000000000A11cE".to_string(),
                         name: "rain.declared-owner".to_string(),
                         value_type: "address".to_string(),
@@ -535,6 +534,69 @@ mod tests {
             ResourceKind::Timelock { min_delay: 0, proposers, executors, cancellers, .. }
                 if proposers.is_empty() && executors.is_empty() && cancellers.is_empty()
         ));
+    }
+
+    fn binding_document() -> Value {
+        json!({
+            "chainId": 8453,
+            "rootSafe": ROOT_SAFE,
+            "resources": [{
+                "label": "rain.declared-owner",
+                "kind": "registry-binding",
+                "authority": A,
+                "name": "rain.declared-owner",
+                "valueType": "address",
+                "value": WORD_D0,
+            }],
+        })
+    }
+
+    fn binding() -> ResourceKind {
+        ResourceKind::RegistryBinding {
+            authority: A.to_string(),
+            name: "rain.declared-owner".to_string(),
+            value_type: "address".to_string(),
+            value: WORD_D0.to_string(),
+        }
+    }
+
+    #[test]
+    fn a_binding_naming_no_registry_parses_to_its_authority_name_type_and_value() {
+        let state = reparsed(&binding_document()).unwrap();
+        assert_eq!(
+            state.resources,
+            vec![resource("rain.declared-owner", binding())]
+        );
+    }
+
+    #[test]
+    fn a_registry_key_on_a_binding_is_kept_raw_as_an_unknown_field_whatever_it_holds() {
+        for registry in [json!(TARGET), json!("0x5aFE"), json!(7), json!(null)] {
+            let mut document = binding_document();
+            document["resources"][0]["registry"] = registry.clone();
+            let mut kept = Map::new();
+            kept.insert("registry".to_string(), registry);
+            assert_eq!(
+                reparsed(&document).map(|state| state.resources),
+                Ok(vec![Resource {
+                    label: "rain.declared-owner".to_string(),
+                    kind: binding(),
+                    unknown_fields: kept,
+                }])
+            );
+        }
+    }
+
+    #[test]
+    fn a_binding_missing_any_of_its_four_fields_is_malformed_naming_it() {
+        for field in ["authority", "name", "valueType", "value"] {
+            let mut without = binding_document();
+            without["resources"][0]
+                .as_object_mut()
+                .unwrap()
+                .shift_remove(field);
+            assert_eq!(reparsed(&without), malformed(Section::Resource(0), field));
+        }
     }
 
     fn code_document() -> Value {
@@ -761,7 +823,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 53);
+        assert_eq!(checked, 52);
     }
 
     #[test]
@@ -780,7 +842,6 @@ mod tests {
             (2, "beaconCodehash", json!(A)),
             (2, "beaconCodehash", json!(format!("{WORD_D0}00"))),
             (2, "implementation", json!(WORD_D0)),
-            (3, "registry", short.clone()),
             (3, "authority", json!("rain")),
             (3, "name", json!(1)),
             (3, "valueType", json!(null)),
@@ -916,7 +977,6 @@ mod generated_output_tests {
         "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b";
     const ORCHESTRATOR_BEACON: &str = "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613";
     const ORCHESTRATOR: &str = "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2";
-    const REGISTRY: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
     const AUTHORITY: &str = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
 
     const ON_BOTH_CHAINS: [(&str, &str); 18] = [
@@ -1162,7 +1222,6 @@ mod generated_output_tests {
             resource(
                 "st0x.beacon-initial-owner.v1",
                 ResourceKind::RegistryBinding {
-                    registry: REGISTRY.to_string(),
                     authority: AUTHORITY.to_string(),
                     name: "st0x.beacon-initial-owner.v1".to_string(),
                     value_type: "address".to_string(),
@@ -1220,7 +1279,6 @@ mod generated_output_tests {
             resource(
                 "st0x.orchestrator-beacon.v2",
                 ResourceKind::RegistryBinding {
-                    registry: REGISTRY.to_string(),
                     authority: AUTHORITY.to_string(),
                     name: "st0x.orchestrator-beacon.v2".to_string(),
                     value_type: "address".to_string(),

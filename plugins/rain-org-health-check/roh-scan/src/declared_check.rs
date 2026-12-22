@@ -481,7 +481,6 @@ mod tests {
 
     fn registry_binding() -> ResourceKind {
         ResourceKind::RegistryBinding {
-            registry: TARGET.to_string(),
             authority: A.to_string(),
             name: "rain.declared-owner".to_string(),
             value_type: "address".to_string(),
