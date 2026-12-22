@@ -683,7 +683,11 @@ mod tests {
     #[test]
     fn a_registry_a_file_wrote_on_a_binding_is_an_unknown_field_not_a_declared_one() {
         let lives = vec![Live::RegistryBinding { bound: Ok(None) }];
-        let with_registry = [checked_file(&binding_file(Some(TARGET)), None, lives.clone())];
+        let with_registry = [checked_file(
+            &binding_file(Some(TARGET)),
+            None,
+            lives.clone(),
+        )];
         let without = [checked_file(&binding_file(None), None, lives)];
         let resource = &document(&with_registry)[0]["resources"][0];
         assert_eq!(resource["unknownFields"], json!({ "registry": TARGET }));
