@@ -70,6 +70,31 @@ pub enum ResourceKind {
     },
 }
 
+const OWNER: &str = "owner";
+const TWO_STEP_OWNER: &str = "two-step-owner";
+const BEACON_IMPLEMENTATION: &str = "beacon-implementation";
+const REGISTRY_BINDING: &str = "registry-binding";
+const ROLE_SET: &str = "role-set";
+const CLONE_INITIALISATION: &str = "clone-initialisation";
+const SAFE_POLICY: &str = "safe-policy";
+const TIMELOCK: &str = "timelock";
+
+impl ResourceKind {
+    pub fn name(&self) -> &str {
+        match self {
+            ResourceKind::Owner { .. } => OWNER,
+            ResourceKind::TwoStepOwner { .. } => TWO_STEP_OWNER,
+            ResourceKind::BeaconImplementation { .. } => BEACON_IMPLEMENTATION,
+            ResourceKind::RegistryBinding { .. } => REGISTRY_BINDING,
+            ResourceKind::RoleSet { .. } => ROLE_SET,
+            ResourceKind::CloneInitialisation { .. } => CLONE_INITIALISATION,
+            ResourceKind::SafePolicy { .. } => SAFE_POLICY,
+            ResourceKind::Timelock { .. } => TIMELOCK,
+            ResourceKind::Unknown { name } => name,
+        }
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Section {
     Envelope,
@@ -199,38 +224,38 @@ fn resource(mut fields: Fields<'_>) -> Result<Resource, Malformed> {
     let label = fields.required("label", text)?;
     let kind_name = fields.required("kind", text)?;
     let kind = match kind_name.as_str() {
-        "owner" => ResourceKind::Owner {
+        OWNER => ResourceKind::Owner {
             target: fields.required("target", address)?,
             owner: fields.required("owner", address)?,
         },
-        "two-step-owner" => ResourceKind::TwoStepOwner {
+        TWO_STEP_OWNER => ResourceKind::TwoStepOwner {
             target: fields.required("target", address)?,
             owner: fields.required("owner", address)?,
         },
-        "beacon-implementation" => ResourceKind::BeaconImplementation {
+        BEACON_IMPLEMENTATION => ResourceKind::BeaconImplementation {
             beacon: fields.required("beacon", address)?,
             implementation: fields.required("implementation", address)?,
         },
-        "registry-binding" => ResourceKind::RegistryBinding {
+        REGISTRY_BINDING => ResourceKind::RegistryBinding {
             registry: fields.required("registry", address)?,
             authority: fields.required("authority", address)?,
             name: fields.required("name", text)?,
             value_type: fields.required("valueType", text)?,
             value: fields.required("value", hex_bytes)?,
         },
-        "role-set" => ResourceKind::RoleSet {
+        ROLE_SET => ResourceKind::RoleSet {
             target: fields.required("target", address)?,
             role: fields.required("role", text)?,
             role_hash: fields.required("roleHash", bytes32)?,
             members: fields.required("members", addresses)?,
         },
-        "clone-initialisation" => ResourceKind::CloneInitialisation {
+        CLONE_INITIALISATION => ResourceKind::CloneInitialisation {
             target: fields.required("target", address)?,
             beacon: fields.required("beacon", address)?,
             implementation: fields.required("implementation", address)?,
             initialize_call: fields.required("initializeCall", hex_bytes)?,
         },
-        "safe-policy" => ResourceKind::SafePolicy {
+        SAFE_POLICY => ResourceKind::SafePolicy {
             safe: fields.required("safe", address)?,
             owners: fields.required("owners", addresses)?,
             threshold: fields.required("threshold", Value::as_u64)?,
@@ -238,7 +263,7 @@ fn resource(mut fields: Fields<'_>) -> Result<Resource, Malformed> {
             guard: fields.required("guard", address)?,
             fallback_handler: fields.required("fallbackHandler", address)?,
         },
-        "timelock" => ResourceKind::Timelock {
+        TIMELOCK => ResourceKind::Timelock {
             timelock: fields.required("timelock", address)?,
             min_delay: fields.required("minDelay", Value::as_u64)?,
             proposers: fields.required("proposers", addresses)?,

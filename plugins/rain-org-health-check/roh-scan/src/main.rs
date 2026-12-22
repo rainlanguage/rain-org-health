@@ -18,6 +18,7 @@ mod commentloc;
 mod consumers;
 mod declared;
 mod declared_check;
+mod declared_json;
 mod declared_live;
 mod declared_source;
 mod deployhealth;
@@ -316,17 +317,22 @@ impl Chain {
     /// set for — a new chain therefore reports as unread rather than as absent,
     /// and adding it here is the only thing needed to start reading it.
     fn from_network(network: &str) -> Option<Chain> {
-        match network {
-            "base" => Some(Chain::Base),
-            "ethereum" => Some(Chain::Ethereum),
+        Chain::ALL
+            .into_iter()
+            .find(|chain| chain.network() == network)
+    }
+
+    fn network(self) -> &'static str {
+        match self {
+            Chain::Base => "base",
+            Chain::Ethereum => "ethereum",
             // The names are the lowercased constant suffixes the deploy repo
             // uses (`STOX_TOKEN_OWNER_SAFE_HYPEREVM` -> `hyperevm`), so these
             // must match `parse_chain_pins`' derivation, not a prettier label.
-            "hyperevm" => Some(Chain::HyperEvm),
-            "robinhood" => Some(Chain::Robinhood),
-            "bsc" => Some(Chain::Bsc),
-            "zerog" => Some(Chain::ZeroG),
-            _ => None,
+            Chain::HyperEvm => "hyperevm",
+            Chain::Robinhood => "robinhood",
+            Chain::Bsc => "bsc",
+            Chain::ZeroG => "zerog",
         }
     }
 }
@@ -2526,7 +2532,7 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         orgs.join(", ")
     );
     let declared_files = declared_source::discover(&gh, &repo_pairs, par);
-    let _declared_state = declared_live::check_files(declared_files);
+    let declared_state = declared_json::document(&declared_live::check_files(declared_files));
     let mut results: Vec<RepoResult> = scan_repos(repo_pairs, par, |(org, repo)| {
         let repo = repo.as_str();
         let inputs = fetch_inputs(org, repo);
@@ -3666,6 +3672,7 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
             "deploymentSafes": safe_sets,
             "deploymentTokens": registry_sets,
             "deploymentListings": listing_sets,
+            "declaredState": declared_state,
             // Every org scanned. `org` stays as a joined display string so any
             // reader that has not moved to `orgs` still shows something sensible.
             "orgs": orgs,
