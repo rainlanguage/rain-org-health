@@ -280,3 +280,481 @@ fn file_json(checked: &CheckedFile) -> Value {
 pub(crate) fn document(files: &[CheckedFile]) -> Value {
     Value::Array(files.iter().map(file_json).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::declared;
+    use crate::declared_check::check;
+    use crate::declared_source::DeclaredFile;
+
+    const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
+    const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
+    const ROOT_SAFE: &str = "0x0000000000000000000000000000000000005aFE";
+    const A: &str = "0x00000000000000000000000000000000000000A1";
+    const B: &str = "0x00000000000000000000000000000000000000b2";
+    const D0: &str = "0x00000000000000000000000000000000000000d0";
+    const BEACON: &str = "0x00000000000000000000000000000000000000Be";
+    const IMPLEMENTATION: &str = "0x000000000000000000000000000000000000001a";
+    const ZERO: &str = "0x0000000000000000000000000000000000000000";
+    const CODEHASH: &str = "0x421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
+
+    fn file(path: &str, state: Result<declared::DeclaredState, DeclaredFileError>) -> DeclaredFile {
+        DeclaredFile {
+            org: "some-org".to_string(),
+            repo: "some.repo".to_string(),
+            path: path.to_string(),
+            state,
+        }
+    }
+
+    fn checked_file(body: &str, chain: Option<Chain>, lives: Vec<Live>) -> CheckedFile {
+        let state = declared::parse(body).unwrap();
+        assert_eq!(state.resources.len(), lives.len());
+        let resources = state
+            .resources
+            .iter()
+            .zip(lives)
+            .map(|(resource, live)| CheckedResource {
+                checked: check(&resource.kind, &live),
+                live,
+            })
+            .collect();
+        CheckedFile {
+            file: file("expected-state/8453.json", Ok(state)),
+            chain,
+            resources,
+        }
+    }
+
+    fn every_kind_resource(index: usize, live: Live) -> Value {
+        let state = declared::parse(EVERY_KIND).unwrap();
+        let resource = &state.resources[index];
+        let checked = check(&resource.kind, &live);
+        resource_json(resource, &CheckedResource { live, checked })
+    }
+
+    fn text(value: &str) -> Read<String> {
+        Ok(value.to_string())
+    }
+
+    fn list(entries: &[&str]) -> Vec<String> {
+        entries.iter().map(|entry| entry.to_string()).collect()
+    }
+
+    #[test]
+    fn an_ok_a_drifted_an_unread_and_an_unknown_kind_resource_are_this_json() {
+        let body = format!(
+            concat!(
+                r#"{{"chainId":8453,"rootSafe":"{safe}","resources":["#,
+                r#"{{"label":"vault","kind":"owner","target":"{target}","owner":"{safe}"}},"#,
+                r#"{{"label":"beacon","kind":"beacon-implementation","beacon":"{beacon}","#,
+                r#""implementation":"{implementation}"}},"#,
+                r#"{{"label":"token","kind":"two-step-owner","target":"{target}","owner":"{d0}"}},"#,
+                r#"{{"label":"impl code","kind":"code","target":"{target}","codehash":"{hash}"}}"#,
+                r#"]}}"#
+            ),
+            safe = ROOT_SAFE,
+            target = TARGET,
+            beacon = BEACON,
+            implementation = IMPLEMENTATION,
+            d0 = D0,
+            hash = CODEHASH
+        );
+        let lives = vec![
+            Live::Owner {
+                owner: text(&ROOT_SAFE.to_lowercase()),
+            },
+            Live::BeaconImplementation {
+                implementation: text(B),
+            },
+            Live::TwoStepOwner {
+                owner: Err(UnreadReason::RpcFailed),
+                pending_owner: text(ZERO),
+            },
+            Live::Unknown,
+        ];
+        let expected = json!([{
+            "org": "some-org",
+            "repo": "some.repo",
+            "source": "expected-state/8453.json",
+            "chainId": 8453,
+            "network": "base",
+            "rootSafe": ROOT_SAFE,
+            "error": null,
+            "unknownFields": {},
+            "resources": [
+                {
+                    "label": "vault",
+                    "kind": "owner",
+                    "status": "ok",
+                    "declared": { "target": TARGET, "owner": ROOT_SAFE },
+                    "unknownFields": {},
+                    "live": { "owner": { "read": ROOT_SAFE.to_lowercase() } },
+                    "drift": [],
+                    "unread": null,
+                    "notes": [],
+                },
+                {
+                    "label": "beacon",
+                    "kind": "beacon-implementation",
+                    "status": "drift",
+                    "declared": { "beacon": BEACON, "implementation": IMPLEMENTATION },
+                    "unknownFields": {},
+                    "live": { "implementation": { "read": B } },
+                    "drift": [
+                        { "field": "implementation", "declared": IMPLEMENTATION, "live": B },
+                    ],
+                    "unread": null,
+                    "notes": [],
+                },
+                {
+                    "label": "token",
+                    "kind": "two-step-owner",
+                    "status": "unread",
+                    "declared": { "target": TARGET, "owner": D0 },
+                    "unknownFields": {},
+                    "live": {
+                        "owner": { "unread": "rpc-failed" },
+                        "pendingOwner": { "read": ZERO },
+                    },
+                    "drift": [],
+                    "unread": "rpc-failed",
+                    "notes": [],
+                },
+                {
+                    "label": "impl code",
+                    "kind": "code",
+                    "status": "unknown-kind",
+                    "declared": {},
+                    "unknownFields": { "target": TARGET, "codehash": CODEHASH },
+                    "live": {},
+                    "drift": [],
+                    "unread": null,
+                    "notes": [],
+                },
+            ],
+        }]);
+        let files = [checked_file(&body, Some(Chain::Base), lives)];
+        assert_eq!(document(&files).to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn a_file_that_failed_to_parse_is_an_entry_with_its_typed_error() {
+        let mut document_value: Value = serde_json::from_str(EVERY_KIND).unwrap();
+        document_value["resources"][4]["roleHash"] = json!("0x12");
+        let error = declared::parse(&document_value.to_string()).unwrap_err();
+        let files = [CheckedFile {
+            file: file(
+                "expected-state/1.json",
+                Err(DeclaredFileError::Unparsed(error)),
+            ),
+            chain: None,
+            resources: Vec::new(),
+        }];
+        let expected = json!([{
+            "org": "some-org",
+            "repo": "some.repo",
+            "source": "expected-state/1.json",
+            "chainId": null,
+            "network": null,
+            "rootSafe": null,
+            "error": {
+                "reason": "unparsed",
+                "parse": {
+                    "reason": "malformed",
+                    "section": "resource",
+                    "resourceIndex": 4,
+                    "field": "roleHash",
+                },
+                "message":
+                    "resource 4 of the expected-state file has a missing or malformed roleHash",
+            },
+            "unknownFields": {},
+            "resources": [],
+        }]);
+        assert_eq!(document(&files).to_string(), expected.to_string());
+    }
+
+    #[test]
+    fn every_file_error_has_its_own_reason_parse_detail_and_message() {
+        let no_parse = |reason: &str, message: &str| {
+            json!({ "reason": reason, "parse": null, "message": message })
+        };
+        let unparsed = |reason: &str, section: Value, field: Value, message: &str| {
+            json!({
+                "reason": "unparsed",
+                "parse": {
+                    "reason": reason,
+                    "section": section,
+                    "resourceIndex": null,
+                    "field": field,
+                },
+                "message": message,
+            })
+        };
+        let cases = [
+            (
+                DeclaredFileError::DirectoryUnlisted,
+                no_parse(
+                    "directory-unlisted",
+                    "the expected-state directory could not be listed",
+                ),
+            ),
+            (
+                DeclaredFileError::FileMissing,
+                no_parse(
+                    "file-missing",
+                    "the expected-state file was listed but is not there",
+                ),
+            ),
+            (
+                DeclaredFileError::FileUnfetched,
+                no_parse(
+                    "file-unfetched",
+                    "the expected-state file could not be fetched",
+                ),
+            ),
+            (
+                DeclaredFileError::Unparsed(DeclaredError::Empty),
+                unparsed(
+                    "empty",
+                    json!(null),
+                    json!(null),
+                    "the expected-state file is empty",
+                ),
+            ),
+            (
+                DeclaredFileError::Unparsed(DeclaredError::NotJson),
+                unparsed(
+                    "not-json",
+                    json!(null),
+                    json!(null),
+                    "the expected-state file is not valid JSON",
+                ),
+            ),
+            (
+                DeclaredFileError::Unparsed(DeclaredError::NotAnObject(Section::Envelope)),
+                unparsed(
+                    "not-an-object",
+                    json!("envelope"),
+                    json!(null),
+                    "the envelope of the expected-state file is not a JSON object",
+                ),
+            ),
+            (
+                DeclaredFileError::Unparsed(DeclaredError::Malformed {
+                    section: Section::Envelope,
+                    field: "rootSafe",
+                }),
+                unparsed(
+                    "malformed",
+                    json!("envelope"),
+                    json!("rootSafe"),
+                    "the envelope of the expected-state file has a missing or malformed rootSafe",
+                ),
+            ),
+        ];
+        for (error, expected) in cases {
+            let files = [CheckedFile {
+                file: file("expected-state", Err(error)),
+                chain: None,
+                resources: Vec::new(),
+            }];
+            let entry = &document(&files)[0];
+            assert_eq!(entry["error"].to_string(), expected.to_string());
+            assert_eq!(entry["resources"], json!([]));
+        }
+        let not_an_object = file_error_json(&DeclaredFileError::Unparsed(
+            DeclaredError::NotAnObject(Section::Resource(3)),
+        ));
+        assert_eq!(
+            not_an_object["parse"].to_string(),
+            json!({
+                "reason": "not-an-object",
+                "section": "resource",
+                "resourceIndex": 3,
+                "field": null,
+            })
+            .to_string()
+        );
+    }
+
+    #[test]
+    fn every_unread_reason_has_its_own_name() {
+        let names = [
+            (UnreadReason::NoChain, "no-chain"),
+            (UnreadReason::RpcFailed, "rpc-failed"),
+            (UnreadReason::NoCode, "no-code"),
+            (UnreadReason::Undecodable, "undecodable"),
+        ];
+        for (reason, name) in names {
+            let resource = every_kind_resource(0, Live::Owner { owner: Err(reason) });
+            assert_eq!(resource["unread"], json!(name));
+            assert_eq!(resource["live"], json!({ "owner": { "unread": name } }));
+        }
+    }
+
+    #[test]
+    fn a_pending_owner_is_a_note_naming_the_account() {
+        let live = Live::TwoStepOwner {
+            owner: text(D0),
+            pending_owner: text(A),
+        };
+        let resource = every_kind_resource(1, live);
+        assert_eq!(resource["status"], json!("ok"));
+        assert_eq!(
+            resource["notes"].to_string(),
+            json!([{ "note": "pending-owner", "account": A }]).to_string()
+        );
+    }
+
+    #[test]
+    fn a_binding_is_its_value_and_type_hash_or_null_when_unbound() {
+        let word = format!("0x{}d0", "00".repeat(31));
+        let bound = Live::RegistryBinding {
+            bound: Ok(Some(Bound {
+                value: word.clone(),
+                type_hash: CODEHASH.to_string(),
+            })),
+        };
+        let resource = every_kind_resource(3, bound);
+        assert_eq!(resource["status"], json!("ok"));
+        assert_eq!(
+            resource["live"].to_string(),
+            json!({ "binding": { "read": { "value": word, "typeHash": CODEHASH } } }).to_string()
+        );
+        let unbound = every_kind_resource(3, Live::RegistryBinding { bound: Ok(None) });
+        assert_eq!(unbound["live"], json!({ "binding": { "read": null } }));
+        assert_eq!(
+            unbound["drift"].to_string(),
+            json!([{ "field": "value", "declared": word, "live": "unbound" }]).to_string()
+        );
+    }
+
+    #[test]
+    fn role_holders_say_whether_the_set_was_enumerated() {
+        let whole = Live::RoleSet {
+            holders: Ok(RoleHolders::Whole(list(&[A, B]))),
+        };
+        let resource = every_kind_resource(4, whole);
+        assert_eq!(resource["status"], json!("drift"));
+        assert_eq!(
+            resource["live"].to_string(),
+            json!({ "holders": { "read": { "enumerated": true, "members": [A, B] } } })
+                .to_string()
+        );
+        assert_eq!(resource["notes"], json!([]));
+        let declared_held = Live::RoleSet {
+            holders: Ok(RoleHolders::DeclaredHeld(vec![true, true, true])),
+        };
+        let resource = every_kind_resource(4, declared_held);
+        assert_eq!(resource["status"], json!("ok"));
+        assert_eq!(
+            resource["live"].to_string(),
+            json!({
+                "holders": { "read": { "enumerated": false, "declaredHeld": [true, true, true] } }
+            })
+            .to_string()
+        );
+        assert_eq!(
+            resource["notes"].to_string(),
+            json!([{ "note": "undeclared-holders-not-checked", "account": null }]).to_string()
+        );
+    }
+
+    #[test]
+    fn clone_safe_policy_and_timelock_reads_are_plain_values() {
+        let clone = every_kind_resource(5, Live::CloneInitialisation {
+            initialised: Ok(false),
+        });
+        assert_eq!(clone["live"], json!({ "initialised": { "read": false } }));
+        assert_eq!(
+            clone["drift"].to_string(),
+            json!([{ "field": "initialised", "declared": "true", "live": "false" }]).to_string()
+        );
+        let safe = every_kind_resource(6, Live::SafePolicy {
+            owners: Ok(list(&[A])),
+            threshold: Ok(1),
+            modules: Ok(Vec::new()),
+            guard: text(ZERO),
+            fallback_handler: Err(UnreadReason::NoCode),
+        });
+        assert_eq!(
+            safe["live"].to_string(),
+            json!({
+                "owners": { "read": [A] },
+                "threshold": { "read": 1 },
+                "modules": { "read": [] },
+                "guard": { "read": ZERO },
+                "fallbackHandler": { "unread": "no-code" },
+            })
+            .to_string()
+        );
+        assert_eq!(safe["status"], json!("unread"));
+        assert_eq!(safe["drift"], json!([]));
+        let timelock = every_kind_resource(7, Live::Timelock {
+            min_delay: Ok(172800),
+            proposers_held: Ok(vec![true, false]),
+            executors_held: Ok(vec![true]),
+            cancellers_held: Ok(vec![true]),
+        });
+        assert_eq!(
+            timelock["live"].to_string(),
+            json!({
+                "minDelay": { "read": 172800 },
+                "proposersHeld": { "read": [true, false] },
+                "executorsHeld": { "read": [true] },
+                "cancellersHeld": { "read": [true] },
+            })
+            .to_string()
+        );
+        assert_eq!(
+            timelock["drift"].to_string(),
+            json!([{ "field": "proposers", "declared": A, "live": "not held" }]).to_string()
+        );
+    }
+
+    #[test]
+    fn every_declared_field_of_every_kind_is_echoed_as_the_file_wrote_it() {
+        let emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
+        let state = declared::parse(EVERY_KIND).unwrap();
+        for (index, resource) in state.resources.iter().enumerate() {
+            let mut written = emitted["resources"][index].as_object().unwrap().clone();
+            let label = written.shift_remove("label").unwrap();
+            let kind = written.shift_remove("kind").unwrap();
+            let json = every_kind_resource(index, Live::Unknown);
+            assert_eq!(json["label"], label);
+            assert_eq!(json["kind"], kind);
+            assert_eq!(
+                json["declared"].to_string(),
+                Value::Object(written).to_string()
+            );
+            assert_eq!(declared_json(&resource.kind), json["declared"]);
+        }
+    }
+
+    #[test]
+    fn unknown_fields_of_the_file_and_of_a_resource_are_carried_raw() {
+        let mut emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
+        emitted["safetyRules"] = json!([{ "rule": "no-eoa" }]);
+        emitted["resources"][0]["pendingOwner"] = json!(A);
+        let lives = vec![Live::Unknown; 8];
+        let files = [checked_file(&emitted.to_string(), None, lives)];
+        let entry = &document(&files)[0];
+        assert_eq!(
+            entry["unknownFields"],
+            json!({ "safetyRules": [{ "rule": "no-eoa" }] })
+        );
+        assert_eq!(
+            entry["resources"][0]["unknownFields"],
+            json!({ "pendingOwner": A })
+        );
+        assert_eq!(entry["resources"][1]["unknownFields"], json!({}));
+    }
+
+    #[test]
+    fn no_files_is_an_empty_array() {
+        assert_eq!(document(&[]).to_string(), "[]");
+    }
+}

@@ -338,3 +338,224 @@ pub(crate) fn check_files(files: Vec<DeclaredFile>) -> Vec<CheckedFile> {
         .map(|file| check_file(&chain_ids, file))
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::declared;
+    use crate::declared_check::ResourceStatus;
+    use crate::declared_source::DeclaredFileError;
+
+    const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
+    const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
+    const A: &str = "0x00000000000000000000000000000000000000A1";
+    const TRUE_WORD: &str = "0x0000000000000000000000000000000000000000000000000000000000000001";
+    const FALSE_WORD: &str = "0x0000000000000000000000000000000000000000000000000000000000000000";
+
+    fn file(state: Result<declared::DeclaredState, DeclaredFileError>) -> DeclaredFile {
+        DeclaredFile {
+            org: "some-org".to_string(),
+            repo: "some.repo".to_string(),
+            path: "expected-state/8453.json".to_string(),
+            state,
+        }
+    }
+
+    fn every_kind_and_an_unknown_one() -> DeclaredFile {
+        let mut state = declared::parse(EVERY_KIND).unwrap();
+        let mut unknown = state.resources[0].clone();
+        unknown.kind = ResourceKind::Unknown {
+            name: "code".to_string(),
+        };
+        state.resources.push(unknown);
+        file(Ok(state))
+    }
+
+    fn assert_every_read_is_no_chain(checked: &CheckedFile) {
+        assert_eq!(checked.chain, None);
+        assert_eq!(checked.resources.len(), 9);
+        for (index, resource) in checked.resources.iter().enumerate().take(8) {
+            assert_eq!(
+                resource.checked,
+                Checked {
+                    status: ResourceStatus::Unread(UnreadReason::NoChain),
+                    notes: Vec::new(),
+                },
+                "resource {index}"
+            );
+        }
+        assert_eq!(
+            checked.resources[8],
+            CheckedResource {
+                live: Live::Unknown,
+                checked: Checked {
+                    status: ResourceStatus::UnknownKind,
+                    notes: Vec::new(),
+                },
+            }
+        );
+    }
+
+    #[test]
+    fn a_chain_id_resolves_to_the_chain_that_answered_it() {
+        let answered = [(Chain::Base, 8453), (Chain::Ethereum, 1)];
+        assert_eq!(chain_of(&answered, 1), Some(Chain::Ethereum));
+        assert_eq!(chain_of(&answered, 8453), Some(Chain::Base));
+        assert_eq!(chain_of(&answered, 999), None);
+        assert_eq!(chain_of(&[], 8453), None);
+    }
+
+    #[test]
+    fn a_call_needs_an_address_and_calldata() {
+        assert_eq!(
+            call(TARGET, Some("0x8da5cb5b".to_string())),
+            Some((TARGET.to_string(), "0x8da5cb5b".to_string()))
+        );
+        assert_eq!(call("0x5aFE", Some("0x8da5cb5b".to_string())), None);
+        assert_eq!(call("not an address", Some("0x8da5cb5b".to_string())), None);
+        assert_eq!(call(TARGET, None), None);
+    }
+
+    #[test]
+    fn a_reply_is_decoded_an_undecodable_one_says_so_and_an_unread_one_keeps_its_reason() {
+        let reply: Read<String> = Ok(TRUE_WORD.to_string());
+        assert_eq!(decoded(&reply, rpc::decode_bool), Ok(true));
+        assert_eq!(decoded(&reply, rpc::decode_uint), Ok(1));
+        let garbage: Read<String> = Ok("0x01".to_string());
+        assert_eq!(
+            decoded(&garbage, rpc::decode_bool),
+            Err(UnreadReason::Undecodable)
+        );
+        for reason in [
+            UnreadReason::NoChain,
+            UnreadReason::RpcFailed,
+            UnreadReason::NoCode,
+            UnreadReason::Undecodable,
+        ] {
+            let unread: Read<String> = Err(reason);
+            assert_eq!(decoded(&unread, |_| Some(true)), Err(reason));
+        }
+    }
+
+    #[test]
+    fn has_role_is_asked_of_the_target_once_per_declared_account_in_order() {
+        let role = [0x11; 32];
+        let accounts = [A.to_string(), "nope".to_string(), TARGET.to_string()];
+        assert_eq!(
+            held_calls(TARGET, role, &accounts),
+            vec![
+                Some((
+                    TARGET.to_string(),
+                    rpc::has_role_calldata(role, A).unwrap()
+                )),
+                None,
+                Some((
+                    TARGET.to_string(),
+                    rpc::has_role_calldata(role, TARGET).unwrap()
+                )),
+            ]
+        );
+        assert_eq!(held_calls(TARGET, role, &[]), Vec::new());
+    }
+
+    #[test]
+    fn held_answers_decode_in_order_and_one_unread_answer_makes_the_set_unread() {
+        let word = |text: &str| -> Read<String> { Ok(text.to_string()) };
+        assert_eq!(
+            held(&[word(TRUE_WORD), word(FALSE_WORD), word(TRUE_WORD)]),
+            Ok(vec![true, false, true])
+        );
+        assert_eq!(held(&[]), Ok(Vec::new()));
+        assert_eq!(
+            held(&[word(TRUE_WORD), Err(UnreadReason::NoCode)]),
+            Err(UnreadReason::NoCode)
+        );
+        assert_eq!(
+            held(&[word("0x01"), word(TRUE_WORD)]),
+            Err(UnreadReason::Undecodable)
+        );
+    }
+
+    #[test]
+    fn a_binding_name_hash_is_keccak_of_the_name_text() {
+        // cast keccak rain.declared-owner
+        assert_eq!(
+            name_hash("rain.declared-owner"),
+            "0x3fabbebfec2fca7e779f718a633fce3d6fc6c9a73cbbd5f7d695e6390c4164f8"
+        );
+    }
+
+    #[test]
+    fn without_an_answering_chain_every_resource_is_unread_no_chain() {
+        let checked = check_file(&[], every_kind_and_an_unknown_one());
+        assert_every_read_is_no_chain(&checked);
+        assert_eq!(checked.file, every_kind_and_an_unknown_one());
+    }
+
+    #[test]
+    fn a_chain_that_answered_another_id_is_not_the_files_chain() {
+        let checked = check_file(&[(Chain::Ethereum, 1)], every_kind_and_an_unknown_one());
+        assert_every_read_is_no_chain(&checked);
+    }
+
+    #[test]
+    fn a_file_on_no_answering_chain_names_every_live_field_of_every_kind_unread() {
+        let checked = check_file(&[], file(Ok(declared::parse(EVERY_KIND).unwrap())));
+        let document = crate::declared_json::document(&[checked]);
+        let entry = &document[0];
+        assert_eq!(entry["chainId"], serde_json::json!(8453));
+        assert_eq!(entry["network"], serde_json::json!(null));
+        let no_chain = serde_json::json!({ "unread": "no-chain" });
+        let fields: [&[&str]; 8] = [
+            &["owner"],
+            &["owner", "pendingOwner"],
+            &["implementation"],
+            &["binding"],
+            &["holders"],
+            &["initialised"],
+            &["owners", "threshold", "modules", "guard", "fallbackHandler"],
+            &[
+                "minDelay",
+                "proposersHeld",
+                "executorsHeld",
+                "cancellersHeld",
+            ],
+        ];
+        for (index, names) in fields.iter().enumerate() {
+            let resource = &entry["resources"][index];
+            let live: serde_json::Map<String, serde_json::Value> = names
+                .iter()
+                .map(|name| (name.to_string(), no_chain.clone()))
+                .collect();
+            assert_eq!(
+                resource["live"].to_string(),
+                serde_json::Value::Object(live).to_string()
+            );
+            assert_eq!(resource["status"], serde_json::json!("unread"));
+            assert_eq!(resource["unread"], serde_json::json!("no-chain"));
+        }
+    }
+
+    #[test]
+    fn a_file_that_did_not_parse_keeps_its_error_and_has_no_resources() {
+        let errors = [
+            DeclaredFileError::DirectoryUnlisted,
+            DeclaredFileError::FileMissing,
+            DeclaredFileError::FileUnfetched,
+            DeclaredFileError::Unparsed(declared::DeclaredError::NotJson),
+        ];
+        let files: Vec<DeclaredFile> = errors.iter().cloned().map(|e| file(Err(e))).collect();
+        let checked = check_files(files.clone());
+        assert_eq!(checked.len(), 4);
+        for (checked, unparsed) in checked.iter().zip(files) {
+            assert_eq!(
+                checked,
+                &CheckedFile {
+                    file: unparsed,
+                    chain: None,
+                    resources: Vec::new(),
+                }
+            );
+        }
+    }
+}
