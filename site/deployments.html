@@ -3506,6 +3506,19 @@ function renderDeployments(document, $, data, io) {
       if (lines.length === 0) return;
       detail.append(el("div", "decl-grouphead", title), ...lines);
     };
+    const driftLine = (d, network) =>
+      line(
+        d.field,
+        el("span", "own-note", "declared"),
+        valueNode(d.declared, network),
+        el("span", "own-note", "live"),
+        valueNode(d.live, network),
+      );
+    const noteLine = (n, network) => {
+      const l = line("note", el("span", "own-note", String(n.note).replace(/-/g, " ")));
+      if (n.account) l.append(valueNode(n.account, network));
+      return l;
+    };
     for (const f of files) {
       const grp = el("div", "own-group");
       const head = el("div", "own-grouphead");
@@ -3527,16 +3540,18 @@ function renderDeployments(document, $, data, io) {
         const parse = f.error.parse;
         if (parse) {
           const at = [parse.reason, parse.section, parse.resourceIndex, parse.field];
-          banner.append(
-            el("span", "own-verify-src", at.filter((p) => p !== null && p !== undefined).join(" · ")),
-          );
+          const shown = at.filter((p) => p !== null && p !== undefined);
+          banner.append(el("span", "own-verify-src", shown.join(" · ")));
         }
         if (f.error.message) banner.append(el("span", "own-verify-src", f.error.message));
         grp.append(banner);
       }
-      const extra = el("div", "bcn-detail");
-      group(extra, "unknown fields", fields(f.unknownFields, valueNode, f.network));
-      grp.append(extra);
+      const extra = fields(f.unknownFields, valueNode, f.network);
+      if (extra.length > 0) {
+        const detail = el("div", "bcn-detail");
+        group(detail, "unknown fields", extra);
+        grp.append(detail);
+      }
       const resources = Array.isArray(f.resources) ? f.resources : [];
       if (resources.length === 0 && !f.error) {
         grp.append(el("div", "decl-empty", "This file declares no resources."));
@@ -3551,6 +3566,9 @@ function renderDeployments(document, $, data, io) {
         group(detail, "declared", fields(r.declared, valueNode, f.network));
         group(detail, "unknown fields", fields(r.unknownFields, valueNode, f.network));
         group(detail, "live", fields(r.live, liveNode, f.network));
+        group(detail, "drift", (Array.isArray(r.drift) ? r.drift : []).map((d) => driftLine(d, f.network)));
+        if (r.unread) group(detail, "unread", [line("reason", el("span", "own-addr own-missing", r.unread))]);
+        group(detail, "notes", (Array.isArray(r.notes) ? r.notes : []).map((n) => noteLine(n, f.network)));
         row.append(rc, detail, el("span", `own-status decl-status-${cls}`, r.status));
         table.append(row);
       }
