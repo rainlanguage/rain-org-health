@@ -174,15 +174,19 @@ fn safe_slot(session: Session, safe: &str, slot: &str) -> Read<String> {
     rpc::decode_address(&word).ok_or(UnreadReason::Undecodable)
 }
 
-fn code_hash(session: Session, address: &str) -> Read<String> {
-    if address.parse::<Address>().is_err() {
-        return Err(UnreadReason::Undecodable);
-    }
-    let code = eth_get_code(session, address).ok_or(UnreadReason::RpcFailed)?;
+fn code_hash_of(reply: Option<String>) -> Read<String> {
+    let code = reply.ok_or(UnreadReason::RpcFailed)?;
     if code.strip_prefix("0x").unwrap_or(&code).is_empty() {
         return Err(UnreadReason::NoCode);
     }
     rpc::keccak256_hex(&code).ok_or(UnreadReason::Undecodable)
+}
+
+fn code_hash(session: Session, address: &str) -> Read<String> {
+    if address.parse::<Address>().is_err() {
+        return Err(UnreadReason::Undecodable);
+    }
+    code_hash_of(eth_get_code(session, address))
 }
 
 fn handler_code_hash(session: Session, handler: &str) -> Read<Option<String>> {
