@@ -544,6 +544,47 @@ mod tests {
     }
 
     #[test]
+    fn no_reply_to_a_code_read_is_rpc_failed() {
+        assert_eq!(code_hash_of(None), Err(UnreadReason::RpcFailed));
+    }
+
+    #[test]
+    fn an_empty_code_reply_is_no_code() {
+        assert_eq!(
+            code_hash_of(Some("0x".to_string())),
+            Err(UnreadReason::NoCode)
+        );
+    }
+
+    #[test]
+    fn a_code_reply_is_the_keccak_of_its_bytes() {
+        // cast keccak 0x6080604052348015600e575f5ffd5b00
+        assert_eq!(
+            code_hash_of(Some("0x6080604052348015600e575f5ffd5b00".to_string())),
+            Ok("0x2937f947ea33e7bddd90386d2f48284e85f3b7ba0b6b9a64efd935a7fefc209c".to_string())
+        );
+    }
+
+    #[test]
+    fn all_zero_code_is_code_and_is_hashed() {
+        // cast keccak 0x00
+        assert_eq!(
+            code_hash_of(Some("0x00".to_string())),
+            Ok("0xbc36789e7a1e281436464229828f817d6612f7b477d66591ff96a9e064bcc98a".to_string())
+        );
+    }
+
+    #[test]
+    fn a_code_reply_that_is_not_hex_is_undecodable() {
+        for reply in ["0xzz", "not hex", "0x608"] {
+            assert_eq!(
+                code_hash_of(Some(reply.to_string())),
+                Err(UnreadReason::Undecodable)
+            );
+        }
+    }
+
+    #[test]
     fn without_an_answering_chain_every_resource_is_unread_no_chain() {
         let checked = check_file(&[], every_kind_and_an_unknown_one());
         assert_every_read_is_no_chain(&checked);
