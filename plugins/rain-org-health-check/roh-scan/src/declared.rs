@@ -29,6 +29,7 @@ pub enum ResourceKind {
     },
     BeaconImplementation {
         beacon: String,
+        beacon_codehash: String,
         implementation: String,
     },
     RegistryBinding {
@@ -57,13 +58,19 @@ pub enum ResourceKind {
         modules: Vec<String>,
         guard: String,
         fallback_handler: String,
+        fallback_handler_codehash: String,
     },
     Timelock {
         timelock: String,
+        codehash: String,
         min_delay: u64,
         proposers: Vec<String>,
         executors: Vec<String>,
         cancellers: Vec<String>,
+    },
+    Code {
+        target: String,
+        codehash: String,
     },
     Unknown {
         name: String,
@@ -78,6 +85,7 @@ const ROLE_SET: &str = "role-set";
 const CLONE_INITIALISATION: &str = "clone-initialisation";
 const SAFE_POLICY: &str = "safe-policy";
 const TIMELOCK: &str = "timelock";
+const CODE: &str = "code";
 
 impl ResourceKind {
     pub fn name(&self) -> &str {
@@ -90,6 +98,7 @@ impl ResourceKind {
             ResourceKind::CloneInitialisation { .. } => CLONE_INITIALISATION,
             ResourceKind::SafePolicy { .. } => SAFE_POLICY,
             ResourceKind::Timelock { .. } => TIMELOCK,
+            ResourceKind::Code { .. } => CODE,
             ResourceKind::Unknown { name } => name,
         }
     }
@@ -234,6 +243,7 @@ fn resource(mut fields: Fields<'_>) -> Result<Resource, Malformed> {
         },
         BEACON_IMPLEMENTATION => ResourceKind::BeaconImplementation {
             beacon: fields.required("beacon", address)?,
+            beacon_codehash: fields.required("beaconCodehash", bytes32)?,
             implementation: fields.required("implementation", address)?,
         },
         REGISTRY_BINDING => ResourceKind::RegistryBinding {
@@ -262,13 +272,19 @@ fn resource(mut fields: Fields<'_>) -> Result<Resource, Malformed> {
             modules: fields.required("modules", addresses)?,
             guard: fields.required("guard", address)?,
             fallback_handler: fields.required("fallbackHandler", address)?,
+            fallback_handler_codehash: fields.required("fallbackHandlerCodehash", bytes32)?,
         },
         TIMELOCK => ResourceKind::Timelock {
             timelock: fields.required("timelock", address)?,
+            codehash: fields.required("codehash", bytes32)?,
             min_delay: fields.required("minDelay", Value::as_u64)?,
             proposers: fields.required("proposers", addresses)?,
             executors: fields.required("executors", addresses)?,
             cancellers: fields.required("cancellers", addresses)?,
+        },
+        CODE => ResourceKind::Code {
+            target: fields.required("target", address)?,
+            codehash: fields.required("codehash", bytes32)?,
         },
         other => ResourceKind::Unknown {
             name: other.to_string(),
