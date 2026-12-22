@@ -944,6 +944,7 @@ mod tests {
             modules: Ok(list(&[A, C])),
             guard: Ok(B.to_string()),
             fallback_handler: Ok(ZERO.to_string()),
+            fallback_handler_codehash: Ok(Some(OTHER_CODE_HASH.to_string())),
         };
         assert_eq!(
             check(&safe_policy(), &live.live()),
@@ -953,6 +954,7 @@ mod tests {
                 drift("modules", "absent", A),
                 drift("guard", ZERO, B),
                 drift("fallbackHandler", C, ZERO),
+                drift("fallbackHandlerCodehash", CODE_HASH, OTHER_CODE_HASH),
             ])
         );
     }
