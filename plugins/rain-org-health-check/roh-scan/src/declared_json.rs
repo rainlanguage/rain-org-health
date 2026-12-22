@@ -879,3 +879,53 @@ mod tests {
         assert_eq!(document(&[]).to_string(), "[]");
     }
 }
+
+#[cfg(test)]
+mod generated_output_tests {
+    use super::*;
+    use crate::declared;
+    use crate::declared_check::check;
+    use crate::declared_check::generated_output_tests::matching;
+    use crate::declared_source::DeclaredFile;
+
+    /// rain.deploy's generator output over st0x.deploy's production state, byte for byte.
+    const BASE: &str =
+        include_str!("../testdata/st0x-deploy-base-8453-generated-expected-state.json");
+    /// The page fixture `test/dashboard.test.js` renders.
+    const BASE_DOCUMENT: &str =
+        include_str!("../testdata/st0x-deploy-base-8453-declared-state-document.json");
+
+    fn base_file_the_chain_matches() -> CheckedFile {
+        let state = declared::parse(BASE).unwrap();
+        let resources = state
+            .resources
+            .iter()
+            .map(|resource| {
+                let live = matching(&resource.kind, false);
+                CheckedResource {
+                    checked: check(&resource.kind, &live),
+                    live,
+                }
+            })
+            .collect();
+        CheckedFile {
+            file: DeclaredFile {
+                org: "S01-Issuer".to_string(),
+                repo: "st0x.deploy".to_string(),
+                path: "expected-state/8453.json".to_string(),
+                state: Ok(state),
+            },
+            chain: Some(Chain::Base),
+            resources,
+        }
+    }
+
+    #[test]
+    fn the_base_generated_file_the_chain_matches_is_written_as_the_document_the_page_test_renders()
+    {
+        assert_eq!(
+            document(&[base_file_the_chain_matches()]).to_string(),
+            BASE_DOCUMENT
+        );
+    }
+}

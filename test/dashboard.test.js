@@ -15831,3 +15831,100 @@ Deno.test("hostile input: a declared label, kind, status, field name and value, 
     "an unrecognised status never reaches a class name: " + row.className,
   );
 });
+
+// `declared_json::document` over rain.deploy's generator output for st0x.deploy on Base with
+// every live value equal to its declaration; roh-scan's declared_json tests pin the file.
+const DECL_BASE_DOCUMENT =
+  "../plugins/rain-org-health-check/roh-scan/testdata/st0x-deploy-base-8453-declared-state-document.json";
+
+Deno.test("deployments: every line of the generated Base file is one key node and one value node, a code hash the reader does not know included", () => {
+  const declaredState = JSON.parse(
+    Deno.readTextFileSync(new URL(DECL_BASE_DOCUMENT, import.meta.url)),
+  );
+  assert(declaredState.length === 1, "one file, got " + declaredState.length);
+  const [file] = declaredState;
+  const sec = declaredSection({ declaredState });
+  const rows = collect(sec, "own-row");
+  assert(rows.length === 28, "one row per resource, got " + rows.length);
+  const isKey = (n) => String(n.className || "").split(" ").includes("decl-key");
+  rows.forEach((row, i) => {
+    const r = file.resources[i];
+    const keys = collect(row, "decl-line").map((l, j) => {
+      const what = r.label + " line " + j;
+      const { key, val } = declaredLineParts(l, what);
+      assert(
+        (key.children || []).length === 0,
+        what + ": the key node holds only the field name",
+      );
+      assert(
+        val.className === "decl-val",
+        what + " value container: " + val.className,
+      );
+      assert(
+        val.children.length >= 1 && !val.children.some(isKey),
+        what + ": the value container holds values and no key",
+      );
+      return key.textContent;
+    });
+    assertJson(
+      keys,
+      [
+        ...Object.keys(r.declared),
+        ...Object.keys(r.unknownFields),
+        ...Object.keys(r.live),
+        ...r.notes.map(() => "note"),
+      ],
+      r.label + " line keys",
+    );
+    for (const pair of collect(row, "decl-pair")) {
+      assert(
+        pair.children.length === 2 && isKey(pair.children[0]) &&
+          !isKey(pair.children[1]),
+        r.label + ": a nested pair is one key node and one value node",
+      );
+    }
+  });
+  const lines = collect(sec, "decl-line");
+  assert(lines.length === 159, "lines of the 28 rows, got " + lines.length);
+  const valuesUnder = (name) =>
+    lines.filter((l) => l.children[0].textContent === name).map((l) =>
+      l.children[1].children.map((n) => [n.tagName, n.className, n.textContent])
+    );
+  const hash = (text) => [["span", "own-addr", text]];
+  const beaconHash =
+    "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630";
+  assertJson(
+    valuesUnder("fallbackHandlerCodehash"),
+    [hash(
+      "0x7c6007a5d711cea8dfd5d91f5940ec29c7f200fe511eb1fc1397b367af3c42f9",
+    )],
+    "the fallback handler code hash line",
+  );
+  assertJson(
+    valuesUnder("codehash"),
+    [hash(
+      "0xb6234401d5b271d66957815831adcde1e66f80a4c7a9d01881c7eecb70e96993",
+    )],
+    "the timelock code hash line",
+  );
+  assertJson(
+    valuesUnder("beaconCodehash"),
+    [
+      hash(beaconHash),
+      hash(beaconHash),
+      hash(beaconHash),
+      hash(
+        "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
+      ),
+    ],
+    "the beacon code hash lines",
+  );
+  assertJson(
+    [
+      collect(sec, "decl-row-ok").length,
+      collect(sec, "decl-row-partial").length,
+    ],
+    [13, 15],
+    "ok and partial rows",
+  );
+});
