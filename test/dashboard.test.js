@@ -14875,6 +14875,7 @@ const DECL_SAFE = "0xe70d821f3462a074e63b42d0AaC6523faAe1d611";
 const DECL_TARGET = "0x831e4e1bb2b9a67c00b7d17f252a18a22cd0bd2b";
 const DECL_OWNER = "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329";
 const DECL_STRAY = "0xdb9152e46c1d140db6a6f814461f21c571f3275e";
+const DECL_UNDECLARED = "0x5e4d55a5b5e3b7d1c0f1a2b3c4d5e6f708090a0b";
 const DECL_ROLE_HASH = "0x" + "5c".repeat(32);
 const DECL_BASESCAN = "https://basescan.org/address/";
 
@@ -14943,6 +14944,35 @@ function declaredGroups(detail) {
     } else groups[title].push(declaredShown(c));
   }
   return groups;
+}
+
+function declaredLines(detail, title) {
+  const lines = [];
+  let under = null;
+  for (const c of detail.children) {
+    if (c.className === "decl-grouphead") under = c.textContent;
+    else if (under === title) lines.push(c);
+  }
+  return lines;
+}
+
+function declaredLineParts(line, what) {
+  assert(
+    line.tagName === "div" && line.className === "bcn-line decl-line",
+    what + " line: " + line.tagName + "." + line.className,
+  );
+  assert(
+    line.children.length === 2,
+    what + ": a line is its key and one value container, got " +
+      line.children.length + " children",
+  );
+  const [key, val] = line.children;
+  assert(
+    key.tagName === "span" && key.className === "bcn-key decl-key",
+    what + " key: " + key.tagName + "." + key.className,
+  );
+  assert(val.tagName === "span", what + " value container: " + val.tagName);
+  return { key, val };
 }
 
 function assertJson(actual, expected, what) {
@@ -15180,15 +15210,14 @@ Deno.test("deployments: a declared resource that matches the chain shows its lab
   assertJson(
     groups,
     {
-      declared: [["target", DECL_TARGET], ["owner", DECL_OWNER]],
-      live: [["owner", DECL_OWNER]],
+      declared: [["target", [DECL_TARGET]], ["owner", [DECL_OWNER]]],
+      live: [["owner", [DECL_OWNER]]],
     },
     "ok row",
   );
 });
 
-Deno.test("deployments: a drifted resource shows each drifted field's declared and live value side by side", () => {
-  const owners = [DECL_OWNER, DECL_STRAY];
+Deno.test("deployments: a drifted resource shows one line per drift entry in the scan's order, a set's missing and undeclared members each on their own line", () => {
   const { row, pill, groups } = declaredRow(
     declaredResource({
       label: "root Safe policy",
@@ -15196,21 +15225,22 @@ Deno.test("deployments: a drifted resource shows each drifted field's declared a
       status: "drift",
       declared: {
         safe: DECL_SAFE,
-        owners,
+        owners: [DECL_OWNER, DECL_STRAY],
         threshold: 2,
         modules: [],
         guard: DECL_TARGET,
         fallbackHandler: DECL_TARGET,
       },
       live: {
-        owners: { read: [DECL_OWNER] },
+        owners: { read: [DECL_OWNER, DECL_UNDECLARED] },
         threshold: { read: 1 },
         modules: { read: [] },
         guard: { read: DECL_TARGET },
         fallbackHandler: { read: DECL_TARGET },
       },
       drift: [
-        { field: "owners", declared: owners.join(","), live: DECL_OWNER },
+        { field: "owners", declared: DECL_STRAY, live: "absent" },
+        { field: "owners", declared: "absent", live: DECL_UNDECLARED },
         { field: "threshold", declared: "2", live: "1" },
       ],
     }),
@@ -15224,8 +15254,9 @@ Deno.test("deployments: a drifted resource shows each drifted field's declared a
   assertJson(
     groups.drift,
     [
-      ["owners", "declared", owners.join(","), "live", DECL_OWNER],
-      ["threshold", "declared", "2", "live", "1"],
+      ["owners", [["declared", DECL_STRAY], ["live", "absent"]]],
+      ["owners", [["declared", "absent"], ["live", DECL_UNDECLARED]]],
+      ["threshold", [["declared", "2"], ["live", "1"]]],
     ],
     "drift lines",
   );
@@ -15233,6 +15264,112 @@ Deno.test("deployments: a drifted resource shows each drifted field's declared a
     Object.keys(groups),
     ["declared", "live", "drift"],
     "drift row groups",
+  );
+});
+
+Deno.test("deployments: a drift line holds one value container of two pairs, the declared side then the live side, each a side label followed by its value", () => {
+  const { detail } = declaredRow(
+    declaredResource({
+      status: "drift",
+      live: { owner: { read: DECL_STRAY } },
+      drift: [{ field: "owner", declared: DECL_OWNER, live: DECL_STRAY }],
+    }),
+  );
+  const lines = declaredLines(detail, "drift");
+  assert(lines.length === 1, "one drift line, got " + lines.length);
+  const { key, val } = declaredLineParts(lines[0], "drift");
+  assert(key.textContent === "owner", key.textContent);
+  assert(val.className === "decl-val decl-drift", val.className);
+  assertJson(
+    val.children.map((pair) => [pair.tagName, pair.className]),
+    [["span", "decl-pair"], ["span", "decl-pair"]],
+    "the container's pairs",
+  );
+  const sides = [["declared", DECL_OWNER], ["live", DECL_STRAY]];
+  val.children.forEach((pair, i) => {
+    const [side, value] = sides[i];
+    assert(
+      pair.children.length === 2,
+      side + " pair is a label and a value, got " + pair.children.length,
+    );
+    const [label, node] = pair.children;
+    assert(
+      label.tagName === "span" && label.className === "own-note" &&
+        label.textContent === side,
+      `pair ${i} label: ${label.className} ${label.textContent}`,
+    );
+    assert(
+      node.textContent === value,
+      `pair ${i} value: ${node.textContent}`,
+    );
+  });
+});
+
+Deno.test("deployments: an address in a drift value links to the explorer of the file's chain, and the absent side is plain text", () => {
+  const resource = declaredResource({
+    label: "minters",
+    kind: "role-set",
+    status: "drift",
+    declared: {
+      target: DECL_TARGET,
+      role: "MINTER",
+      roleHash: DECL_ROLE_HASH,
+      members: [DECL_OWNER, DECL_STRAY],
+    },
+    live: {
+      holders: {
+        read: { enumerated: true, members: [DECL_OWNER, DECL_UNDECLARED] },
+      },
+    },
+    drift: [
+      { field: "members", declared: DECL_STRAY, live: "absent" },
+      { field: "members", declared: "absent", live: DECL_UNDECLARED },
+    ],
+  });
+  const driftValues = (file) =>
+    declaredLines(declaredRow(resource, file).detail, "drift").map((l) =>
+      declaredLineParts(l, "drift").val.children.map((pair) => pair.children[1])
+    );
+  for (
+    const [file, explorer] of [
+      [{}, DECL_BASESCAN],
+      [
+        { source: "expected-state/1.json", chainId: 1, network: "ethereum" },
+        "https://etherscan.io/address/",
+      ],
+    ]
+  ) {
+    const [[missing, absentLive], [absentDeclared, undeclared]] = driftValues(
+      file,
+    );
+    for (
+      const [node, address] of [
+        [missing, DECL_STRAY],
+        [undeclared, DECL_UNDECLARED],
+      ]
+    ) {
+      assert(
+        node.tagName === "a" && node.className === "own-addr" &&
+          node.textContent === address && node.href === explorer + address,
+        `${explorer}: ${node.tagName} ${node.textContent} -> ${node.href}`,
+      );
+    }
+    for (const node of [absentLive, absentDeclared]) {
+      assert(
+        node.tagName === "span" && node.className === "own-addr" &&
+          node.textContent === "absent" && node.href === undefined,
+        `${explorer}: absent is ${node.tagName} ${node.textContent} ${node.href}`,
+      );
+    }
+  }
+  const unscanned = driftValues({ chainId: 999, network: null });
+  assertJson(
+    unscanned.map((pair) => pair.map((n) => [n.tagName, n.textContent])),
+    [
+      [["span", DECL_STRAY], ["span", "absent"]],
+      [["span", "absent"], ["span", DECL_UNDECLARED]],
+    ],
+    "no explorer for the file's chain leaves a drift address unlinked",
   );
 });
 
