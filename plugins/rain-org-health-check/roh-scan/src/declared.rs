@@ -340,6 +340,8 @@ mod tests {
         "0x00000000000000000000000000000000000000000000000000000000000000bc";
     const HANDLER_CODEHASH: &str =
         "0x00000000000000000000000000000000000000000000000000000000000000fc";
+    const CODE_CODEHASH: &str =
+        "0x00000000000000000000000000000000000000000000000000000000000000cc";
     const TIMELOCK_CODEHASH: &str =
         "0x000000000000000000000000000000000000000000000000000000000000007c";
 
@@ -455,6 +457,13 @@ mod tests {
                         cancellers: list(&[ROOT_SAFE]),
                     },
                 ),
+                resource(
+                    "implementation.code",
+                    ResourceKind::Code {
+                        target: IMPLEMENTATION.to_string(),
+                        codehash: CODE_CODEHASH.to_string(),
+                    },
+                ),
             ],
             unknown_fields: Map::new(),
         };
@@ -476,6 +485,7 @@ mod tests {
                 "clone-initialisation",
                 "safe-policy",
                 "timelock",
+                "code",
             ]
         );
     }
@@ -616,7 +626,7 @@ mod tests {
         );
         assert_eq!(state.resources[0].unknown_fields["target"], json!(5));
         assert_eq!(state.resources[0].unknown_fields["owner"], json!(ROOT_SAFE));
-        assert_eq!(state.resources.len(), 8);
+        assert_eq!(state.resources.len(), 9);
     }
 
     #[test]
@@ -753,7 +763,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 49);
+        assert_eq!(checked, 53);
     }
 
     #[test]

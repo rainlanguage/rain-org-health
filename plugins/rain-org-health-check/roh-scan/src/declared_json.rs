@@ -762,6 +762,143 @@ mod tests {
         );
     }
 
+    fn code_resource(live: Live) -> Value {
+        let body = format!(
+            concat!(
+                r#"{{"chainId":8453,"rootSafe":"{safe}","resources":["#,
+                r#"{{"label":"impl code","kind":"code","target":"{target}","codehash":"{hash}"}}"#,
+                r#"]}}"#
+            ),
+            safe = ROOT_SAFE,
+            target = TARGET,
+            hash = CODEHASH
+        );
+        let state = declared::parse(&body).unwrap();
+        let resource = &state.resources[0];
+        let checked = check(&resource.kind, &live);
+        resource_json(resource, &CheckedResource { live, checked })
+    }
+
+    #[test]
+    fn a_code_resource_is_its_declared_target_and_code_hash_and_the_code_hash_read() {
+        let code = code_resource(Live::Code {
+            codehash: text(CODEHASH),
+        });
+        assert_eq!(code["label"], json!("impl code"));
+        assert_eq!(code["kind"], json!("code"));
+        assert_eq!(
+            code["declared"].to_string(),
+            json!({ "target": TARGET, "codehash": CODEHASH }).to_string()
+        );
+        assert_eq!(code["live"], json!({ "codehash": { "read": CODEHASH } }));
+        assert_eq!(code["status"], json!("ok"));
+        assert_eq!(code["drift"], json!([]));
+        let drifted = code_resource(Live::Code {
+            codehash: text(HANDLER_CODEHASH),
+        });
+        assert_eq!(
+            drifted["live"],
+            json!({ "codehash": { "read": HANDLER_CODEHASH } })
+        );
+        assert_eq!(drifted["status"], json!("drift"));
+        assert_eq!(
+            drifted["drift"].to_string(),
+            json!([{ "field": "codehash", "declared": CODEHASH, "live": HANDLER_CODEHASH }])
+                .to_string()
+        );
+    }
+
+    #[test]
+    fn a_safe_declaring_no_fallback_handler_has_a_null_live_handler_code_hash_and_is_ok() {
+        let mut emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
+        emitted["resources"][6]["fallbackHandler"] = json!(ZERO);
+        let state = declared::parse(&emitted.to_string()).unwrap();
+        let resource = &state.resources[6];
+        let ResourceKind::SafePolicy {
+            owners,
+            threshold,
+            modules,
+            guard,
+            ..
+        } = &resource.kind
+        else {
+            panic!("resource 6 is not the safe policy");
+        };
+        let live = Live::SafePolicy {
+            owners: Ok(owners.clone()),
+            threshold: Ok(*threshold),
+            modules: Ok(modules.clone()),
+            guard: Ok(guard.clone()),
+            fallback_handler: text(ZERO),
+            fallback_handler_codehash: Ok(None),
+        };
+        let checked = check(&resource.kind, &live);
+        let safe = resource_json(resource, &CheckedResource { live, checked });
+        assert_eq!(safe["declared"]["fallbackHandler"], json!(ZERO));
+        assert_eq!(
+            safe["live"]["fallbackHandlerCodehash"],
+            json!({ "read": null })
+        );
+        assert_eq!(safe["status"], json!("ok"));
+        assert_eq!(safe["drift"], json!([]));
+    }
+
+    #[test]
+    fn a_code_hash_that_was_not_read_is_its_unread_reason_on_every_kind_that_has_one() {
+        let reasons = [
+            (UnreadReason::NoChain, "no-chain"),
+            (UnreadReason::RpcFailed, "rpc-failed"),
+            (UnreadReason::NoCode, "no-code"),
+            (UnreadReason::Undecodable, "undecodable"),
+        ];
+        for (reason, name) in reasons {
+            let unread = json!({ "unread": name });
+            let beacon = every_kind_resource(
+                2,
+                Live::BeaconImplementation {
+                    beacon_codehash: Err(reason),
+                    implementation: text(IMPLEMENTATION),
+                },
+            );
+            let safe = every_kind_resource(
+                6,
+                Live::SafePolicy {
+                    owners: Ok(list(&[A])),
+                    threshold: Ok(1),
+                    modules: Ok(Vec::new()),
+                    guard: text(ZERO),
+                    fallback_handler: text(ZERO),
+                    fallback_handler_codehash: Err(reason),
+                },
+            );
+            let timelock = every_kind_resource(
+                7,
+                Live::Timelock {
+                    codehash: Err(reason),
+                    min_delay: Ok(172800),
+                    proposers_held: Ok(vec![true, true]),
+                    executors_held: Ok(vec![true]),
+                    cancellers_held: Ok(vec![true]),
+                },
+            );
+            let code = code_resource(Live::Code {
+                codehash: Err(reason),
+            });
+            let hashes = [
+                (&beacon, "beaconCodehash"),
+                (&safe, "fallbackHandlerCodehash"),
+                (&timelock, "codehash"),
+                (&code, "codehash"),
+            ];
+            for (resource, field) in hashes {
+                assert_eq!(resource["live"][field], unread, "{field}");
+                assert_eq!(resource["status"], json!("unread"), "{field}");
+                assert_eq!(resource["unread"], json!(name), "{field}");
+            }
+            assert_eq!(code["live"], json!({ "codehash": unread }));
+        }
+    }
+
     #[test]
     fn a_resource_not_read_whole_and_not_drifted_has_the_status_partial() {
         let not_checked = json!([{ "note": "undeclared-holders-not-checked", "account": null }]);
@@ -903,7 +1040,7 @@ mod tests {
         let mut emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
         emitted["extra"] = json!([{ "inner": "value" }]);
         emitted["resources"][0]["pendingOwner"] = json!(A);
-        let lives = vec![Live::Unknown; 8];
+        let lives = vec![Live::Unknown; 9];
         let files = [checked_file(&emitted.to_string(), None, lives)];
         let entry = &document(&files)[0];
         assert_eq!(

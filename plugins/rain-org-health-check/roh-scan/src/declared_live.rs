@@ -402,7 +402,7 @@ mod tests {
         let mut state = declared::parse(EVERY_KIND).unwrap();
         let mut unknown = state.resources[0].clone();
         unknown.kind = ResourceKind::Unknown {
-            name: "code".to_string(),
+            name: "code-v2".to_string(),
         };
         state.resources.push(unknown);
         file(Ok(state))
@@ -410,8 +410,8 @@ mod tests {
 
     fn assert_every_read_is_no_chain(checked: &CheckedFile) {
         assert_eq!(checked.chain, None);
-        assert_eq!(checked.resources.len(), 9);
-        for (index, resource) in checked.resources.iter().enumerate().take(8) {
+        assert_eq!(checked.resources.len(), 10);
+        for (index, resource) in checked.resources.iter().enumerate().take(9) {
             assert_eq!(
                 resource.checked,
                 Checked {
@@ -422,7 +422,7 @@ mod tests {
             );
         }
         assert_eq!(
-            checked.resources[8],
+            checked.resources[9],
             CheckedResource {
                 live: Live::Unknown,
                 checked: Checked {
@@ -560,7 +560,7 @@ mod tests {
         assert_eq!(entry["chainId"], serde_json::json!(8453));
         assert_eq!(entry["network"], serde_json::json!(null));
         let no_chain = serde_json::json!({ "unread": "no-chain" });
-        let fields: [&[&str]; 8] = [
+        let fields: [&[&str]; 9] = [
             &["owner"],
             &["owner", "pendingOwner"],
             &["beaconCodehash", "implementation"],
@@ -582,6 +582,7 @@ mod tests {
                 "executorsHeld",
                 "cancellersHeld",
             ],
+            &["codehash"],
         ];
         for (index, names) in fields.iter().enumerate() {
             let resource = &entry["resources"][index];
