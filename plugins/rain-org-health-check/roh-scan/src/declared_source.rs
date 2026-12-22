@@ -85,3 +85,212 @@ pub(crate) fn discover<F: GhApi>(
         .flatten()
         .collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NO_RESOURCES: &str = concat!(
+        r#"{"chainId":8453,"rootSafe":"0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99","#,
+        r#""resources":[]}"#
+    );
+
+    struct ScriptedGh(Vec<(&'static str, FetchOutcome)>);
+
+    impl GhApi for ScriptedGh {
+        fn api_jq(&self, args: &[&str]) -> FetchOutcome {
+            let asked = args.iter().find(|arg| arg.starts_with("repos/")).unwrap();
+            let scripted = self.0.iter().find(|(path, _)| path == asked);
+            scripted
+                .unwrap_or_else(|| panic!("unscripted fetch of {asked}"))
+                .1
+                .clone()
+        }
+    }
+
+    fn found(body: &str) -> FetchOutcome {
+        FetchOutcome::Found(body.to_string())
+    }
+
+    fn declared_file(
+        repo: &str,
+        path: &str,
+        state: Result<DeclaredState, DeclaredFileError>,
+    ) -> DeclaredFile {
+        DeclaredFile {
+            org: "some-org".to_string(),
+            repo: repo.to_string(),
+            path: path.to_string(),
+            state,
+        }
+    }
+
+    #[test]
+    fn a_chain_file_is_named_by_decimal_digits_and_json() {
+        for name in ["8453.json", "1.json", "0.json", "00042.json"] {
+            assert!(is_chain_file(name), "{name}");
+        }
+        for name in [
+            ".json",
+            "8453",
+            "8453.JSON",
+            "8453.json.bak",
+            "base.json",
+            "0x2105.json",
+            "8453 .json",
+            "-1.json",
+            "84.53.json",
+            "",
+        ] {
+            assert!(!is_chain_file(name), "{name}");
+        }
+    }
+
+    #[test]
+    fn a_repo_without_the_directory_declares_nothing() {
+        let gh = ScriptedGh(vec![(
+            "repos/some-org/some.repo/contents/expected-state",
+            FetchOutcome::NotFound,
+        )]);
+        assert_eq!(repo_files(&gh, "some-org", "some.repo"), Vec::new());
+    }
+
+    #[test]
+    fn a_directory_that_could_not_be_listed_is_one_entry_with_that_error() {
+        let gh = ScriptedGh(vec![(
+            "repos/some-org/some.repo/contents/expected-state",
+            FetchOutcome::Failed,
+        )]);
+        assert_eq!(
+            repo_files(&gh, "some-org", "some.repo"),
+            vec![declared_file(
+                "some.repo",
+                "expected-state",
+                Err(DeclaredFileError::DirectoryUnlisted)
+            )]
+        );
+    }
+
+    #[test]
+    fn every_listed_chain_file_is_an_entry_and_nothing_else_is_fetched() {
+        let listing = [
+            "dir\texpected-state/5.json\t5.json",
+            "file\texpected-state/README.md\tREADME.md",
+            "file\texpected-state/base.json\tbase.json",
+            "file\texpected-state/8453.json\t8453.json",
+            "file\texpected-state/1.json\t1.json",
+            "file\texpected-state/999.json\t999.json",
+            "file\texpected-state/14.json\t14.json",
+            "file\texpected-state/146.json\t146.json",
+        ]
+        .join("\n");
+        let gh = ScriptedGh(vec![
+            (
+                "repos/some-org/some.repo/contents/expected-state",
+                found(&listing),
+            ),
+            (
+                "repos/some-org/some.repo/contents/expected-state/8453.json",
+                found(NO_RESOURCES),
+            ),
+            (
+                "repos/some-org/some.repo/contents/expected-state/1.json",
+                FetchOutcome::NotFound,
+            ),
+            (
+                "repos/some-org/some.repo/contents/expected-state/999.json",
+                FetchOutcome::Failed,
+            ),
+            (
+                "repos/some-org/some.repo/contents/expected-state/14.json",
+                found("{\"chainId\":"),
+            ),
+            (
+                "repos/some-org/some.repo/contents/expected-state/146.json",
+                found(""),
+            ),
+        ]);
+        assert_eq!(
+            repo_files(&gh, "some-org", "some.repo"),
+            vec![
+                declared_file(
+                    "some.repo",
+                    "expected-state/8453.json",
+                    Ok(declared::parse(NO_RESOURCES).unwrap())
+                ),
+                declared_file(
+                    "some.repo",
+                    "expected-state/1.json",
+                    Err(DeclaredFileError::FileMissing)
+                ),
+                declared_file(
+                    "some.repo",
+                    "expected-state/999.json",
+                    Err(DeclaredFileError::FileUnfetched)
+                ),
+                declared_file(
+                    "some.repo",
+                    "expected-state/14.json",
+                    Err(DeclaredFileError::Unparsed(DeclaredError::NotJson))
+                ),
+                declared_file(
+                    "some.repo",
+                    "expected-state/146.json",
+                    Err(DeclaredFileError::Unparsed(DeclaredError::Empty))
+                ),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_empty_directory_declares_nothing() {
+        let gh = ScriptedGh(vec![(
+            "repos/some-org/some.repo/contents/expected-state",
+            found(""),
+        )]);
+        assert_eq!(repo_files(&gh, "some-org", "some.repo"), Vec::new());
+    }
+
+    #[test]
+    fn discovery_collects_the_files_of_every_repo() {
+        let gh = ScriptedGh(vec![
+            (
+                "repos/some-org/declares/contents/expected-state",
+                found("file\texpected-state/8453.json\t8453.json"),
+            ),
+            (
+                "repos/some-org/declares/contents/expected-state/8453.json",
+                found(NO_RESOURCES),
+            ),
+            (
+                "repos/some-org/silent/contents/expected-state",
+                FetchOutcome::NotFound,
+            ),
+            (
+                "repos/some-org/unlisted/contents/expected-state",
+                FetchOutcome::Failed,
+            ),
+        ]);
+        let repos: Vec<(String, String)> = ["declares", "silent", "unlisted"]
+            .iter()
+            .map(|repo| ("some-org".to_string(), repo.to_string()))
+            .collect();
+        let mut files = discover(&gh, &repos, 2);
+        files.sort_by(|a, b| a.repo.cmp(&b.repo));
+        assert_eq!(
+            files,
+            vec![
+                declared_file(
+                    "declares",
+                    "expected-state/8453.json",
+                    Ok(declared::parse(NO_RESOURCES).unwrap())
+                ),
+                declared_file(
+                    "unlisted",
+                    "expected-state",
+                    Err(DeclaredFileError::DirectoryUnlisted)
+                ),
+            ]
+        );
+    }
+}
