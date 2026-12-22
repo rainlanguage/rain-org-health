@@ -90,18 +90,22 @@ pub enum Live {
 }
 
 const ZERO_ADDRESS: &str = "0x0000000000000000000000000000000000000000";
-const NOT_HELD: &str = "not held";
+const ABSENT: &str = "absent";
 const UNBOUND: &str = "unbound";
 
 fn same(a: &str, b: &str) -> bool {
     a.eq_ignore_ascii_case(b)
 }
 
-fn sorted(set: &[String]) -> Vec<String> {
-    let mut lowered: Vec<String> = set.iter().map(|entry| entry.to_ascii_lowercase()).collect();
-    lowered.sort();
-    lowered.dedup();
-    lowered
+fn lacking(of: &[String], within: &[String]) -> Vec<String> {
+    let mut lacking: Vec<String> = Vec::new();
+    for entry in of {
+        let known = |set: &[String]| set.iter().any(|other| same(other, entry));
+        if !known(within) && !known(&lacking) {
+            lacking.push(entry.clone());
+        }
+    }
+    lacking
 }
 
 fn value_drift(field: &'static str, declared: &str, live: &str, drifts: &mut Vec<FieldDrift>) {
@@ -130,11 +134,18 @@ fn set_drift(
     live: &[String],
     drifts: &mut Vec<FieldDrift>,
 ) {
-    if sorted(declared) != sorted(live) {
+    for account in lacking(declared, live) {
         drifts.push(FieldDrift {
             field,
-            declared: declared.join(","),
-            live: live.join(","),
+            declared: account,
+            live: ABSENT.to_string(),
+        });
+    }
+    for account in lacking(live, declared) {
+        drifts.push(FieldDrift {
+            field,
+            declared: ABSENT.to_string(),
+            live: account,
         });
     }
 }
@@ -153,7 +164,7 @@ fn held_drift(
             drifts.push(FieldDrift {
                 field,
                 declared: account.clone(),
-                live: NOT_HELD.to_string(),
+                live: ABSENT.to_string(),
             });
         }
     }

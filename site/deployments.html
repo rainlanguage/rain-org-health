@@ -196,8 +196,13 @@
   .decl-meta { margin: 0 0 9px; }
   .decl-grouphead { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 650;
                     color: var(--ink-3); margin-top: 4px; }
-  .bcn-key.decl-key { width: auto; min-width: 110px; }
-  .decl-list { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; }
+  .bcn-line.decl-line { display: grid; grid-template-columns: 128px minmax(0, 1fr); align-items: baseline; gap: 2px 8px; }
+  .bcn-key.decl-key { width: auto; }
+  .decl-val { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; overflow-wrap: anywhere; }
+  .decl-val.decl-drift { flex-direction: column; gap: 2px; }
+  .decl-drift .decl-pair > .own-note { min-width: 56px; margin-top: 0; }
+  .decl-list { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .decl-pairs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 3px 14px; min-width: 0; }
   .decl-pair { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
   .decl-status-ok { color: var(--clean); border-color: var(--clean); }
   .decl-status-drift { color: var(--crit); border-color: var(--crit); }
@@ -3481,7 +3486,7 @@ function renderDeployments(document, $, data, io) {
         return list;
       }
       if (v && typeof v === "object") {
-        const pairs = el("span", "decl-list");
+        const pairs = el("span", "decl-pairs");
         const entries = Object.entries(v);
         if (entries.length === 0) pairs.append(el("span", "own-note", "none"));
         for (const [k, inner] of entries) {
@@ -3499,29 +3504,34 @@ function renderDeployments(document, $, data, io) {
       if (keyed && "read" in v) return valueNode(v.read, network);
       return valueNode(v, network);
     };
-    const line = (key, ...nodes) => {
-      const l = el("div", "bcn-line");
-      l.append(el("span", "bcn-key decl-key", key), ...nodes);
+    const lineOf = (key, valueClass, nodes) => {
+      const l = el("div", "bcn-line decl-line");
+      const v = el("span", valueClass);
+      v.append(...nodes);
+      l.append(el("span", "bcn-key decl-key", key), v);
       return l;
     };
+    const line = (key, ...nodes) => lineOf(key, "decl-val", nodes);
     const fields = (obj, node, network) =>
       obj && typeof obj === "object" ? Object.entries(obj).map(([k, v]) => line(k, node(v, network))) : [];
     const group = (detail, title, lines) => {
       if (lines.length === 0) return;
       detail.append(el("div", "decl-grouphead", title), ...lines);
     };
+    const sided = (side, v, network) => {
+      const pair = el("span", "decl-pair");
+      pair.append(el("span", "own-note", side), valueNode(v, network));
+      return pair;
+    };
     const driftLine = (d, network) =>
-      line(
-        d.field,
-        el("span", "own-note", "declared"),
-        valueNode(d.declared, network),
-        el("span", "own-note", "live"),
-        valueNode(d.live, network),
-      );
+      lineOf(d.field, "decl-val decl-drift", [
+        sided("declared", d.declared, network),
+        sided("live", d.live, network),
+      ]);
     const noteLine = (n, network) => {
-      const l = line("note", el("span", "own-note", String(n.note).replace(/-/g, " ")));
-      if (n.account) l.append(valueNode(n.account, network));
-      return l;
+      const nodes = [el("span", "own-note", String(n.note).replace(/-/g, " "))];
+      if (n.account) nodes.push(valueNode(n.account, network));
+      return line("note", ...nodes);
     };
     for (const f of files) {
       const grp = el("div", "own-group");
