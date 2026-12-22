@@ -555,13 +555,13 @@ mod tests {
     #[test]
     fn unknown_fields_are_kept_on_the_envelope_and_on_a_known_kind() {
         let mut document = every_kind();
-        document["safetyRules"] = json!([{"rule": "no-eoa"}]);
+        document["extra"] = json!([{"inner": "value"}]);
         document["schema"] = json!(2);
         document["resources"][0]["pendingOwner"] = json!(A);
         document["resources"][6]["version"] = json!({"safe": "1.4.1"});
         let state = reparsed(&document).unwrap();
         let mut envelope = Map::new();
-        envelope.insert("safetyRules".to_string(), json!([{"rule": "no-eoa"}]));
+        envelope.insert("extra".to_string(), json!([{"inner": "value"}]));
         envelope.insert("schema".to_string(), json!(2));
         assert_eq!(state.unknown_fields, envelope);
         let mut owner = Map::new();

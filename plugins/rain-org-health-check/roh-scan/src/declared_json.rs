@@ -744,14 +744,14 @@ mod tests {
     #[test]
     fn unknown_fields_of_the_file_and_of_a_resource_are_carried_raw() {
         let mut emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
-        emitted["safetyRules"] = json!([{ "rule": "no-eoa" }]);
+        emitted["extra"] = json!([{ "inner": "value" }]);
         emitted["resources"][0]["pendingOwner"] = json!(A);
         let lives = vec![Live::Unknown; 8];
         let files = [checked_file(&emitted.to_string(), None, lives)];
         let entry = &document(&files)[0];
         assert_eq!(
             entry["unknownFields"],
-            json!({ "safetyRules": [{ "rule": "no-eoa" }] })
+            json!({ "extra": [{ "inner": "value" }] })
         );
         assert_eq!(
             entry["resources"][0]["unknownFields"],
