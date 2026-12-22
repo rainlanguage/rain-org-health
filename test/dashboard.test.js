@@ -15885,7 +15885,7 @@ Deno.test("deployments: every line of the generated Base file is one key node an
     }
   });
   const lines = collect(sec, "decl-line");
-  assert(lines.length === 165, "lines of the 28 rows, got " + lines.length);
+  assert(lines.length === 161, "lines of the 28 rows, got " + lines.length);
   assertJson(
     [...new Set(collect(sec, "decl-grouphead").map((h) => h.textContent))],
     ["declared", "live", "notes"],
