@@ -1,7 +1,5 @@
 //! Reads the live values each declared resource names and checks them against the declaration.
 
-#![allow(dead_code)]
-
 use alloy_primitives::Address;
 
 use crate::declared::ResourceKind;

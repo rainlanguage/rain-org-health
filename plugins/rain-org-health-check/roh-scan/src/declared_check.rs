@@ -1,7 +1,5 @@
 //! Compares one declared resource with the live values read for it.
 
-#![allow(dead_code)]
-
 use crate::declared::ResourceKind;
 use crate::rpc::keccak256_hex;
 
