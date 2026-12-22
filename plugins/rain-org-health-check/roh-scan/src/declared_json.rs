@@ -1040,7 +1040,7 @@ mod tests {
         let mut emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
         emitted["extra"] = json!([{ "inner": "value" }]);
         emitted["resources"][0]["pendingOwner"] = json!(A);
-        let lives = vec![Live::Unknown; 8];
+        let lives = vec![Live::Unknown; 9];
         let files = [checked_file(&emitted.to_string(), None, lives)];
         let entry = &document(&files)[0];
         assert_eq!(
