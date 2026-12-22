@@ -417,6 +417,7 @@ mod tests {
     use crate::declared;
     use crate::declared_check::ResourceStatus;
     use crate::declared_source::DeclaredFileError;
+    use serde_json::json;
 
     const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
     const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
@@ -459,6 +460,268 @@ mod tests {
         }
         assert_eq!(
             checked.resources[9],
+            CheckedResource {
+                live: Live::Unknown,
+                checked: Checked {
+                    status: ResourceStatus::UnknownKind,
+                    notes: Vec::new(),
+                },
+            }
+        );
+    }
+
+    /// rain.deploy `subgraph/networks.json` on main, byte for byte.
+    const NETWORKS: &str = include_str!("../testdata/rain-deploy-subgraph-networks.json");
+    const REGISTRY: &str = "0x82b7e6fdfd25ef64b013f98e8f2c1fc1d1872ec9";
+    const B: &str = "0x00000000000000000000000000000000000000b2";
+
+    fn listed() -> Read<Vec<(Chain, String)>> {
+        config_registries(NETWORKS)
+    }
+
+    fn registry(chain: Chain, address: &str) -> (Chain, String) {
+        (chain, address.to_string())
+    }
+
+    fn v5_config_registry(address: &str) -> serde_json::Value {
+        json!({ "ConfigRegistryV5": { "address": address, "startBlock": 1 } })
+    }
+
+    fn binding(name: &str) -> serde_json::Value {
+        json!({
+            "label": name,
+            "kind": "registry-binding",
+            "authority": A,
+            "name": name,
+            "valueType": "address",
+            "value": TRUE_WORD,
+        })
+    }
+
+    fn file_on_base(resources: Vec<serde_json::Value>) -> DeclaredFile {
+        let body = json!({ "chainId": 8453, "rootSafe": TARGET, "resources": resources });
+        file(Ok(declared::parse(&body.to_string()).unwrap()))
+    }
+
+    fn bindings_on_base() -> DeclaredFile {
+        file_on_base(vec![
+            binding("some.owner.v1"),
+            binding("some.beacon.v2"),
+            binding("some.admin.v1"),
+        ])
+    }
+
+    fn unread_binding(reason: UnreadReason) -> CheckedResource {
+        CheckedResource {
+            live: Live::RegistryBinding { bound: Err(reason) },
+            checked: Checked {
+                status: ResourceStatus::Unread(reason),
+                notes: Vec::new(),
+            },
+        }
+    }
+
+    fn assert_every_binding_on_base_is_unread(
+        registries: &Read<Vec<(Chain, String)>>,
+        reason: UnreadReason,
+        name: &str,
+    ) {
+        let base_answered = [(Chain::Ethereum, Some(1)), (Chain::Base, Some(8453))];
+        let checked = check_file(&base_answered, registries, bindings_on_base());
+        assert_eq!(checked.chain, Some(Chain::Base));
+        assert_eq!(checked.resources, vec![unread_binding(reason); 3]);
+        let document = crate::declared_json::document(&[checked]);
+        let entry = &document[0];
+        assert_eq!(entry["network"], json!("base"));
+        for index in 0..3 {
+            let resource = &entry["resources"][index];
+            assert_eq!(resource["status"], json!("unread"));
+            assert_eq!(resource["unread"], json!(name));
+            assert_eq!(resource["live"], json!({ "binding": { "unread": name } }));
+        }
+    }
+
+    #[test]
+    fn the_networks_file_lists_each_network_the_scanner_has_a_chain_for_with_its_registry() {
+        assert_eq!(
+            config_registries(NETWORKS),
+            Ok(vec![
+                registry(Chain::Base, REGISTRY),
+                registry(Chain::Bsc, REGISTRY),
+                registry(Chain::Ethereum, REGISTRY),
+                registry(Chain::HyperEvm, REGISTRY),
+                registry(Chain::Robinhood, REGISTRY),
+            ])
+        );
+    }
+
+    #[test]
+    fn each_network_is_listed_under_its_scanner_chain_with_its_own_registry() {
+        let source = json!({
+            "mainnet": v5_config_registry(A),
+            "hyperevm": v5_config_registry(TARGET),
+            "base": v5_config_registry(B),
+        });
+        assert_eq!(
+            config_registries(&source.to_string()),
+            Ok(vec![
+                registry(Chain::Ethereum, &A.to_lowercase()),
+                registry(Chain::HyperEvm, &TARGET.to_lowercase()),
+                registry(Chain::Base, B),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_network_without_a_v5_config_registry_is_not_listed() {
+        let mut networks: serde_json::Value = serde_json::from_str(NETWORKS).unwrap();
+        let base = networks["base"].as_object_mut().unwrap();
+        base.shift_remove("ConfigRegistryV5").unwrap();
+        assert!(base.contains_key("MigrationRegistryV5"));
+        networks["mainnet"] = json!({ "ConfigRegistry": { "address": A, "startBlock": 1 } });
+        let registries = config_registries(&networks.to_string());
+        assert_eq!(
+            registries,
+            Ok(vec![
+                registry(Chain::Bsc, REGISTRY),
+                registry(Chain::HyperEvm, REGISTRY),
+                registry(Chain::Robinhood, REGISTRY),
+            ])
+        );
+        for chain in [Chain::Base, Chain::Ethereum] {
+            assert_eq!(
+                registry_of(&registries, chain),
+                Err(UnreadReason::NoRegistry)
+            );
+        }
+    }
+
+    #[test]
+    fn networks_the_scanner_has_no_chain_for_are_a_read_list_naming_no_registry() {
+        let source = json!({
+            "arbitrum-one": v5_config_registry(A),
+            "flare": v5_config_registry(B),
+        });
+        assert_eq!(config_registries(&source.to_string()), Ok(Vec::new()));
+        assert_eq!(config_registries("{}"), Ok(Vec::new()));
+    }
+
+    #[test]
+    fn a_networks_source_that_is_not_a_json_object_is_registry_list_unread() {
+        let truncated = &NETWORKS[..NETWORKS.len() / 2];
+        let sources = [
+            "",
+            " ",
+            "not json",
+            "404: Not Found",
+            "[1]",
+            "null",
+            "7",
+            "\"base\"",
+            truncated,
+        ];
+        for source in sources {
+            assert_eq!(
+                config_registries(source),
+                Err(UnreadReason::RegistryListUnread),
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_listed_chain_reads_its_own_registry() {
+        let registries = Ok(vec![
+            registry(Chain::Ethereum, A),
+            registry(Chain::Base, TARGET),
+        ]);
+        assert_eq!(registry_of(&registries, Chain::Base), Ok(TARGET));
+        assert_eq!(registry_of(&registries, Chain::Ethereum), Ok(A));
+        let from_file = listed();
+        assert_eq!(registry_of(&from_file, Chain::HyperEvm), Ok(REGISTRY));
+    }
+
+    #[test]
+    fn a_chain_the_list_does_not_name_has_no_registry() {
+        let registries = Ok(vec![
+            registry(Chain::Ethereum, A),
+            registry(Chain::Base, TARGET),
+        ]);
+        assert_eq!(
+            registry_of(&registries, Chain::Bsc),
+            Err(UnreadReason::NoRegistry)
+        );
+        let from_file = listed();
+        assert_eq!(
+            registry_of(&from_file, Chain::ZeroG),
+            Err(UnreadReason::NoRegistry)
+        );
+        let empty = Ok(Vec::new());
+        for chain in Chain::ALL {
+            assert_eq!(registry_of(&empty, chain), Err(UnreadReason::NoRegistry));
+        }
+    }
+
+    #[test]
+    fn an_unread_list_gives_every_chain_registry_list_unread() {
+        let unread_list = config_registries("");
+        for chain in Chain::ALL {
+            assert_eq!(
+                registry_of(&unread_list, chain),
+                Err(UnreadReason::RegistryListUnread)
+            );
+        }
+    }
+
+    #[test]
+    fn a_file_of_bindings_checked_with_an_unread_registry_list_marks_each_registry_list_unread() {
+        assert_every_binding_on_base_is_unread(
+            &config_registries("not json"),
+            UnreadReason::RegistryListUnread,
+            "registry-list-unread",
+        );
+    }
+
+    #[test]
+    fn a_file_of_bindings_on_a_chain_the_registry_list_lacks_marks_each_no_registry() {
+        let lacking_base = Ok(vec![registry(Chain::Ethereum, REGISTRY)]);
+        assert_every_binding_on_base_is_unread(
+            &lacking_base,
+            UnreadReason::NoRegistry,
+            "no-registry",
+        );
+    }
+
+    #[test]
+    fn a_registry_the_file_names_on_a_binding_is_not_read_in_place_of_the_lists() {
+        let mut named = binding("some.owner.v1");
+        named["registry"] = json!(TARGET);
+        let base_answered = [(Chain::Base, Some(8453))];
+        let checked = check_file(&base_answered, &Ok(Vec::new()), file_on_base(vec![named]));
+        assert_eq!(
+            checked.resources,
+            vec![unread_binding(UnreadReason::NoRegistry)]
+        );
+    }
+
+    #[test]
+    fn a_binding_in_a_file_resolved_to_no_chain_is_unread_no_chain_though_the_list_is_unread() {
+        let base_not_asked = [(Chain::Ethereum, Some(1))];
+        let checked = check_file(&base_not_asked, &config_registries(""), bindings_on_base());
+        assert_eq!(checked.chain, None);
+        assert_eq!(
+            checked.resources,
+            vec![unread_binding(UnreadReason::NoChain); 3]
+        );
+    }
+
+    #[test]
+    fn an_unknown_kind_on_a_resolved_chain_is_unknown_kind_though_the_list_is_unread() {
+        let unknown = ResourceKind::Unknown {
+            name: "code-v2".to_string(),
+        };
+        assert_eq!(
+            check_resource(Ok(Chain::Base), &config_registries(""), &unknown),
             CheckedResource {
                 live: Live::Unknown,
                 checked: Checked {
@@ -649,7 +912,7 @@ mod tests {
 
     #[test]
     fn with_no_chain_asked_every_resource_is_unread_no_chain() {
-        let checked = check_file(&[], every_kind_and_an_unknown_one());
+        let checked = check_file(&[], &listed(), every_kind_and_an_unknown_one());
         assert_every_read_is_unread(&checked, UnreadReason::NoChain);
         assert_eq!(checked.file, every_kind_and_an_unknown_one());
     }
@@ -661,7 +924,7 @@ mod tests {
             vec![(Chain::Ethereum, Some(1)), (Chain::Bsc, Some(56))],
         ];
         for chain_ids in every_chain_answered {
-            let checked = check_file(&chain_ids, every_kind_and_an_unknown_one());
+            let checked = check_file(&chain_ids, &listed(), every_kind_and_an_unknown_one());
             assert_every_read_is_unread(&checked, UnreadReason::NoChain);
             assert_eq!(checked.file, every_kind_and_an_unknown_one());
         }
@@ -675,7 +938,7 @@ mod tests {
             vec![(Chain::Base, None), (Chain::Ethereum, Some(1))],
         ];
         for chain_ids in a_chain_unanswered {
-            let checked = check_file(&chain_ids, every_kind_and_an_unknown_one());
+            let checked = check_file(&chain_ids, &listed(), every_kind_and_an_unknown_one());
             assert_every_read_is_unread(&checked, UnreadReason::RpcFailed);
             assert_eq!(checked.file, every_kind_and_an_unknown_one());
         }
@@ -685,7 +948,8 @@ mod tests {
         chain_ids: &[(Chain, Option<u64>)],
         reason: &str,
     ) {
-        let checked = check_file(chain_ids, file(Ok(declared::parse(EVERY_KIND).unwrap())));
+        let every_kind = file(Ok(declared::parse(EVERY_KIND).unwrap()));
+        let checked = check_file(chain_ids, &listed(), every_kind);
         let document = crate::declared_json::document(&[checked]);
         let entry = &document[0];
         assert_eq!(entry["chainId"], serde_json::json!(8453));
@@ -752,7 +1016,7 @@ mod tests {
             DeclaredFileError::Unparsed(declared::DeclaredError::NotJson),
         ];
         let files: Vec<DeclaredFile> = errors.iter().cloned().map(|e| file(Err(e))).collect();
-        let checked = check_files(files.clone());
+        let checked = check_files(files.clone(), &listed());
         assert_eq!(checked.len(), 4);
         for (checked, unparsed) in checked.iter().zip(files) {
             assert_eq!(
