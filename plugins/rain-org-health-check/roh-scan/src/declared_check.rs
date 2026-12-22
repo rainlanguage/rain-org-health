@@ -1343,6 +1343,9 @@ pub(crate) mod generated_output_tests {
     // cast keccak address
     const ADDRESS_TYPE_HASH: &str =
         "0x421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
+    // cast keccak "(address,address)"
+    const ADDRESS_PAIR_TYPE_HASH: &str =
+        "0x1c26cc857181b0d5447fe135eb1d78bac5608df479a1aca05feebb9f88952b3b";
 
     fn resources(body: &str) -> Vec<Resource> {
         declared::parse(body).unwrap().resources
@@ -1364,15 +1367,20 @@ pub(crate) mod generated_output_tests {
             },
             ResourceKind::RegistryBinding {
                 value_type, value, ..
-            } => {
-                assert_eq!(value_type, "address");
-                Live::RegistryBinding {
-                    bound: Ok(Some(Bound {
-                        value: value.clone(),
-                        type_hash: ADDRESS_TYPE_HASH.to_string(),
-                    })),
-                }
-            }
+            } => Live::RegistryBinding {
+                bound: Ok(Some(Bound {
+                    value: value.clone(),
+                    type_hash: match value_type.as_str() {
+                        "address" => ADDRESS_TYPE_HASH,
+                        "(address,address)" => ADDRESS_PAIR_TYPE_HASH,
+                        other => panic!("the generated files hold no {other} binding"),
+                    }
+                    .to_string(),
+                })),
+            },
+            ResourceKind::CloneInitialisation { .. } => Live::CloneInitialisation {
+                initialised: Ok(true),
+            },
             ResourceKind::RoleSet { members, .. } => Live::RoleSet {
                 holders: Ok(if enumerated {
                     RoleHolders::Whole(members.clone())
