@@ -70,8 +70,13 @@ fn declared_json(kind: &ResourceKind) -> Value {
         }
         ResourceKind::BeaconImplementation {
             beacon,
+            beacon_codehash,
             implementation,
-        } => json!({ "beacon": beacon, "implementation": implementation }),
+        } => json!({
+            "beacon": beacon,
+            "beaconCodehash": beacon_codehash,
+            "implementation": implementation,
+        }),
         ResourceKind::RegistryBinding {
             registry,
             authority,
@@ -114,6 +119,7 @@ fn declared_json(kind: &ResourceKind) -> Value {
             modules,
             guard,
             fallback_handler,
+            fallback_handler_codehash,
         } => json!({
             "safe": safe,
             "owners": owners,
@@ -121,20 +127,26 @@ fn declared_json(kind: &ResourceKind) -> Value {
             "modules": modules,
             "guard": guard,
             "fallbackHandler": fallback_handler,
+            "fallbackHandlerCodehash": fallback_handler_codehash,
         }),
         ResourceKind::Timelock {
             timelock,
+            codehash,
             min_delay,
             proposers,
             executors,
             cancellers,
         } => json!({
             "timelock": timelock,
+            "codehash": codehash,
             "minDelay": min_delay,
             "proposers": proposers,
             "executors": executors,
             "cancellers": cancellers,
         }),
+        ResourceKind::Code { target, codehash } => {
+            json!({ "target": target, "codehash": codehash })
+        }
         ResourceKind::Unknown { .. } => json!({}),
     }
 }
@@ -174,9 +186,13 @@ fn live_json(live: &Live) -> Value {
             "owner": plain(owner),
             "pendingOwner": plain(pending_owner),
         }),
-        Live::BeaconImplementation { implementation } => {
-            json!({ "implementation": plain(implementation) })
-        }
+        Live::BeaconImplementation {
+            beacon_codehash,
+            implementation,
+        } => json!({
+            "beaconCodehash": plain(beacon_codehash),
+            "implementation": plain(implementation),
+        }),
         Live::RegistryBinding { bound } => json!({ "binding": read_json(bound, binding_json) }),
         Live::RoleSet { holders } => json!({ "holders": read_json(holders, holders_json) }),
         Live::CloneInitialisation { initialised } => {
@@ -188,24 +204,29 @@ fn live_json(live: &Live) -> Value {
             modules,
             guard,
             fallback_handler,
+            fallback_handler_codehash,
         } => json!({
             "owners": plain(owners),
             "threshold": plain(threshold),
             "modules": plain(modules),
             "guard": plain(guard),
             "fallbackHandler": plain(fallback_handler),
+            "fallbackHandlerCodehash": plain(fallback_handler_codehash),
         }),
         Live::Timelock {
+            codehash,
             min_delay,
             proposers_held,
             executors_held,
             cancellers_held,
         } => json!({
+            "codehash": plain(codehash),
             "minDelay": plain(min_delay),
             "proposersHeld": plain(proposers_held),
             "executorsHeld": plain(executors_held),
             "cancellersHeld": plain(cancellers_held),
         }),
+        Live::Code { codehash } => json!({ "codehash": plain(codehash) }),
         Live::Unknown => json!({}),
     }
 }
