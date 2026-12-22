@@ -947,12 +947,24 @@ mod generated_output_tests {
 
     fn code_hashes_by_label() -> Vec<(&'static str, Value)> {
         vec![
-            ("root-safe", json!({ "fallbackHandlerCodehash": HANDLER_HASH })),
+            (
+                "root-safe",
+                json!({ "fallbackHandlerCodehash": HANDLER_HASH }),
+            ),
             ("governance-timelock", json!({ "codehash": TIMELOCK_HASH })),
             ("receipt-beacon", json!({ "beaconCodehash": BEACON_HASH })),
-            ("receipt-vault-beacon", json!({ "beaconCodehash": BEACON_HASH })),
-            ("wrapped-token-vault-beacon", json!({ "beaconCodehash": BEACON_HASH })),
-            ("orchestrator-beacon", json!({ "beaconCodehash": ORCHESTRATOR_BEACON_HASH })),
+            (
+                "receipt-vault-beacon",
+                json!({ "beaconCodehash": BEACON_HASH }),
+            ),
+            (
+                "wrapped-token-vault-beacon",
+                json!({ "beaconCodehash": BEACON_HASH }),
+            ),
+            (
+                "orchestrator-beacon",
+                json!({ "beaconCodehash": ORCHESTRATOR_BEACON_HASH }),
+            ),
         ]
     }
 
