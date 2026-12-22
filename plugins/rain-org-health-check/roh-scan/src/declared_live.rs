@@ -7,7 +7,10 @@ use alloy_primitives::Address;
 use crate::declared::ResourceKind;
 use crate::declared_check::{check, Checked, Live, Read, UnreadReason};
 use crate::declared_source::DeclaredFile;
-use crate::{code_deployed, eth_call_batch, eth_chain_id, rpc, rpc_session, Chain, Session};
+use crate::{
+    code_deployed, eth_call_batch, eth_chain_id, eth_get_storage_at, rpc, rpc_session, Chain,
+    Session,
+};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct CheckedResource {
@@ -75,6 +78,41 @@ fn decoded<T>(answer: &Read<String>, decode: impl Fn(&str) -> Option<T>) -> Read
     decode(reply).ok_or(UnreadReason::Undecodable)
 }
 
+const PROPOSER_ROLE: &str = "PROPOSER_ROLE";
+const EXECUTOR_ROLE: &str = "EXECUTOR_ROLE";
+const CANCELLER_ROLE: &str = "CANCELLER_ROLE";
+
+fn held_calls(target: &str, role: [u8; 32], accounts: &[String]) -> Vec<Option<Call>> {
+    accounts
+        .iter()
+        .map(|account| call(target, rpc::has_role_calldata(role, account)))
+        .collect()
+}
+
+fn held(answers: &[Read<String>]) -> Read<Vec<bool>> {
+    answers
+        .iter()
+        .map(|answer| decoded(answer, rpc::decode_bool))
+        .collect()
+}
+
+/// OZ Initializable's ERC-7201 slot; `_initialized` is its low 8 bytes.
+const INITIALIZABLE_SLOT: &str =
+    "0xf0c57e16840df040f15088dc2f81fe391c3923bec73e23a9662efc9c229c6a00";
+
+fn initialised(session: Session, target: &str) -> Read<bool> {
+    if target.parse::<Address>().is_err() {
+        return Err(UnreadReason::Undecodable);
+    }
+    let word =
+        eth_get_storage_at(session, target, INITIALIZABLE_SLOT).ok_or(UnreadReason::RpcFailed)?;
+    let digits = word.strip_prefix("0x").unwrap_or(&word);
+    if digits.len() != 64 || !digits.bytes().all(|digit| digit.is_ascii_hexdigit()) {
+        return Err(UnreadReason::Undecodable);
+    }
+    Ok(digits[48..].bytes().any(|digit| digit != b'0'))
+}
+
 fn unread(kind: &ResourceKind, reason: UnreadReason) -> Live {
     match kind {
         ResourceKind::Owner { .. } => Live::Owner { owner: Err(reason) },
@@ -133,6 +171,30 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
             let read = answers(session, &calls);
             Live::BeaconImplementation {
                 implementation: decoded(&read[0], rpc::decode_address),
+            }
+        }
+        ResourceKind::CloneInitialisation { target, .. } => Live::CloneInitialisation {
+            initialised: initialised(session, target),
+        },
+        ResourceKind::Timelock {
+            timelock,
+            proposers,
+            executors,
+            cancellers,
+            ..
+        } => {
+            let mut calls = vec![call(timelock, Some(rpc::min_delay_calldata()))];
+            calls.extend(held_calls(timelock, rpc::role_id(PROPOSER_ROLE), proposers));
+            calls.extend(held_calls(timelock, rpc::role_id(EXECUTOR_ROLE), executors));
+            calls.extend(held_calls(timelock, rpc::role_id(CANCELLER_ROLE), cancellers));
+            let read = answers(session, &calls);
+            let (proposers_read, rest) = read[1..].split_at(proposers.len());
+            let (executors_read, cancellers_read) = rest.split_at(executors.len());
+            Live::Timelock {
+                min_delay: decoded(&read[0], rpc::decode_uint),
+                proposers_held: held(proposers_read),
+                executors_held: held(executors_read),
+                cancellers_held: held(cancellers_read),
             }
         }
         _ => unread(kind, UnreadReason::Undecodable),
