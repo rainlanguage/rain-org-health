@@ -3463,7 +3463,11 @@ function renderDeployments(document, $, data, io) {
   const renderDeclared = (files) => {
     sink.append(el("h2", null, "Declared state"));
     sink.append(el("div", "own-sub", "Each repo's generated expected-state file, checked against the chain."));
-    if (!Array.isArray(files) || files.length === 0) {
+    if (!Array.isArray(files)) {
+      sink.append(el("div", "decl-empty", "This scan carries no declared state."));
+      return;
+    }
+    if (files.length === 0) {
       sink.append(el("div", "decl-empty", "No scanned repo publishes an expected-state file."));
       return;
     }
