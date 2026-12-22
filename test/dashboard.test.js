@@ -15390,9 +15390,9 @@ Deno.test("deployments: an unread resource shows its reason and marks the live f
   assertJson(
     groups,
     {
-      declared: [["target", DECL_TARGET], ["owner", DECL_OWNER]],
-      live: [["owner", "unread: rpc-failed"]],
-      unread: [["reason", "rpc-failed"]],
+      declared: [["target", [DECL_TARGET]], ["owner", [DECL_OWNER]]],
+      live: [["owner", ["unread: rpc-failed"]]],
+      unread: [["reason", ["rpc-failed"]]],
     },
     "unread row",
   );
@@ -15424,7 +15424,9 @@ Deno.test("deployments: a resource of an unknown kind is kept with its raw kind 
   );
   assertJson(
     groups,
-    { "unknown fields": [["target", DECL_TARGET], ["codehash", codehash]] },
+    {
+      "unknown fields": [["target", [DECL_TARGET]], ["codehash", [codehash]]],
+    },
     "unknown-kind row",
   );
 });
@@ -15444,11 +15446,11 @@ Deno.test("deployments: a live value shows what was read whatever its shape, or 
   assertJson(
     safe.groups.live,
     [
-      ["owners", [DECL_OWNER, DECL_STRAY]],
-      ["threshold", "2"],
-      ["modules", ["none"]],
-      ["guard", "unread: undecodable"],
-      ["fallbackHandler", "unread: no-code"],
+      ["owners", [[DECL_OWNER, DECL_STRAY]]],
+      ["threshold", ["2"]],
+      ["modules", [["none"]]],
+      ["guard", ["unread: undecodable"]],
+      ["fallbackHandler", ["unread: no-code"]],
     ],
     "safe policy live values",
   );
@@ -15465,70 +15467,110 @@ Deno.test("deployments: a live value shows what was read whatever its shape, or 
 
   assertJson(
     live("registry-binding", { binding: { read: null } }).groups.live,
-    [["binding", "none"]],
+    [["binding", ["none"]]],
     "an unbound registry name",
   );
   assertJson(
     live("registry-binding", {
       binding: { read: { value: "0x01", typeHash } },
     }).groups.live,
-    [["binding", [["value", "0x01"], ["typeHash", typeHash]]]],
+    [["binding", [[["value", "0x01"], ["typeHash", typeHash]]]]],
     "a bound registry name",
   );
   assertJson(
     live("role-set", {
       holders: { read: { enumerated: false, declaredHeld: [true, false] } },
     }).groups.live,
-    [["holders", [["enumerated", "false"], ["declaredHeld", [
+    [["holders", [[["enumerated", "false"], ["declaredHeld", [
       "true",
       "false",
-    ]]]]],
+    ]]]]]],
     "role holders checked one by one",
   );
   assertJson(
     live("role-set", {
       holders: { read: { enumerated: true, members: [DECL_OWNER] } },
     }).groups.live,
-    [["holders", [["enumerated", "true"], ["members", [DECL_OWNER]]]]],
+    [["holders", [[["enumerated", "true"], ["members", [DECL_OWNER]]]]]],
     "role holders enumerated",
   );
   assertJson(
     live("clone-initialisation", { initialised: { read: false } }).groups.live,
-    [["initialised", "false"]],
+    [["initialised", ["false"]]],
     "a false read is shown, not dropped",
   );
   assertJson(
     live("timelock", { minDelay: { read: 0 } }).groups.live,
-    [["minDelay", "0"]],
+    [["minDelay", ["0"]]],
     "a zero read is shown, not dropped",
   );
 });
 
-Deno.test("deployments: a role set checked member by member carries the note that undeclared holders were not checked", () => {
-  const { pill, groups } = declaredRow(
-    declaredResource({
-      label: "minters",
-      kind: "role-set",
-      declared: {
-        target: DECL_TARGET,
-        role: "MINTER",
-        roleHash: DECL_ROLE_HASH,
-        members: [DECL_OWNER],
-      },
-      live: { holders: { read: { enumerated: false, declaredHeld: [true] } } },
-      notes: [{ note: "undeclared-holders-not-checked", account: null }],
-    }),
-  );
-  assert(pill.textContent === "ok", pill.textContent);
-  assertJson(
-    groups.notes,
-    [["note", "undeclared holders not checked"]],
-    "the note beside an ok status",
-  );
+Deno.test("deployments: a resource whose holders were not read whole is a partial row carrying the note that undeclared holders were not checked", () => {
+  const notes = [{ note: "undeclared-holders-not-checked", account: null }];
+  for (
+    const resource of [
+      declaredResource({
+        label: "minters",
+        kind: "role-set",
+        status: "partial",
+        declared: {
+          target: DECL_TARGET,
+          role: "MINTER",
+          roleHash: DECL_ROLE_HASH,
+          members: [DECL_OWNER],
+        },
+        live: {
+          holders: { read: { enumerated: false, declaredHeld: [true] } },
+        },
+        notes,
+      }),
+      declaredResource({
+        label: "admin timelock",
+        kind: "timelock",
+        status: "partial",
+        declared: {
+          timelock: DECL_TARGET,
+          minDelay: 86400,
+          proposers: [DECL_SAFE],
+          executors: [DECL_SAFE],
+          cancellers: [DECL_OWNER],
+        },
+        live: {
+          minDelay: { read: 86400 },
+          proposersHeld: { read: [true] },
+          executorsHeld: { read: [true] },
+          cancellersHeld: { read: [true] },
+        },
+        notes,
+      }),
+    ]
+  ) {
+    const { row, pill, groups } = declaredRow(resource);
+    assert(
+      row.className === "own-row decl-row-partial",
+      resource.kind + " row: " + row.className,
+    );
+    assert(
+      pill.className === "own-status decl-status-partial" &&
+        pill.textContent === "partial",
+      resource.kind + " pill: " + pill.className + " " + pill.textContent,
+    );
+    assertJson(
+      groups.notes,
+      [["note", ["undeclared holders not checked"]]],
+      resource.kind + " note",
+    );
+    assertJson(
+      Object.keys(groups),
+      ["declared", "live", "notes"],
+      resource.kind + " row groups",
+    );
+  }
 });
 
-Deno.test("deployments: a pending owner note names the pending account", () => {
-  const { groups } = declaredRow(
+Deno.test("deployments: a pending owner note names the pending account inside the note's value container, linked to the file's explorer", () => {
+  const { detail, groups } = declaredRow(
     declaredResource({
       kind: "two-step-owner",
       live: { owner: { read: DECL_OWNER }, pendingOwner: { read: DECL_STRAY } },
@@ -15537,8 +15579,117 @@ Deno.test("deployments: a pending owner note names the pending account", () => {
   );
   assertJson(
     groups.notes,
-    [["note", "pending owner", DECL_STRAY]],
+    [["note", ["pending owner", DECL_STRAY]]],
     "pending owner note",
+  );
+  const [line] = declaredLines(detail, "notes");
+  const { val } = declaredLineParts(line, "note");
+  assert(val.className === "decl-val", val.className);
+  const [text, account] = val.children;
+  assert(
+    text.tagName === "span" && text.className === "own-note",
+    "note text: " + text.tagName + "." + text.className,
+  );
+  assert(
+    account.tagName === "a" && account.href === DECL_BASESCAN + DECL_STRAY,
+    "note account: " + account.tagName + " " + account.href,
+  );
+});
+
+Deno.test("deployments: every declared-state line is its key and one value container, a list value kept as a list and an object value as key/value pairs", () => {
+  const typeHash = "0x" + "7e".repeat(32);
+  const sec = declaredSection({
+    declaredState: [
+      declaredFile({
+        unknownFields: { schema: 2 },
+        resources: [
+          declaredResource({
+            kind: "safe-policy",
+            status: "unread",
+            declared: { safe: DECL_SAFE, owners: [DECL_OWNER, DECL_STRAY] },
+            unknownFields: { salt: "0x01" },
+            live: {
+              owners: { read: [DECL_OWNER, DECL_STRAY] },
+              binding: { read: { value: "0x01", typeHash } },
+              guard: { unread: "rpc-failed" },
+            },
+            drift: [{ field: "threshold", declared: "2", live: "1" }],
+            unread: "rpc-failed",
+            notes: [{ note: "pending-owner", account: DECL_STRAY }],
+          }),
+        ],
+      }),
+    ],
+  });
+  const [grp] = collect(sec, "own-group");
+  const lines = collect(grp, "bcn-line");
+  assertJson(
+    lines.map((l) => l.children[0].textContent),
+    [
+      "schema",
+      "safe",
+      "owners",
+      "salt",
+      "owners",
+      "binding",
+      "guard",
+      "threshold",
+      "reason",
+      "note",
+    ],
+    "the lines of the file and its resource",
+  );
+  const containers = lines.map((l, i) =>
+    declaredLineParts(l, "line " + i).val
+  );
+  assertJson(
+    containers.map((v) => v.className),
+    [
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val",
+      "decl-val decl-drift",
+      "decl-val",
+      "decl-val",
+    ],
+    "value container classes",
+  );
+  const only = (i) => {
+    const v = containers[i];
+    assert(v.children.length === 1, `line ${i} holds one value node`);
+    return v.children[0];
+  };
+  for (const i of [2, 4]) {
+    const list = only(i);
+    assert(
+      list.tagName === "span" && list.className === "decl-list",
+      `line ${i} list: ${list.tagName}.${list.className}`,
+    );
+    assertJson(
+      list.children.map((n) => [n.tagName, n.textContent]),
+      [["a", DECL_OWNER], ["a", DECL_STRAY]],
+      `line ${i} list items`,
+    );
+  }
+  const pairs = only(5);
+  assert(
+    pairs.tagName === "span" && pairs.className === "decl-pairs",
+    "object value: " + pairs.tagName + "." + pairs.className,
+  );
+  assertJson(
+    pairs.children.map((pair) => [
+      pair.className,
+      ...pair.children.map((n) => [n.className, n.textContent]),
+    ]),
+    [
+      ["decl-pair", ["bcn-key decl-key", "value"], ["own-addr", "0x01"]],
+      ["decl-pair", ["bcn-key decl-key", "typeHash"], ["own-addr", typeHash]],
+    ],
+    "object value pairs",
   );
 });
 
@@ -15546,7 +15697,7 @@ Deno.test("deployments: fields the reader does not know are shown on the file an
   const sec = declaredSection({
     declaredState: [
       declaredFile({
-        unknownFields: { schema: 2, releasedRecords: ["a", "b"] },
+        unknownFields: { schema: 2, extra: ["a", "b"] },
         resources: [declaredResource({ unknownFields: { salt: "0x01" } })],
       }),
     ],
@@ -15556,16 +15707,16 @@ Deno.test("deployments: fields the reader does not know are shown on the file an
   assert(ofFile.length === 1, "one file-level detail block");
   assertJson(
     declaredGroups(ofFile[0]),
-    { "unknown fields": [["schema", "2"], ["releasedRecords", ["a", "b"]]] },
+    { "unknown fields": [["schema", ["2"]], ["extra", [["a", "b"]]]] },
     "file-level unknown fields",
   );
   const detail = collect(grp, "own-row")[0].children[1];
   assertJson(
     declaredGroups(detail),
     {
-      declared: [["target", DECL_TARGET], ["owner", DECL_OWNER]],
-      "unknown fields": [["salt", "0x01"]],
-      live: [["owner", DECL_OWNER]],
+      declared: [["target", [DECL_TARGET]], ["owner", [DECL_OWNER]]],
+      "unknown fields": [["salt", ["0x01"]]],
+      live: [["owner", [DECL_OWNER]]],
     },
     "resource-level unknown fields",
   );
