@@ -351,6 +351,8 @@ mod tests {
     const A: &str = "0x00000000000000000000000000000000000000A1";
     const B: &str = "0x00000000000000000000000000000000000000b2";
     const C: &str = "0x00000000000000000000000000000000000000C3";
+    const D: &str = "0x00000000000000000000000000000000000000d4";
+    const E: &str = "0x00000000000000000000000000000000000000E5";
     const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
     const ZERO: &str = "0x0000000000000000000000000000000000000000";
     const ROLE_HASH: &str = "0xf0887ba65ee2024ea881d91b74c2450ef19e1557f03bed3ea9f16b037cbe2dc9";
@@ -390,6 +392,26 @@ mod tests {
 
     fn unread(reason: UnreadReason) -> Checked {
         checked(ResourceStatus::Unread(reason))
+    }
+
+    fn not_read_whole(status: ResourceStatus) -> Checked {
+        Checked {
+            status,
+            notes: vec![Note::UndeclaredHoldersNotChecked],
+        }
+    }
+
+    fn upper(address: &str) -> String {
+        address.to_uppercase().replace("0X", "0x")
+    }
+
+    fn role_set_of(members: &[&str]) -> ResourceKind {
+        ResourceKind::RoleSet {
+            target: TARGET.to_string(),
+            role: "MINTER".to_string(),
+            role_hash: ROLE_HASH.to_string(),
+            members: list(members),
+        }
     }
 
     fn owner() -> ResourceKind {
@@ -440,12 +462,7 @@ mod tests {
     }
 
     fn role_set() -> ResourceKind {
-        ResourceKind::RoleSet {
-            target: TARGET.to_string(),
-            role: "MINTER".to_string(),
-            role_hash: ROLE_HASH.to_string(),
-            members: list(&[A, B]),
-        }
+        role_set_of(&[A, B])
     }
 
     fn enumerated(holders: &[&str]) -> Live {
@@ -667,69 +684,118 @@ mod tests {
     }
 
     #[test]
-    fn an_enumerated_role_set_missing_a_member_is_members_drift() {
+    fn an_enumerated_role_set_missing_a_member_is_one_drift_entry_per_missing_member() {
         assert_eq!(
             check(&role_set(), &enumerated(&[A])),
-            drifted(vec![drift("members", &format!("{A},{B}"), A)])
+            drifted(vec![drift("members", B, "absent")])
+        );
+        assert_eq!(
+            check(&role_set(), &enumerated(&[])),
+            drifted(vec![
+                drift("members", A, "absent"),
+                drift("members", B, "absent"),
+            ])
         );
     }
 
     #[test]
-    fn an_enumerated_role_set_with_an_undeclared_holder_is_members_drift() {
+    fn an_enumerated_role_set_with_an_undeclared_holder_is_one_drift_entry_per_holder() {
         assert_eq!(
             check(&role_set(), &enumerated(&[A, B, C])),
-            drifted(vec![drift(
-                "members",
-                &format!("{A},{B}"),
-                &format!("{A},{B},{C}")
-            )])
+            drifted(vec![drift("members", "absent", C)])
+        );
+        assert_eq!(
+            check(&role_set(), &enumerated(&[D, A, B, C])),
+            drifted(vec![
+                drift("members", "absent", D),
+                drift("members", "absent", C),
+            ])
+        );
+    }
+
+    #[test]
+    fn an_enumerated_role_set_with_a_missing_and_an_undeclared_holder_reports_both() {
+        assert_eq!(
+            check(&role_set(), &enumerated(&[A, C])),
+            drifted(vec![
+                drift("members", B, "absent"),
+                drift("members", "absent", C),
+            ])
+        );
+    }
+
+    #[test]
+    fn set_drift_lists_missing_members_in_declared_order_then_undeclared_ones_in_live_order() {
+        assert_eq!(
+            check(&role_set_of(&[C, A, B]), &enumerated(&[E, B, D])),
+            drifted(vec![
+                drift("members", C, "absent"),
+                drift("members", A, "absent"),
+                drift("members", "absent", E),
+                drift("members", "absent", D),
+            ])
+        );
+    }
+
+    #[test]
+    fn set_members_match_in_any_case_and_a_drift_entry_keeps_the_text_as_written() {
+        let live = enumerated(&[&A.to_lowercase(), &upper(B)]);
+        assert_eq!(
+            check(&role_set_of(&[A, C]), &live),
+            drifted(vec![
+                drift("members", C, "absent"),
+                drift("members", "absent", &upper(B)),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_member_repeated_in_a_set_is_one_drift_entry_in_its_first_written_text() {
+        let kind = role_set_of(&[&upper(B), B, A, &A.to_lowercase()]);
+        let live = enumerated(&[&A.to_lowercase(), C, &C.to_lowercase(), C]);
+        assert_eq!(
+            check(&kind, &live),
+            drifted(vec![
+                drift("members", &upper(B), "absent"),
+                drift("members", "absent", C),
+            ])
         );
     }
 
     #[test]
     fn an_enumerated_empty_role_set_is_ok_only_when_nobody_holds_it() {
-        let kind = ResourceKind::RoleSet {
-            target: TARGET.to_string(),
-            role: "MINTER".to_string(),
-            role_hash: ROLE_HASH.to_string(),
-            members: Vec::new(),
-        };
+        let kind = role_set_of(&[]);
         assert_eq!(check(&kind, &enumerated(&[])), checked(ResourceStatus::Ok));
         assert_eq!(
             check(&kind, &enumerated(&[A])),
-            drifted(vec![drift("members", "", A)])
+            drifted(vec![drift("members", "absent", A)])
         );
     }
 
     #[test]
-    fn a_role_set_not_enumerated_says_undeclared_holders_were_not_checked() {
+    fn a_role_set_read_member_by_member_with_every_member_holding_is_partial_never_ok() {
         assert_eq!(
             check(&role_set(), &declared_held(&[true, true])),
-            Checked {
-                status: ResourceStatus::Ok,
-                notes: vec![Note::UndeclaredHoldersNotChecked],
-            }
+            not_read_whole(ResourceStatus::Partial)
+        );
+        assert_eq!(
+            check(&role_set_of(&[]), &declared_held(&[])),
+            not_read_whole(ResourceStatus::Partial)
         );
     }
 
     #[test]
-    fn a_declared_member_not_holding_the_role_is_members_drift_per_member() {
+    fn a_declared_member_not_holding_the_role_is_drift_not_partial_and_keeps_the_note() {
         assert_eq!(
             check(&role_set(), &declared_held(&[false, true])),
-            Checked {
-                status: ResourceStatus::Drift(vec![drift("members", A, "not held")]),
-                notes: vec![Note::UndeclaredHoldersNotChecked],
-            }
+            not_read_whole(ResourceStatus::Drift(vec![drift("members", A, "absent")]))
         );
         assert_eq!(
             check(&role_set(), &declared_held(&[false, false])),
-            Checked {
-                status: ResourceStatus::Drift(vec![
-                    drift("members", A, "not held"),
-                    drift("members", B, "not held"),
-                ]),
-                notes: vec![Note::UndeclaredHoldersNotChecked],
-            }
+            not_read_whole(ResourceStatus::Drift(vec![
+                drift("members", A, "absent"),
+                drift("members", B, "absent"),
+            ]))
         );
     }
 
@@ -789,11 +855,10 @@ mod tests {
         };
         assert_eq!(
             check(&safe_policy(), &owners.live()),
-            drifted(vec![drift(
-                "owners",
-                &format!("{A},{B}"),
-                &format!("{A},{C}")
-            )])
+            drifted(vec![
+                drift("owners", B, "absent"),
+                drift("owners", "absent", C),
+            ])
         );
         let threshold = SafeLive {
             threshold: Ok(1),
@@ -809,7 +874,7 @@ mod tests {
         };
         assert_eq!(
             check(&safe_policy(), &modules.live()),
-            drifted(vec![drift("modules", C, "")])
+            drifted(vec![drift("modules", C, "absent")])
         );
         let guard = SafeLive {
             guard: Ok(A.to_string()),
@@ -841,11 +906,31 @@ mod tests {
         assert_eq!(
             check(&safe_policy(), &live.live()),
             drifted(vec![
-                drift("owners", &format!("{A},{B}"), A),
+                drift("owners", B, "absent"),
                 drift("threshold", "2", "1"),
-                drift("modules", C, &format!("{A},{C}")),
+                drift("modules", "absent", A),
                 drift("guard", ZERO, B),
                 drift("fallbackHandler", C, ZERO),
+            ])
+        );
+    }
+
+    #[test]
+    fn safe_owners_and_modules_each_drift_per_member_missing_then_undeclared() {
+        let live = SafeLive {
+            owners: Ok(list(&[E, &B.to_lowercase(), D, E])),
+            modules: Ok(list(&[&upper(B), A])),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &live.live()),
+            drifted(vec![
+                drift("owners", A, "absent"),
+                drift("owners", "absent", E),
+                drift("owners", "absent", D),
+                drift("modules", C, "absent"),
+                drift("modules", "absent", &upper(B)),
+                drift("modules", "absent", A),
             ])
         );
     }
@@ -887,32 +972,52 @@ mod tests {
     }
 
     #[test]
-    fn a_timelock_with_its_delay_and_every_declared_account_holding_is_ok() {
+    fn a_timelock_with_its_delay_and_every_declared_account_holding_is_partial_never_ok() {
         let live = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[true]), Ok(&[true]));
-        assert_eq!(check(&timelock(), &live), checked(ResourceStatus::Ok));
+        assert_eq!(
+            check(&timelock(), &live),
+            not_read_whole(ResourceStatus::Partial)
+        );
     }
 
     #[test]
-    fn each_timelock_field_drifts_on_its_own() {
+    fn a_timelock_declaring_no_accounts_is_still_partial() {
+        let kind = ResourceKind::Timelock {
+            timelock: TARGET.to_string(),
+            min_delay: 172800,
+            proposers: Vec::new(),
+            executors: Vec::new(),
+            cancellers: Vec::new(),
+        };
+        let live = timelock_live(Ok(172800), Ok(&[]), Ok(&[]), Ok(&[]));
+        assert_eq!(check(&kind, &live), not_read_whole(ResourceStatus::Partial));
+    }
+
+    #[test]
+    fn each_timelock_field_drifts_on_its_own_as_drift_not_partial_and_keeps_the_note() {
         let delay = timelock_live(Ok(0), Ok(&[true, true]), Ok(&[true]), Ok(&[true]));
         assert_eq!(
             check(&timelock(), &delay),
-            drifted(vec![drift("minDelay", "172800", "0")])
+            not_read_whole(ResourceStatus::Drift(vec![drift("minDelay", "172800", "0")]))
         );
         let proposers = timelock_live(Ok(172800), Ok(&[true, false]), Ok(&[true]), Ok(&[true]));
         assert_eq!(
             check(&timelock(), &proposers),
-            drifted(vec![drift("proposers", B, "not held")])
+            not_read_whole(ResourceStatus::Drift(vec![drift("proposers", B, "absent")]))
         );
         let executors = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[false]), Ok(&[true]));
         assert_eq!(
             check(&timelock(), &executors),
-            drifted(vec![drift("executors", ZERO, "not held")])
+            not_read_whole(ResourceStatus::Drift(vec![drift(
+                "executors",
+                ZERO,
+                "absent"
+            )]))
         );
         let cancellers = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[true]), Ok(&[false]));
         assert_eq!(
             check(&timelock(), &cancellers),
-            drifted(vec![drift("cancellers", C, "not held")])
+            not_read_whole(ResourceStatus::Drift(vec![drift("cancellers", C, "absent")]))
         );
     }
 
@@ -921,13 +1026,13 @@ mod tests {
         let live = timelock_live(Ok(1), Ok(&[false, false]), Ok(&[false]), Ok(&[false]));
         assert_eq!(
             check(&timelock(), &live),
-            drifted(vec![
+            not_read_whole(ResourceStatus::Drift(vec![
                 drift("minDelay", "172800", "1"),
-                drift("proposers", A, "not held"),
-                drift("proposers", B, "not held"),
-                drift("executors", ZERO, "not held"),
-                drift("cancellers", C, "not held"),
-            ])
+                drift("proposers", A, "absent"),
+                drift("proposers", B, "absent"),
+                drift("executors", ZERO, "absent"),
+                drift("cancellers", C, "absent"),
+            ]))
         );
     }
 
