@@ -647,7 +647,7 @@ mod tests {
             holders: Ok(RoleHolders::DeclaredHeld(vec![true, true, true])),
         };
         let resource = every_kind_resource(4, declared_held);
-        assert_eq!(resource["status"], json!("ok"));
+        assert_eq!(resource["status"], json!("partial"));
         assert_eq!(
             resource["live"].to_string(),
             json!({
@@ -718,8 +718,122 @@ mod tests {
         );
         assert_eq!(
             timelock["drift"].to_string(),
-            json!([{ "field": "proposers", "declared": A, "live": "not held" }]).to_string()
+            json!([{ "field": "proposers", "declared": A, "live": "absent" }]).to_string()
         );
+    }
+
+    #[test]
+    fn a_resource_not_read_whole_and_not_drifted_has_the_status_partial() {
+        let not_checked = json!([{ "note": "undeclared-holders-not-checked", "account": null }]);
+        let role_set = every_kind_resource(
+            4,
+            Live::RoleSet {
+                holders: Ok(RoleHolders::DeclaredHeld(vec![true, true, true])),
+            },
+        );
+        let timelock = every_kind_resource(
+            7,
+            Live::Timelock {
+                min_delay: Ok(172800),
+                proposers_held: Ok(vec![true, true]),
+                executors_held: Ok(vec![true]),
+                cancellers_held: Ok(vec![true]),
+            },
+        );
+        for resource in [role_set, timelock] {
+            assert_eq!(resource["status"], json!("partial"));
+            assert_eq!(resource["drift"], json!([]));
+            assert_eq!(resource["unread"], json!(null));
+            assert_eq!(resource["notes"].to_string(), not_checked.to_string());
+        }
+    }
+
+    #[test]
+    fn a_drifted_resource_not_read_whole_has_the_status_drift_and_keeps_its_note() {
+        let not_checked = json!([{ "note": "undeclared-holders-not-checked", "account": null }]);
+        let role_set = every_kind_resource(
+            4,
+            Live::RoleSet {
+                holders: Ok(RoleHolders::DeclaredHeld(vec![true, false, true])),
+            },
+        );
+        assert_eq!(role_set["status"], json!("drift"));
+        assert_eq!(
+            role_set["drift"].to_string(),
+            json!([{ "field": "members", "declared": B, "live": "absent" }]).to_string()
+        );
+        assert_eq!(role_set["notes"].to_string(), not_checked.to_string());
+        let timelock = every_kind_resource(
+            7,
+            Live::Timelock {
+                min_delay: Ok(0),
+                proposers_held: Ok(vec![true, true]),
+                executors_held: Ok(vec![false]),
+                cancellers_held: Ok(vec![true]),
+            },
+        );
+        assert_eq!(timelock["status"], json!("drift"));
+        assert_eq!(
+            timelock["drift"].to_string(),
+            json!([
+                { "field": "minDelay", "declared": "172800", "live": "0" },
+                { "field": "executors", "declared": ZERO, "live": "absent" },
+            ])
+            .to_string()
+        );
+        assert_eq!(timelock["notes"].to_string(), not_checked.to_string());
+    }
+
+    #[test]
+    fn a_drifted_set_is_one_drift_entry_per_member_missing_ones_then_undeclared_ones() {
+        let emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
+        let written = |index: usize, field: &str, member: usize| -> String {
+            let members = &emitted["resources"][index][field];
+            members[member].as_str().unwrap().to_string()
+        };
+        let role_set = every_kind_resource(
+            4,
+            Live::RoleSet {
+                holders: Ok(RoleHolders::Whole(list(&[
+                    D0,
+                    &B.to_uppercase().replace("0X", "0x"),
+                ]))),
+            },
+        );
+        assert_eq!(role_set["status"], json!("drift"));
+        assert_eq!(
+            role_set["drift"].to_string(),
+            json!([
+                { "field": "members", "declared": A, "live": "absent" },
+                { "field": "members", "declared": written(4, "members", 2), "live": "absent" },
+                { "field": "members", "declared": "absent", "live": D0 },
+            ])
+            .to_string()
+        );
+        assert_eq!(role_set["notes"], json!([]));
+        let safe_written = &emitted["resources"][6];
+        let safe = every_kind_resource(
+            6,
+            Live::SafePolicy {
+                owners: Ok(list(&[&A.to_lowercase(), D0])),
+                threshold: Ok(2),
+                modules: Ok(list(&[&written(6, "modules", 1), BEACON])),
+                guard: text(safe_written["guard"].as_str().unwrap()),
+                fallback_handler: text(safe_written["fallbackHandler"].as_str().unwrap()),
+            },
+        );
+        assert_eq!(safe["status"], json!("drift"));
+        assert_eq!(
+            safe["drift"].to_string(),
+            json!([
+                { "field": "owners", "declared": written(6, "owners", 1), "live": "absent" },
+                { "field": "owners", "declared": "absent", "live": D0 },
+                { "field": "modules", "declared": written(6, "modules", 0), "live": "absent" },
+                { "field": "modules", "declared": "absent", "live": BEACON },
+            ])
+            .to_string()
+        );
+        assert_eq!(safe["notes"], json!([]));
     }
 
     #[test]
