@@ -15639,9 +15639,7 @@ Deno.test("deployments: every declared-state line is its key and one value conta
     ],
     "the lines of the file and its resource",
   );
-  const containers = lines.map((l, i) =>
-    declaredLineParts(l, "line " + i).val
-  );
+  const containers = lines.map((l, i) => declaredLineParts(l, "line " + i).val);
   assertJson(
     containers.map((v) => v.className),
     [
