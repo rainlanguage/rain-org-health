@@ -1074,9 +1074,18 @@ mod generated_output_tests {
     /// The page fixture `test/dashboard.test.js` renders.
     const BASE_DOCUMENT: &str =
         include_str!("../testdata/st0x-deploy-base-8453-declared-state-document.json");
+    const SALT: &str =
+        include_str!("../testdata/salt-deploy-ethereum-1-generated-expected-state.json");
+    const SALT_DOCUMENT: &str =
+        include_str!("../testdata/salt-deploy-ethereum-1-declared-state-document.json");
 
-    fn base_file_the_chain_matches() -> CheckedFile {
-        let state = declared::parse(BASE).unwrap();
+    fn file_the_chain_matches(
+        generated: &str,
+        repo: &str,
+        path: &str,
+        chain: Chain,
+    ) -> CheckedFile {
+        let state = declared::parse(generated).unwrap();
         let resources = state
             .resources
             .iter()
@@ -1091,11 +1100,11 @@ mod generated_output_tests {
         CheckedFile {
             file: DeclaredFile {
                 org: "S01-Issuer".to_string(),
-                repo: "st0x.deploy".to_string(),
-                path: "expected-state/8453.json".to_string(),
+                repo: repo.to_string(),
+                path: path.to_string(),
                 state: Ok(state),
             },
-            chain: Some(Chain::Base),
+            chain: Some(chain),
             resources,
         }
     }
@@ -1104,8 +1113,29 @@ mod generated_output_tests {
     fn the_base_generated_file_the_chain_matches_is_written_as_the_document_the_page_test_renders()
     {
         assert_eq!(
-            document(&[base_file_the_chain_matches()]).to_string(),
+            document(&[file_the_chain_matches(
+                BASE,
+                "st0x.deploy",
+                "expected-state/8453.json",
+                Chain::Base
+            )])
+            .to_string(),
             BASE_DOCUMENT
+        );
+    }
+
+    #[test]
+    fn the_salt_generated_file_the_chain_matches_is_written_as_the_document_the_page_test_renders()
+    {
+        assert_eq!(
+            document(&[file_the_chain_matches(
+                SALT,
+                "salt.deploy",
+                "expected-state/1.json",
+                Chain::Ethereum
+            )])
+            .to_string(),
+            SALT_DOCUMENT
         );
     }
 }
