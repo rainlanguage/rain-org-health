@@ -327,3 +327,664 @@ pub fn check(kind: &ResourceKind, live: &Live) -> Checked {
     };
     Checked { status, notes }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const A: &str = "0x00000000000000000000000000000000000000A1";
+    const B: &str = "0x00000000000000000000000000000000000000b2";
+    const C: &str = "0x00000000000000000000000000000000000000C3";
+    const TARGET: &str = "0x5615dEB798BB3E4dFa0139dFa1b3D433Cc23b72f";
+    const ZERO: &str = "0x0000000000000000000000000000000000000000";
+    const ROLE_HASH: &str = "0xf0887ba65ee2024ea881d91b74c2450ef19e1557f03bed3ea9f16b037cbe2dc9";
+    // cast keccak address
+    const ADDRESS_TYPE_HASH: &str =
+        "0x421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
+    const VALUE: &str = "0x00000000000000000000000000000000000000000000000000000000000000d0";
+    const REASONS: [UnreadReason; 4] = [
+        UnreadReason::NoChain,
+        UnreadReason::RpcFailed,
+        UnreadReason::NoCode,
+        UnreadReason::Undecodable,
+    ];
+
+    fn list(entries: &[&str]) -> Vec<String> {
+        entries.iter().map(|entry| entry.to_string()).collect()
+    }
+
+    fn drift(field: &'static str, declared: &str, live: &str) -> FieldDrift {
+        FieldDrift {
+            field,
+            declared: declared.to_string(),
+            live: live.to_string(),
+        }
+    }
+
+    fn checked(status: ResourceStatus) -> Checked {
+        Checked {
+            status,
+            notes: Vec::new(),
+        }
+    }
+
+    fn drifted(drifts: Vec<FieldDrift>) -> Checked {
+        checked(ResourceStatus::Drift(drifts))
+    }
+
+    fn unread(reason: UnreadReason) -> Checked {
+        checked(ResourceStatus::Unread(reason))
+    }
+
+    fn owner() -> ResourceKind {
+        ResourceKind::Owner {
+            target: TARGET.to_string(),
+            owner: A.to_string(),
+        }
+    }
+
+    fn two_step_owner() -> ResourceKind {
+        ResourceKind::TwoStepOwner {
+            target: TARGET.to_string(),
+            owner: A.to_string(),
+        }
+    }
+
+    fn two_step_live(owner: Read<&str>, pending_owner: Read<&str>) -> Live {
+        Live::TwoStepOwner {
+            owner: owner.map(str::to_string),
+            pending_owner: pending_owner.map(str::to_string),
+        }
+    }
+
+    fn beacon_implementation() -> ResourceKind {
+        ResourceKind::BeaconImplementation {
+            beacon: TARGET.to_string(),
+            implementation: A.to_string(),
+        }
+    }
+
+    fn registry_binding() -> ResourceKind {
+        ResourceKind::RegistryBinding {
+            registry: TARGET.to_string(),
+            authority: A.to_string(),
+            name: "rain.declared-owner".to_string(),
+            value_type: "address".to_string(),
+            value: VALUE.to_string(),
+        }
+    }
+
+    fn bound(value: &str, type_hash: &str) -> Live {
+        Live::RegistryBinding {
+            bound: Ok(Some(Bound {
+                value: value.to_string(),
+                type_hash: type_hash.to_string(),
+            })),
+        }
+    }
+
+    fn role_set() -> ResourceKind {
+        ResourceKind::RoleSet {
+            target: TARGET.to_string(),
+            role: "MINTER".to_string(),
+            role_hash: ROLE_HASH.to_string(),
+            members: list(&[A, B]),
+        }
+    }
+
+    fn enumerated(holders: &[&str]) -> Live {
+        Live::RoleSet {
+            holders: Ok(RoleHolders::Whole(list(holders))),
+        }
+    }
+
+    fn declared_held(held: &[bool]) -> Live {
+        Live::RoleSet {
+            holders: Ok(RoleHolders::DeclaredHeld(held.to_vec())),
+        }
+    }
+
+    fn clone_initialisation() -> ResourceKind {
+        ResourceKind::CloneInitialisation {
+            target: TARGET.to_string(),
+            beacon: ZERO.to_string(),
+            implementation: ZERO.to_string(),
+            initialize_call: "0xfe4b84df".to_string(),
+        }
+    }
+
+    fn safe_policy() -> ResourceKind {
+        ResourceKind::SafePolicy {
+            safe: TARGET.to_string(),
+            owners: list(&[A, B]),
+            threshold: 2,
+            modules: list(&[C]),
+            guard: ZERO.to_string(),
+            fallback_handler: C.to_string(),
+        }
+    }
+
+    struct SafeLive {
+        owners: Read<Vec<String>>,
+        threshold: Read<u64>,
+        modules: Read<Vec<String>>,
+        guard: Read<String>,
+        fallback_handler: Read<String>,
+    }
+
+    impl SafeLive {
+        fn matching() -> Self {
+            SafeLive {
+                owners: Ok(list(&[A, B])),
+                threshold: Ok(2),
+                modules: Ok(list(&[C])),
+                guard: Ok(ZERO.to_string()),
+                fallback_handler: Ok(C.to_string()),
+            }
+        }
+
+        fn live(self) -> Live {
+            Live::SafePolicy {
+                owners: self.owners,
+                threshold: self.threshold,
+                modules: self.modules,
+                guard: self.guard,
+                fallback_handler: self.fallback_handler,
+            }
+        }
+    }
+
+    fn timelock() -> ResourceKind {
+        ResourceKind::Timelock {
+            timelock: TARGET.to_string(),
+            min_delay: 172800,
+            proposers: list(&[A, B]),
+            executors: list(&[ZERO]),
+            cancellers: list(&[C]),
+        }
+    }
+
+    fn timelock_live(
+        min_delay: Read<u64>,
+        proposers_held: Read<&[bool]>,
+        executors_held: Read<&[bool]>,
+        cancellers_held: Read<&[bool]>,
+    ) -> Live {
+        Live::Timelock {
+            min_delay,
+            proposers_held: proposers_held.map(<[bool]>::to_vec),
+            executors_held: executors_held.map(<[bool]>::to_vec),
+            cancellers_held: cancellers_held.map(<[bool]>::to_vec),
+        }
+    }
+
+    #[test]
+    fn an_owner_matching_in_any_case_is_ok() {
+        let live = Live::Owner {
+            owner: Ok(A.to_lowercase()),
+        };
+        assert_eq!(check(&owner(), &live), checked(ResourceStatus::Ok));
+    }
+
+    #[test]
+    fn another_owner_is_drift_naming_declared_and_live() {
+        let live = Live::Owner {
+            owner: Ok(B.to_string()),
+        };
+        assert_eq!(
+            check(&owner(), &live),
+            drifted(vec![drift("owner", A, B)])
+        );
+    }
+
+    #[test]
+    fn an_unread_owner_is_unread_with_its_reason() {
+        for reason in REASONS {
+            let live = Live::Owner { owner: Err(reason) };
+            assert_eq!(check(&owner(), &live), unread(reason));
+        }
+    }
+
+    #[test]
+    fn a_two_step_owner_with_no_pending_owner_is_ok_without_notes() {
+        let live = two_step_live(Ok(A), Ok(ZERO));
+        assert_eq!(check(&two_step_owner(), &live), checked(ResourceStatus::Ok));
+    }
+
+    #[test]
+    fn a_pending_owner_is_a_note_and_not_drift() {
+        let live = two_step_live(Ok(A), Ok(B));
+        assert_eq!(
+            check(&two_step_owner(), &live),
+            Checked {
+                status: ResourceStatus::Ok,
+                notes: vec![Note::PendingOwner(B.to_string())],
+            }
+        );
+    }
+
+    #[test]
+    fn another_two_step_owner_is_drift_and_keeps_the_pending_owner_note() {
+        let live = two_step_live(Ok(B), Ok(C));
+        assert_eq!(
+            check(&two_step_owner(), &live),
+            Checked {
+                status: ResourceStatus::Drift(vec![drift("owner", A, B)]),
+                notes: vec![Note::PendingOwner(C.to_string())],
+            }
+        );
+    }
+
+    #[test]
+    fn a_two_step_owner_is_unread_when_either_read_is() {
+        for reason in REASONS {
+            let no_owner = two_step_live(Err(reason), Ok(ZERO));
+            assert_eq!(check(&two_step_owner(), &no_owner), unread(reason));
+            let no_pending = two_step_live(Ok(A), Err(reason));
+            assert_eq!(check(&two_step_owner(), &no_pending), unread(reason));
+        }
+    }
+
+    #[test]
+    fn a_beacon_implementation_is_ok_drift_or_unread() {
+        let live = |implementation: Read<&str>| Live::BeaconImplementation {
+            implementation: implementation.map(str::to_string),
+        };
+        let kind = beacon_implementation();
+        assert_eq!(
+            check(&kind, &live(Ok(&A.to_uppercase().replace("0X", "0x")))),
+            checked(ResourceStatus::Ok)
+        );
+        assert_eq!(
+            check(&kind, &live(Ok(B))),
+            drifted(vec![drift("implementation", A, B)])
+        );
+        for reason in REASONS {
+            assert_eq!(check(&kind, &live(Err(reason))), unread(reason));
+        }
+    }
+
+    #[test]
+    fn a_binding_with_the_declared_value_and_type_is_ok() {
+        let live = bound(&VALUE.to_uppercase().replace("0X", "0x"), ADDRESS_TYPE_HASH);
+        assert_eq!(
+            check(&registry_binding(), &live),
+            checked(ResourceStatus::Ok)
+        );
+    }
+
+    #[test]
+    fn a_binding_with_another_value_is_value_drift() {
+        let other = "0x000000000000000000000000000000000000000000000000000000000000000e";
+        assert_eq!(
+            check(&registry_binding(), &bound(other, ADDRESS_TYPE_HASH)),
+            drifted(vec![drift("value", VALUE, other)])
+        );
+    }
+
+    #[test]
+    fn a_binding_bound_as_another_type_is_value_type_drift_by_type_hash() {
+        assert_eq!(
+            check(&registry_binding(), &bound(VALUE, ROLE_HASH)),
+            drifted(vec![drift("valueType", ADDRESS_TYPE_HASH, ROLE_HASH)])
+        );
+    }
+
+    #[test]
+    fn an_unbound_binding_is_value_drift_against_unbound() {
+        let live = Live::RegistryBinding { bound: Ok(None) };
+        assert_eq!(
+            check(&registry_binding(), &live),
+            drifted(vec![drift("value", VALUE, "unbound")])
+        );
+    }
+
+    #[test]
+    fn an_unread_binding_is_unread_with_its_reason() {
+        for reason in REASONS {
+            let live = Live::RegistryBinding { bound: Err(reason) };
+            assert_eq!(check(&registry_binding(), &live), unread(reason));
+        }
+    }
+
+    #[test]
+    fn an_enumerated_role_set_equal_as_a_set_is_ok_without_notes() {
+        let live = enumerated(&[&B.to_uppercase().replace("0X", "0x"), &A.to_lowercase(), B]);
+        assert_eq!(check(&role_set(), &live), checked(ResourceStatus::Ok));
+    }
+
+    #[test]
+    fn an_enumerated_role_set_missing_a_member_is_members_drift() {
+        assert_eq!(
+            check(&role_set(), &enumerated(&[A])),
+            drifted(vec![drift("members", &format!("{A},{B}"), A)])
+        );
+    }
+
+    #[test]
+    fn an_enumerated_role_set_with_an_undeclared_holder_is_members_drift() {
+        assert_eq!(
+            check(&role_set(), &enumerated(&[A, B, C])),
+            drifted(vec![drift(
+                "members",
+                &format!("{A},{B}"),
+                &format!("{A},{B},{C}")
+            )])
+        );
+    }
+
+    #[test]
+    fn an_enumerated_empty_role_set_is_ok_only_when_nobody_holds_it() {
+        let kind = ResourceKind::RoleSet {
+            target: TARGET.to_string(),
+            role: "MINTER".to_string(),
+            role_hash: ROLE_HASH.to_string(),
+            members: Vec::new(),
+        };
+        assert_eq!(check(&kind, &enumerated(&[])), checked(ResourceStatus::Ok));
+        assert_eq!(
+            check(&kind, &enumerated(&[A])),
+            drifted(vec![drift("members", "", A)])
+        );
+    }
+
+    #[test]
+    fn a_role_set_not_enumerated_says_undeclared_holders_were_not_checked() {
+        assert_eq!(
+            check(&role_set(), &declared_held(&[true, true])),
+            Checked {
+                status: ResourceStatus::Ok,
+                notes: vec![Note::UndeclaredHoldersNotChecked],
+            }
+        );
+    }
+
+    #[test]
+    fn a_declared_member_not_holding_the_role_is_members_drift_per_member() {
+        assert_eq!(
+            check(&role_set(), &declared_held(&[false, true])),
+            Checked {
+                status: ResourceStatus::Drift(vec![drift("members", A, "not held")]),
+                notes: vec![Note::UndeclaredHoldersNotChecked],
+            }
+        );
+        assert_eq!(
+            check(&role_set(), &declared_held(&[false, false])),
+            Checked {
+                status: ResourceStatus::Drift(vec![
+                    drift("members", A, "not held"),
+                    drift("members", B, "not held"),
+                ]),
+                notes: vec![Note::UndeclaredHoldersNotChecked],
+            }
+        );
+    }
+
+    #[test]
+    fn held_answers_that_do_not_line_up_with_the_members_are_undecodable() {
+        for held in [&[true][..], &[true, true, true][..], &[][..]] {
+            assert_eq!(
+                check(&role_set(), &declared_held(held)),
+                unread(UnreadReason::Undecodable)
+            );
+        }
+    }
+
+    #[test]
+    fn an_unread_role_set_is_unread_with_its_reason() {
+        for reason in REASONS {
+            let live = Live::RoleSet {
+                holders: Err(reason),
+            };
+            assert_eq!(check(&role_set(), &live), unread(reason));
+        }
+    }
+
+    #[test]
+    fn a_clone_is_ok_initialised_drift_uninitialised_and_unread_otherwise() {
+        let live = |initialised| Live::CloneInitialisation { initialised };
+        let kind = clone_initialisation();
+        assert_eq!(check(&kind, &live(Ok(true))), checked(ResourceStatus::Ok));
+        assert_eq!(
+            check(&kind, &live(Ok(false))),
+            drifted(vec![drift("initialised", "true", "false")])
+        );
+        for reason in REASONS {
+            assert_eq!(check(&kind, &live(Err(reason))), unread(reason));
+        }
+    }
+
+    #[test]
+    fn a_safe_policy_matching_with_sets_in_any_order_and_case_is_ok() {
+        let live = SafeLive {
+            owners: Ok(list(&[&B.to_lowercase(), &A.to_lowercase()])),
+            modules: Ok(list(&[&C.to_lowercase()])),
+            fallback_handler: Ok(C.to_lowercase()),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &live.live()),
+            checked(ResourceStatus::Ok)
+        );
+    }
+
+    #[test]
+    fn each_safe_policy_field_drifts_on_its_own() {
+        let owners = SafeLive {
+            owners: Ok(list(&[A, C])),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &owners.live()),
+            drifted(vec![drift(
+                "owners",
+                &format!("{A},{B}"),
+                &format!("{A},{C}")
+            )])
+        );
+        let threshold = SafeLive {
+            threshold: Ok(1),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &threshold.live()),
+            drifted(vec![drift("threshold", "2", "1")])
+        );
+        let modules = SafeLive {
+            modules: Ok(Vec::new()),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &modules.live()),
+            drifted(vec![drift("modules", C, "")])
+        );
+        let guard = SafeLive {
+            guard: Ok(A.to_string()),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &guard.live()),
+            drifted(vec![drift("guard", ZERO, A)])
+        );
+        let fallback_handler = SafeLive {
+            fallback_handler: Ok(ZERO.to_string()),
+            ..SafeLive::matching()
+        };
+        assert_eq!(
+            check(&safe_policy(), &fallback_handler.live()),
+            drifted(vec![drift("fallbackHandler", C, ZERO)])
+        );
+    }
+
+    #[test]
+    fn every_drifted_safe_policy_field_is_reported_together() {
+        let live = SafeLive {
+            owners: Ok(list(&[A])),
+            threshold: Ok(1),
+            modules: Ok(list(&[A, C])),
+            guard: Ok(B.to_string()),
+            fallback_handler: Ok(ZERO.to_string()),
+        };
+        assert_eq!(
+            check(&safe_policy(), &live.live()),
+            drifted(vec![
+                drift("owners", &format!("{A},{B}"), A),
+                drift("threshold", "2", "1"),
+                drift("modules", C, &format!("{A},{C}")),
+                drift("guard", ZERO, B),
+                drift("fallbackHandler", C, ZERO),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_safe_policy_with_any_read_unread_is_unread_even_beside_drift() {
+        for reason in REASONS {
+            let unread_fields = [
+                SafeLive {
+                    owners: Err(reason),
+                    threshold: Ok(1),
+                    ..SafeLive::matching()
+                },
+                SafeLive {
+                    threshold: Err(reason),
+                    owners: Ok(list(&[A])),
+                    ..SafeLive::matching()
+                },
+                SafeLive {
+                    modules: Err(reason),
+                    threshold: Ok(1),
+                    ..SafeLive::matching()
+                },
+                SafeLive {
+                    guard: Err(reason),
+                    threshold: Ok(1),
+                    ..SafeLive::matching()
+                },
+                SafeLive {
+                    fallback_handler: Err(reason),
+                    threshold: Ok(1),
+                    ..SafeLive::matching()
+                },
+            ];
+            for live in unread_fields {
+                assert_eq!(check(&safe_policy(), &live.live()), unread(reason));
+            }
+        }
+    }
+
+    #[test]
+    fn a_timelock_with_its_delay_and_every_declared_account_holding_is_ok() {
+        let live = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[true]), Ok(&[true]));
+        assert_eq!(check(&timelock(), &live), checked(ResourceStatus::Ok));
+    }
+
+    #[test]
+    fn each_timelock_field_drifts_on_its_own() {
+        let delay = timelock_live(Ok(0), Ok(&[true, true]), Ok(&[true]), Ok(&[true]));
+        assert_eq!(
+            check(&timelock(), &delay),
+            drifted(vec![drift("minDelay", "172800", "0")])
+        );
+        let proposers = timelock_live(Ok(172800), Ok(&[true, false]), Ok(&[true]), Ok(&[true]));
+        assert_eq!(
+            check(&timelock(), &proposers),
+            drifted(vec![drift("proposers", B, "not held")])
+        );
+        let executors = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[false]), Ok(&[true]));
+        assert_eq!(
+            check(&timelock(), &executors),
+            drifted(vec![drift("executors", ZERO, "not held")])
+        );
+        let cancellers = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[true]), Ok(&[false]));
+        assert_eq!(
+            check(&timelock(), &cancellers),
+            drifted(vec![drift("cancellers", C, "not held")])
+        );
+    }
+
+    #[test]
+    fn every_drifted_timelock_field_is_reported_together() {
+        let live = timelock_live(Ok(1), Ok(&[false, false]), Ok(&[false]), Ok(&[false]));
+        assert_eq!(
+            check(&timelock(), &live),
+            drifted(vec![
+                drift("minDelay", "172800", "1"),
+                drift("proposers", A, "not held"),
+                drift("proposers", B, "not held"),
+                drift("executors", ZERO, "not held"),
+                drift("cancellers", C, "not held"),
+            ])
+        );
+    }
+
+    #[test]
+    fn a_timelock_with_any_read_unread_is_unread_even_beside_drift() {
+        let held: Read<&[bool]> = Ok(&[true]);
+        let two: Read<&[bool]> = Ok(&[false, true]);
+        for reason in REASONS {
+            for live in [
+                timelock_live(Err(reason), two, held, held),
+                timelock_live(Ok(0), Err(reason), held, held),
+                timelock_live(Ok(0), two, Err(reason), held),
+                timelock_live(Ok(0), two, held, Err(reason)),
+            ] {
+                assert_eq!(check(&timelock(), &live), unread(reason));
+            }
+        }
+    }
+
+    #[test]
+    fn timelock_held_answers_that_do_not_line_up_are_undecodable() {
+        let held: Read<&[bool]> = Ok(&[true]);
+        let two: Read<&[bool]> = Ok(&[true, true]);
+        for live in [
+            timelock_live(Ok(172800), held, held, held),
+            timelock_live(Ok(172800), two, two, held),
+            timelock_live(Ok(172800), two, held, Ok(&[])),
+        ] {
+            assert_eq!(
+                check(&timelock(), &live),
+                unread(UnreadReason::Undecodable)
+            );
+        }
+    }
+
+    #[test]
+    fn an_unknown_kind_is_unknown_kind_whatever_was_read() {
+        let kind = ResourceKind::Unknown {
+            name: "code".to_string(),
+        };
+        let owner_read = Live::Owner {
+            owner: Ok(A.to_string()),
+        };
+        for live in [Live::Unknown, owner_read] {
+            assert_eq!(check(&kind, &live), checked(ResourceStatus::UnknownKind));
+        }
+    }
+
+    #[test]
+    fn live_values_of_another_kind_are_undecodable() {
+        let owner_read = Live::Owner {
+            owner: Ok(A.to_string()),
+        };
+        for kind in [
+            two_step_owner(),
+            beacon_implementation(),
+            registry_binding(),
+            role_set(),
+            clone_initialisation(),
+            safe_policy(),
+            timelock(),
+        ] {
+            assert_eq!(
+                check(&kind, &owner_read),
+                unread(UnreadReason::Undecodable)
+            );
+        }
+        assert_eq!(
+            check(&owner(), &Live::Unknown),
+            unread(UnreadReason::Undecodable)
+        );
+    }
+}
