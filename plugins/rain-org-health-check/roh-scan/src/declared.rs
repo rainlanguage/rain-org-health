@@ -336,6 +336,12 @@ mod tests {
     const BEACON: &str = "0x00000000000000000000000000000000000000Be";
     const IMPLEMENTATION: &str = "0x000000000000000000000000000000000000001a";
     const WORD_D0: &str = "0x00000000000000000000000000000000000000000000000000000000000000d0";
+    const BEACON_CODEHASH: &str =
+        "0x00000000000000000000000000000000000000000000000000000000000000bc";
+    const HANDLER_CODEHASH: &str =
+        "0x00000000000000000000000000000000000000000000000000000000000000fc";
+    const TIMELOCK_CODEHASH: &str =
+        "0x000000000000000000000000000000000000000000000000000000000000007c";
 
     fn list(entries: &[&str]) -> Vec<String> {
         entries.iter().map(|entry| entry.to_string()).collect()
@@ -385,6 +391,7 @@ mod tests {
                     "beacon",
                     ResourceKind::BeaconImplementation {
                         beacon: BEACON.to_string(),
+                        beacon_codehash: BEACON_CODEHASH.to_string(),
                         implementation: IMPLEMENTATION.to_string(),
                     },
                 ),
@@ -434,12 +441,14 @@ mod tests {
                         ]),
                         guard: "0x000000000000000000000000000000000000bEEF".to_string(),
                         fallback_handler: "0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99".to_string(),
+                        fallback_handler_codehash: HANDLER_CODEHASH.to_string(),
                     },
                 ),
                 resource(
                     "timelock",
                     ResourceKind::Timelock {
                         timelock: TARGET.to_string(),
+                        codehash: TIMELOCK_CODEHASH.to_string(),
                         min_delay: 172800,
                         proposers: list(&[ROOT_SAFE, A]),
                         executors: list(&["0x0000000000000000000000000000000000000000"]),
@@ -525,7 +534,7 @@ mod tests {
         let body = format!(
             concat!(
                 r#"{{"chainId":8453,"rootSafe":"{safe}","resources":[{{"label":"impl code","#,
-                r#""kind":"code","target":"{target}","codehash":"{hash}","depth":7}}]}}"#
+                r#""kind":"code-v2","target":"{target}","codehash":"{hash}","depth":7}}]}}"#
             ),
             safe = ROOT_SAFE,
             target = TARGET,
@@ -541,12 +550,12 @@ mod tests {
             vec![Resource {
                 label: "impl code".to_string(),
                 kind: ResourceKind::Unknown {
-                    name: "code".to_string()
+                    name: "code-v2".to_string()
                 },
                 unknown_fields: raw.clone(),
             }]
         );
-        assert_eq!(state.resources[0].kind.name(), "code");
+        assert_eq!(state.resources[0].kind.name(), "code-v2");
         let kept: Vec<&String> = state.resources[0].unknown_fields.keys().collect();
         assert_eq!(kept, ["target", "codehash", "depth"]);
     }
@@ -702,7 +711,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 46);
+        assert_eq!(checked, 49);
     }
 
     #[test]
@@ -885,7 +894,7 @@ mod generated_output_tests {
         ("authoriser.WITHDRAW", "role-set"),
         ("authoriser.CERTIFY", "role-set"),
     ];
-    const VARIANTS: [&str; 9] = [
+    const VARIANTS: [&str; 10] = [
         "safe-policy",
         "timelock",
         "beacon-implementation",
@@ -894,6 +903,7 @@ mod generated_output_tests {
         "role-set",
         "two-step-owner",
         "clone-initialisation",
+        "code",
         "unknown kind",
     ];
 
@@ -901,14 +911,11 @@ mod generated_output_tests {
         entries.iter().map(|entry| entry.to_string()).collect()
     }
 
-    fn resource(label: &str, kind: ResourceKind, unknown_fields: &[(&str, &str)]) -> Resource {
+    fn resource(label: &str, kind: ResourceKind) -> Resource {
         Resource {
             label: label.to_string(),
             kind,
-            unknown_fields: unknown_fields
-                .iter()
-                .map(|(field, value)| (field.to_string(), json!(value)))
-                .collect(),
+            unknown_fields: Map::new(),
         }
     }
 
@@ -922,6 +929,7 @@ mod generated_output_tests {
             ResourceKind::CloneInitialisation { .. } => "clone-initialisation",
             ResourceKind::SafePolicy { .. } => "safe-policy",
             ResourceKind::Timelock { .. } => "timelock",
+            ResourceKind::Code { .. } => "code",
             ResourceKind::Unknown { .. } => "unknown kind",
         }
     }
@@ -947,41 +955,26 @@ mod generated_output_tests {
             .collect()
     }
 
-    fn unknown_fields_where_any(state: &DeclaredState) -> Vec<(&str, Value)> {
+    fn code_hashes(state: &DeclaredState) -> Vec<(&str, &str)> {
         state
             .resources
             .iter()
-            .filter(|resource| !resource.unknown_fields.is_empty())
-            .map(|resource| {
-                (
-                    resource.label.as_str(),
-                    Value::Object(resource.unknown_fields.clone()),
-                )
+            .filter_map(|resource| {
+                let hash = match &resource.kind {
+                    ResourceKind::SafePolicy {
+                        fallback_handler_codehash,
+                        ..
+                    } => fallback_handler_codehash,
+                    ResourceKind::Timelock { codehash, .. } => codehash,
+                    ResourceKind::BeaconImplementation {
+                        beacon_codehash, ..
+                    } => beacon_codehash,
+                    ResourceKind::Code { codehash, .. } => codehash,
+                    _ => return None,
+                };
+                Some((resource.label.as_str(), hash.as_str()))
             })
             .collect()
-    }
-
-    fn code_hashes_by_label() -> Vec<(&'static str, Value)> {
-        vec![
-            (
-                "root-safe",
-                json!({ "fallbackHandlerCodehash": HANDLER_HASH }),
-            ),
-            ("governance-timelock", json!({ "codehash": TIMELOCK_HASH })),
-            ("receipt-beacon", json!({ "beaconCodehash": BEACON_HASH })),
-            (
-                "receipt-vault-beacon",
-                json!({ "beaconCodehash": BEACON_HASH }),
-            ),
-            (
-                "wrapped-token-vault-beacon",
-                json!({ "beaconCodehash": BEACON_HASH }),
-            ),
-            (
-                "orchestrator-beacon",
-                json!({ "beaconCodehash": ORCHESTRATOR_BEACON_HASH }),
-            ),
-        ]
     }
 
     fn root_safe_policy(safe: &str) -> Resource {
@@ -994,8 +987,8 @@ mod generated_output_tests {
                 modules: Vec::new(),
                 guard: ZERO.to_string(),
                 fallback_handler: FALLBACK_HANDLER.to_string(),
+                fallback_handler_codehash: HANDLER_HASH.to_string(),
             },
-            &[("fallbackHandlerCodehash", HANDLER_HASH)],
         )
     }
 
@@ -1004,12 +997,12 @@ mod generated_output_tests {
             "governance-timelock",
             ResourceKind::Timelock {
                 timelock: timelock.to_string(),
+                codehash: TIMELOCK_HASH.to_string(),
                 min_delay: 172800,
                 proposers: list(&[root_safe]),
                 executors: list(&[ZERO]),
                 cancellers: list(&[root_safe]),
             },
-            &[("codehash", TIMELOCK_HASH)],
         )
     }
 
@@ -1039,7 +1032,7 @@ mod generated_output_tests {
             labels_and_variants(&state),
             [ON_BOTH_CHAINS.as_slice(), ON_BASE_ONLY.as_slice()].concat()
         );
-        assert_eq!(count_per_variant(&state), [1, 1, 4, 4, 4, 14, 0, 0, 0]);
+        assert_eq!(count_per_variant(&state), [1, 1, 4, 4, 4, 14, 0, 0, 0, 0]);
     }
 
     #[test]
@@ -1047,14 +1040,34 @@ mod generated_output_tests {
         let state = parse(ETHEREUM).unwrap();
         assert_eq!(state.resources.len(), 18);
         assert_eq!(labels_and_variants(&state), ON_BOTH_CHAINS);
-        assert_eq!(count_per_variant(&state), [1, 1, 4, 4, 4, 4, 0, 0, 0]);
+        assert_eq!(count_per_variant(&state), [1, 1, 4, 4, 4, 4, 0, 0, 0, 0]);
     }
 
     #[test]
-    fn code_hashes_the_reader_does_not_know_are_unknown_fields_of_their_own_resource_only() {
+    fn no_resource_of_a_generated_file_has_an_unknown_field() {
         for body in [BASE, ETHEREUM] {
             let state = parse(body).unwrap();
-            assert_eq!(unknown_fields_where_any(&state), code_hashes_by_label());
+            for resource in &state.resources {
+                assert_eq!(resource.unknown_fields, Map::new(), "{}", resource.label);
+            }
+        }
+    }
+
+    #[test]
+    fn each_code_hash_of_a_generated_file_is_typed_on_its_own_resource() {
+        for body in [BASE, ETHEREUM] {
+            let state = parse(body).unwrap();
+            assert_eq!(
+                code_hashes(&state),
+                [
+                    ("root-safe", HANDLER_HASH),
+                    ("governance-timelock", TIMELOCK_HASH),
+                    ("receipt-beacon", BEACON_HASH),
+                    ("receipt-vault-beacon", BEACON_HASH),
+                    ("wrapped-token-vault-beacon", BEACON_HASH),
+                    ("orchestrator-beacon", ORCHESTRATOR_BEACON_HASH),
+                ]
+            );
         }
     }
 
@@ -1072,9 +1085,9 @@ mod generated_output_tests {
                 "receipt-beacon",
                 ResourceKind::BeaconImplementation {
                     beacon: "0x86e93c39B095be0B0054C8488E26466Ee027D79a".to_string(),
+                    beacon_codehash: BEACON_HASH.to_string(),
                     implementation: "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E".to_string(),
                 },
-                &[("beaconCodehash", BEACON_HASH)],
             )
         );
         assert_eq!(
@@ -1085,7 +1098,6 @@ mod generated_output_tests {
                     target: "0x86e93c39B095be0B0054C8488E26466Ee027D79a".to_string(),
                     owner: BASE_TIMELOCK.to_string(),
                 },
-                &[],
             )
         );
         assert_eq!(
@@ -1100,7 +1112,6 @@ mod generated_output_tests {
                     value: "0x00000000000000000000000048ba1371a78e6cc54157c63721756ab444510db3"
                         .to_string(),
                 },
-                &[],
             )
         );
         assert_eq!(
@@ -1114,7 +1125,6 @@ mod generated_output_tests {
                         .to_string(),
                     members: list(&[BASE_ROOT_SAFE, ORCHESTRATOR]),
                 },
-                &[],
             )
         );
     }
@@ -1133,9 +1143,9 @@ mod generated_output_tests {
                 "orchestrator-beacon",
                 ResourceKind::BeaconImplementation {
                     beacon: ORCHESTRATOR_BEACON.to_string(),
+                    beacon_codehash: ORCHESTRATOR_BEACON_HASH.to_string(),
                     implementation: "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72".to_string(),
                 },
-                &[("beaconCodehash", ORCHESTRATOR_BEACON_HASH)],
             )
         );
         assert_eq!(
@@ -1146,7 +1156,6 @@ mod generated_output_tests {
                     target: ORCHESTRATOR_BEACON.to_string(),
                     owner: ETHEREUM_TIMELOCK.to_string(),
                 },
-                &[],
             )
         );
         assert_eq!(
@@ -1161,7 +1170,6 @@ mod generated_output_tests {
                     value: "0x000000000000000000000000b9dcd744b0413dff0edc70a5b229c7aa03734613"
                         .to_string(),
                 },
-                &[],
             )
         );
         assert_eq!(
@@ -1175,7 +1183,6 @@ mod generated_output_tests {
                         .to_string(),
                     members: list(&["0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE"]),
                 },
-                &[],
             )
         );
     }
