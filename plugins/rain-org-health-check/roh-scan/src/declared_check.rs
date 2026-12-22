@@ -63,6 +63,7 @@ pub enum Live {
         pending_owner: Read<String>,
     },
     BeaconImplementation {
+        beacon_codehash: Read<String>,
         implementation: Read<String>,
     },
     RegistryBinding {
@@ -80,12 +81,17 @@ pub enum Live {
         modules: Read<Vec<String>>,
         guard: Read<String>,
         fallback_handler: Read<String>,
+        fallback_handler_codehash: Read<Option<String>>,
     },
     Timelock {
+        codehash: Read<String>,
         min_delay: Read<u64>,
         proposers_held: Read<Vec<bool>>,
         executors_held: Read<Vec<bool>>,
         cancellers_held: Read<Vec<bool>>,
+    },
+    Code {
+        codehash: Read<String>,
     },
     Unknown,
 }
@@ -204,11 +210,18 @@ fn drifts_of(
             }
         }
         (
-            ResourceKind::BeaconImplementation { implementation, .. },
+            ResourceKind::BeaconImplementation {
+                beacon_codehash,
+                implementation,
+                ..
+            },
             Live::BeaconImplementation {
+                beacon_codehash: live_beacon_codehash,
                 implementation: read,
             },
         ) => {
+            let live_hash = live_beacon_codehash.as_ref().map_err(|e| *e)?;
+            value_drift("beaconCodehash", beacon_codehash, live_hash, &mut drifts);
             let live_implementation = read.as_ref().map_err(|e| *e)?;
             value_drift(
                 "implementation",
@@ -259,6 +272,7 @@ fn drifts_of(
                 modules,
                 guard,
                 fallback_handler,
+                fallback_handler_codehash,
                 ..
             },
             Live::SafePolicy {
@@ -267,6 +281,7 @@ fn drifts_of(
                 modules: live_modules,
                 guard: live_guard,
                 fallback_handler: live_fallback_handler,
+                fallback_handler_codehash: live_handler_codehash,
             },
         ) => {
             set_drift(
@@ -295,9 +310,18 @@ fn drifts_of(
                 live_handler,
                 &mut drifts,
             );
+            if let Some(live_hash) = live_handler_codehash.as_ref().map_err(|e| *e)? {
+                value_drift(
+                    "fallbackHandlerCodehash",
+                    fallback_handler_codehash,
+                    live_hash,
+                    &mut drifts,
+                );
+            }
         }
         (
             ResourceKind::Timelock {
+                codehash,
                 min_delay,
                 proposers,
                 executors,
@@ -305,12 +329,15 @@ fn drifts_of(
                 ..
             },
             Live::Timelock {
+                codehash: live_codehash,
                 min_delay: live_min_delay,
                 proposers_held,
                 executors_held,
                 cancellers_held,
             },
         ) => {
+            let live_hash = live_codehash.as_ref().map_err(|e| *e)?;
+            value_drift("codehash", codehash, live_hash, &mut drifts);
             number_drift("minDelay", *min_delay, (*live_min_delay)?, &mut drifts);
             let proposers_read = proposers_held.as_ref().map_err(|e| *e)?;
             held_drift("proposers", proposers, proposers_read, &mut drifts)?;
@@ -319,6 +346,10 @@ fn drifts_of(
             let cancellers_read = cancellers_held.as_ref().map_err(|e| *e)?;
             held_drift("cancellers", cancellers, cancellers_read, &mut drifts)?;
             notes.push(Note::UndeclaredHoldersNotChecked);
+        }
+        (ResourceKind::Code { codehash, .. }, Live::Code { codehash: read }) => {
+            let live_hash = read.as_ref().map_err(|e| *e)?;
+            value_drift("codehash", codehash, live_hash, &mut drifts);
         }
         _ => return Err(UnreadReason::Undecodable),
     }
