@@ -18,6 +18,7 @@ mod commentloc;
 mod consumers;
 mod declared;
 mod declared_check;
+mod declared_live;
 mod declared_source;
 mod deployhealth;
 mod expected;
@@ -277,6 +278,15 @@ enum Chain {
 }
 
 impl Chain {
+    const ALL: [Chain; 6] = [
+        Chain::Base,
+        Chain::Ethereum,
+        Chain::HyperEvm,
+        Chain::Robinhood,
+        Chain::Bsc,
+        Chain::ZeroG,
+    ];
+
     fn rpcs(self) -> &'static [&'static str] {
         match self {
             Chain::Base => BASE_RPCS,
@@ -2516,6 +2526,7 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         orgs.join(", ")
     );
     let declared_files = declared_source::discover(&gh, &repo_pairs, par);
+    let _declared_state = declared_live::check_files(declared_files);
     let mut results: Vec<RepoResult> = scan_repos(repo_pairs, par, |(org, repo)| {
         let repo = repo.as_str();
         let inputs = fetch_inputs(org, repo);
