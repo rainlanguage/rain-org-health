@@ -16,6 +16,8 @@ pub enum UnreadReason {
     RpcFailed,
     NoCode,
     Undecodable,
+    RegistryListUnread,
+    NoRegistry,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]

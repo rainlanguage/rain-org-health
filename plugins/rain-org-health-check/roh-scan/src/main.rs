@@ -2532,7 +2532,13 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
         orgs.join(", ")
     );
     let declared_files = declared_source::discover(&gh, &repo_pairs, par);
-    let declared_state = declared_json::document(&declared_live::check_files(declared_files));
+    let registries = declared_live::config_registries(&gh_file(
+        rbac::REGISTRY_ORG,
+        rbac::REGISTRY_REPO,
+        "subgraph/networks.json",
+    ));
+    let declared_state =
+        declared_json::document(&declared_live::check_files(declared_files, &registries));
     let mut results: Vec<RepoResult> = scan_repos(repo_pairs, par, |(org, repo)| {
         let repo = repo.as_str();
         let inputs = fetch_inputs(org, repo);

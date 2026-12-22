@@ -16,6 +16,8 @@ fn unread_reason(reason: UnreadReason) -> &'static str {
         UnreadReason::RpcFailed => "rpc-failed",
         UnreadReason::NoCode => "no-code",
         UnreadReason::Undecodable => "undecodable",
+        UnreadReason::RegistryListUnread => "registry-list-unread",
+        UnreadReason::NoRegistry => "no-registry",
     }
 }
 
@@ -78,13 +80,11 @@ fn declared_json(kind: &ResourceKind) -> Value {
             "implementation": implementation,
         }),
         ResourceKind::RegistryBinding {
-            registry,
             authority,
             name,
             value_type,
             value,
         } => json!({
-            "registry": registry,
             "authority": authority,
             "name": name,
             "valueType": value_type,

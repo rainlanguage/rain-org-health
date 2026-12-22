@@ -7,8 +7,8 @@ use crate::declared_check::{check, Bound, Checked, Live, Read, RoleHolders, Unre
 use crate::declared_source::DeclaredFile;
 use crate::{
     code_deployed, curl_json, eth_call_batch, eth_call_payload, eth_chain_id, eth_get_code,
-    eth_get_storage_at, rpc, rpc_session, safe_modules, Chain, Session, SAFE_FALLBACK_HANDLER_SLOT,
-    SAFE_GUARD_SLOT,
+    eth_get_storage_at, rbac, rpc, rpc_session, safe_modules, Chain, Session,
+    SAFE_FALLBACK_HANDLER_SLOT, SAFE_GUARD_SLOT,
 };
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,6 +43,27 @@ fn chain_of(chain_ids: &[(Chain, Option<u64>)], chain_id: u64) -> Read<Chain> {
         return Err(UnreadReason::RpcFailed);
     }
     Err(UnreadReason::NoChain)
+}
+
+/// rain.deploy `subgraph/networks.json` names each network's V5 ConfigRegistry.
+pub(crate) fn config_registries(networks_src: &str) -> Read<Vec<(Chain, String)>> {
+    rbac::parse_networks(networks_src).ok_or(UnreadReason::RegistryListUnread)?;
+    Ok(rbac::config_registries(networks_src)
+        .iter()
+        .filter_map(|(network, address)| {
+            let chain = Chain::from_network(rbac::chain_name(network)?)?;
+            Some((chain, address.as_str()?.to_string()))
+        })
+        .collect())
+}
+
+fn registry_of(registries: &Read<Vec<(Chain, String)>>, chain: Chain) -> Read<&str> {
+    let listed = registries.as_ref().map_err(|reason| *reason)?;
+    listed
+        .iter()
+        .find(|(listed_chain, _)| *listed_chain == chain)
+        .map(|(_, address)| address.as_str())
+        .ok_or(UnreadReason::NoRegistry)
 }
 
 fn call(to: &str, data: Option<String>) -> Option<Call> {
@@ -257,7 +278,7 @@ fn unread(kind: &ResourceKind, reason: UnreadReason) -> Live {
     }
 }
 
-fn live_of(session: Session, kind: &ResourceKind) -> Live {
+fn live_of(session: Session, registry: Read<&str>, kind: &ResourceKind) -> Live {
     match kind {
         ResourceKind::Owner { target, .. } => {
             let read = answers(session, &[call(target, Some(rpc::owner_calldata()))]);
@@ -314,12 +335,9 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
             }
         }
         ResourceKind::RegistryBinding {
-            registry,
-            authority,
-            name,
-            ..
+            authority, name, ..
         } => Live::RegistryBinding {
-            bound: bound(session, registry, authority, name),
+            bound: registry.and_then(|registry| bound(session, registry, authority, name)),
         },
         ResourceKind::RoleSet {
             target,
@@ -341,16 +359,24 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
     }
 }
 
-fn check_resource(chain: Read<Chain>, kind: &ResourceKind) -> CheckedResource {
+fn check_resource(
+    chain: Read<Chain>,
+    registries: &Read<Vec<(Chain, String)>>,
+    kind: &ResourceKind,
+) -> CheckedResource {
     let live = match chain {
-        Ok(chain) => live_of(rpc_session(chain), kind),
+        Ok(chain) => live_of(rpc_session(chain), registry_of(registries, chain), kind),
         Err(reason) => unread(kind, reason),
     };
     let checked = check(kind, &live);
     CheckedResource { live, checked }
 }
 
-fn check_file(chain_ids: &[(Chain, Option<u64>)], file: DeclaredFile) -> CheckedFile {
+fn check_file(
+    chain_ids: &[(Chain, Option<u64>)],
+    registries: &Read<Vec<(Chain, String)>>,
+    file: DeclaredFile,
+) -> CheckedFile {
     let (chain, resources) = match &file.state {
         Err(_) => (None, Vec::new()),
         Ok(state) => {
@@ -358,7 +384,7 @@ fn check_file(chain_ids: &[(Chain, Option<u64>)], file: DeclaredFile) -> Checked
             let resources = state
                 .resources
                 .iter()
-                .map(|resource| check_resource(chain, &resource.kind))
+                .map(|resource| check_resource(chain, registries, &resource.kind))
                 .collect();
             (chain.ok(), resources)
         }
@@ -370,7 +396,10 @@ fn check_file(chain_ids: &[(Chain, Option<u64>)], file: DeclaredFile) -> Checked
     }
 }
 
-pub(crate) fn check_files(files: Vec<DeclaredFile>) -> Vec<CheckedFile> {
+pub(crate) fn check_files(
+    files: Vec<DeclaredFile>,
+    registries: &Read<Vec<(Chain, String)>>,
+) -> Vec<CheckedFile> {
     let chain_ids = if files.iter().any(|file| file.state.is_ok()) {
         asked_chain_ids()
     } else {
@@ -378,7 +407,7 @@ pub(crate) fn check_files(files: Vec<DeclaredFile>) -> Vec<CheckedFile> {
     };
     files
         .into_iter()
-        .map(|file| check_file(&chain_ids, file))
+        .map(|file| check_file(&chain_ids, registries, file))
         .collect()
 }
 
