@@ -798,3 +798,357 @@ mod tests {
         }
     }
 }
+
+#[cfg(test)]
+mod generated_output_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// rain.deploy's generator output over st0x.deploy's production state, byte for byte.
+    const BASE: &str =
+        include_str!("../testdata/st0x-deploy-base-8453-generated-expected-state.json");
+    const ETHEREUM: &str =
+        include_str!("../testdata/st0x-deploy-ethereum-1-generated-expected-state.json");
+
+    const ZERO: &str = "0x0000000000000000000000000000000000000000";
+    const BASE_ROOT_SAFE: &str = "0xe70d821f3462a074e63b42d0AaC6523faAe1d611";
+    const BASE_TIMELOCK: &str = "0x48ba1371A78E6cC54157c63721756ab444510DB3";
+    const ETHEREUM_ROOT_SAFE: &str = "0x3840aeDaEc8e82f79d8F6a8F6ADCa271E13E0329";
+    const ETHEREUM_TIMELOCK: &str = "0x831E4e1bB2b9a67C00b7d17F252A18a22cd0bD2B";
+    const SAFE_OWNERS: [&str; 8] = [
+        "0x90ce917cC920C1d8BedFc5a78aE6518c99336f17",
+        "0xAAC066bf8999a234Ecf9c88C2D696055F8A7448E",
+        "0x4746095B1Ea1A84446d34448f44e74D3d51f92F2",
+        "0xceC2cb8B8EE4000FFA3F8a7f8E0Fa0A3E3DAb72d",
+        "0x8D5901d8aE48101B59400235ad8614A2e0510466",
+        "0xC1C89b7f5448F447d59f920456A9610f6b2544bC",
+        "0xAB92b327c97A6E7461cBd76E2a789E5e106FF87e",
+        "0x5CCd3cE683b66ff271DDB8915fF528b8fcFa23c2",
+    ];
+    const FALLBACK_HANDLER: &str = "0xfd0732Dc9E303f09fCEf3a7388Ad10A83459Ec99";
+    const HANDLER_HASH: &str = "0x7c6007a5d711cea8dfd5d91f5940ec29c7f200fe511eb1fc1397b367af3c42f9";
+    const TIMELOCK_HASH: &str =
+        "0xb6234401d5b271d66957815831adcde1e66f80a4c7a9d01881c7eecb70e96993";
+    const BEACON_HASH: &str = "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630";
+    const ORCHESTRATOR_BEACON_HASH: &str =
+        "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b";
+    const ORCHESTRATOR_BEACON: &str = "0xb9DCd744b0413Dff0EDC70A5B229c7aa03734613";
+    const ORCHESTRATOR: &str = "0x3A7387a484d87Aa8bBA45E98AAB401Ce4FBF03E2";
+    const REGISTRY: &str = "0x82b7e6FDfD25EF64b013F98e8F2c1fC1D1872eC9";
+    const AUTHORITY: &str = "0x0b300013CD54a8F1aC40981f80FaaA18b8Cc1E4c";
+
+    const ON_BOTH_CHAINS: [(&str, &str); 18] = [
+        ("root-safe", "safe-policy"),
+        ("governance-timelock", "timelock"),
+        ("receipt-beacon", "beacon-implementation"),
+        ("receipt-beacon.owner", "owner"),
+        ("receipt-vault-beacon", "beacon-implementation"),
+        ("receipt-vault-beacon.owner", "owner"),
+        ("wrapped-token-vault-beacon", "beacon-implementation"),
+        ("wrapped-token-vault-beacon.owner", "owner"),
+        ("orchestrator-beacon", "beacon-implementation"),
+        ("orchestrator-beacon.owner", "owner"),
+        ("st0x.beacon-initial-owner.v1", "registry-binding"),
+        ("st0x.orchestrator-beacon.v2", "registry-binding"),
+        ("st0x.orchestrator-initial-admin.v1", "registry-binding"),
+        ("st0x.authoriser-initial-admin.v1", "registry-binding"),
+        ("orchestrator.DEFAULT_ADMIN_ROLE", "role-set"),
+        ("orchestrator.EMERGENCY", "role-set"),
+        ("orchestrator.MINT", "role-set"),
+        ("orchestrator.BURN", "role-set"),
+    ];
+    const ON_BASE_ONLY: [(&str, &str); 10] = [
+        ("authoriser.DEPOSIT_ADMIN", "role-set"),
+        ("authoriser.WITHDRAW_ADMIN", "role-set"),
+        ("authoriser.CERTIFY_ADMIN", "role-set"),
+        ("authoriser.CONFISCATE_SHARES_ADMIN", "role-set"),
+        ("authoriser.CONFISCATE_RECEIPT_ADMIN", "role-set"),
+        ("authoriser.SCHEDULE_CORPORATE_ACTION_ADMIN", "role-set"),
+        ("authoriser.CANCEL_CORPORATE_ACTION_ADMIN", "role-set"),
+        ("authoriser.DEPOSIT", "role-set"),
+        ("authoriser.WITHDRAW", "role-set"),
+        ("authoriser.CERTIFY", "role-set"),
+    ];
+    const VARIANTS: [&str; 9] = [
+        "safe-policy",
+        "timelock",
+        "beacon-implementation",
+        "owner",
+        "registry-binding",
+        "role-set",
+        "two-step-owner",
+        "clone-initialisation",
+        "unknown kind",
+    ];
+
+    fn list(entries: &[&str]) -> Vec<String> {
+        entries.iter().map(|entry| entry.to_string()).collect()
+    }
+
+    fn resource(label: &str, kind: ResourceKind, unknown_fields: &[(&str, &str)]) -> Resource {
+        Resource {
+            label: label.to_string(),
+            kind,
+            unknown_fields: unknown_fields
+                .iter()
+                .map(|(field, value)| (field.to_string(), json!(value)))
+                .collect(),
+        }
+    }
+
+    fn variant(kind: &ResourceKind) -> &'static str {
+        match kind {
+            ResourceKind::Owner { .. } => "owner",
+            ResourceKind::TwoStepOwner { .. } => "two-step-owner",
+            ResourceKind::BeaconImplementation { .. } => "beacon-implementation",
+            ResourceKind::RegistryBinding { .. } => "registry-binding",
+            ResourceKind::RoleSet { .. } => "role-set",
+            ResourceKind::CloneInitialisation { .. } => "clone-initialisation",
+            ResourceKind::SafePolicy { .. } => "safe-policy",
+            ResourceKind::Timelock { .. } => "timelock",
+            ResourceKind::Unknown { .. } => "unknown kind",
+        }
+    }
+
+    fn labels_and_variants(state: &DeclaredState) -> Vec<(&str, &'static str)> {
+        state
+            .resources
+            .iter()
+            .map(|resource| (resource.label.as_str(), variant(&resource.kind)))
+            .collect()
+    }
+
+    fn count_per_variant(state: &DeclaredState) -> Vec<usize> {
+        VARIANTS
+            .iter()
+            .map(|name| {
+                state
+                    .resources
+                    .iter()
+                    .filter(|resource| variant(&resource.kind) == *name)
+                    .count()
+            })
+            .collect()
+    }
+
+    fn unknown_fields_where_any(state: &DeclaredState) -> Vec<(&str, Value)> {
+        state
+            .resources
+            .iter()
+            .filter(|resource| !resource.unknown_fields.is_empty())
+            .map(|resource| {
+                (
+                    resource.label.as_str(),
+                    Value::Object(resource.unknown_fields.clone()),
+                )
+            })
+            .collect()
+    }
+
+    fn code_hashes_by_label() -> Vec<(&'static str, Value)> {
+        vec![
+            ("root-safe", json!({ "fallbackHandlerCodehash": HANDLER_HASH })),
+            ("governance-timelock", json!({ "codehash": TIMELOCK_HASH })),
+            ("receipt-beacon", json!({ "beaconCodehash": BEACON_HASH })),
+            ("receipt-vault-beacon", json!({ "beaconCodehash": BEACON_HASH })),
+            ("wrapped-token-vault-beacon", json!({ "beaconCodehash": BEACON_HASH })),
+            ("orchestrator-beacon", json!({ "beaconCodehash": ORCHESTRATOR_BEACON_HASH })),
+        ]
+    }
+
+    fn root_safe_policy(safe: &str) -> Resource {
+        resource(
+            "root-safe",
+            ResourceKind::SafePolicy {
+                safe: safe.to_string(),
+                owners: list(&SAFE_OWNERS),
+                threshold: 3,
+                modules: Vec::new(),
+                guard: ZERO.to_string(),
+                fallback_handler: FALLBACK_HANDLER.to_string(),
+            },
+            &[("fallbackHandlerCodehash", HANDLER_HASH)],
+        )
+    }
+
+    fn governance_timelock(timelock: &str, root_safe: &str) -> Resource {
+        resource(
+            "governance-timelock",
+            ResourceKind::Timelock {
+                timelock: timelock.to_string(),
+                min_delay: 172800,
+                proposers: list(&[root_safe]),
+                executors: list(&[ZERO]),
+                cancellers: list(&[root_safe]),
+            },
+            &[("codehash", TIMELOCK_HASH)],
+        )
+    }
+
+    #[test]
+    fn the_base_generated_file_parses_to_its_chain_and_root_safe_with_nothing_unknown_beside_them()
+    {
+        let state = parse(BASE).unwrap();
+        assert_eq!(state.chain_id, 8453);
+        assert_eq!(state.root_safe, BASE_ROOT_SAFE);
+        assert_eq!(state.unknown_fields, Map::new());
+    }
+
+    #[test]
+    fn the_ethereum_generated_file_parses_to_its_chain_and_root_safe_with_nothing_unknown_beside_them(
+    ) {
+        let state = parse(ETHEREUM).unwrap();
+        assert_eq!(state.chain_id, 1);
+        assert_eq!(state.root_safe, ETHEREUM_ROOT_SAFE);
+        assert_eq!(state.unknown_fields, Map::new());
+    }
+
+    #[test]
+    fn the_base_generated_file_keeps_its_28_resources_in_emitted_order_each_a_known_kind() {
+        let state = parse(BASE).unwrap();
+        assert_eq!(state.resources.len(), 28);
+        assert_eq!(
+            labels_and_variants(&state),
+            [ON_BOTH_CHAINS.as_slice(), ON_BASE_ONLY.as_slice()].concat()
+        );
+        assert_eq!(count_per_variant(&state), [1, 1, 4, 4, 4, 14, 0, 0, 0]);
+    }
+
+    #[test]
+    fn the_ethereum_generated_file_keeps_its_18_resources_in_emitted_order_each_a_known_kind() {
+        let state = parse(ETHEREUM).unwrap();
+        assert_eq!(state.resources.len(), 18);
+        assert_eq!(labels_and_variants(&state), ON_BOTH_CHAINS);
+        assert_eq!(count_per_variant(&state), [1, 1, 4, 4, 4, 4, 0, 0, 0]);
+    }
+
+    #[test]
+    fn code_hashes_the_reader_does_not_know_are_unknown_fields_of_their_own_resource_only() {
+        for body in [BASE, ETHEREUM] {
+            let state = parse(body).unwrap();
+            assert_eq!(unknown_fields_where_any(&state), code_hashes_by_label());
+        }
+    }
+
+    #[test]
+    fn one_base_resource_of_each_kind_parses_every_field_it_declares() {
+        let state = parse(BASE).unwrap();
+        assert_eq!(state.resources[0], root_safe_policy(BASE_ROOT_SAFE));
+        assert_eq!(
+            state.resources[1],
+            governance_timelock(BASE_TIMELOCK, BASE_ROOT_SAFE)
+        );
+        assert_eq!(
+            state.resources[2],
+            resource(
+                "receipt-beacon",
+                ResourceKind::BeaconImplementation {
+                    beacon: "0x86e93c39B095be0B0054C8488E26466Ee027D79a".to_string(),
+                    implementation: "0xB092f127Bd44F19BFa96e78dB4BeaF1066D2914E".to_string(),
+                },
+                &[("beaconCodehash", BEACON_HASH)],
+            )
+        );
+        assert_eq!(
+            state.resources[3],
+            resource(
+                "receipt-beacon.owner",
+                ResourceKind::Owner {
+                    target: "0x86e93c39B095be0B0054C8488E26466Ee027D79a".to_string(),
+                    owner: BASE_TIMELOCK.to_string(),
+                },
+                &[],
+            )
+        );
+        assert_eq!(
+            state.resources[10],
+            resource(
+                "st0x.beacon-initial-owner.v1",
+                ResourceKind::RegistryBinding {
+                    registry: REGISTRY.to_string(),
+                    authority: AUTHORITY.to_string(),
+                    name: "st0x.beacon-initial-owner.v1".to_string(),
+                    value_type: "address".to_string(),
+                    value: "0x00000000000000000000000048ba1371a78e6cc54157c63721756ab444510db3"
+                        .to_string(),
+                },
+                &[],
+            )
+        );
+        assert_eq!(
+            state.resources[25],
+            resource(
+                "authoriser.DEPOSIT",
+                ResourceKind::RoleSet {
+                    target: "0x315b16faa6eE413faBCa877d3851B3818369f0cD".to_string(),
+                    role: "DEPOSIT".to_string(),
+                    role_hash: "0x87a7811f4bfedea3d341ad165680ae306b01aaeacc205d227629cf157dd9f821"
+                        .to_string(),
+                    members: list(&[BASE_ROOT_SAFE, ORCHESTRATOR]),
+                },
+                &[],
+            )
+        );
+    }
+
+    #[test]
+    fn one_ethereum_resource_of_each_kind_parses_every_field_it_declares() {
+        let state = parse(ETHEREUM).unwrap();
+        assert_eq!(state.resources[0], root_safe_policy(ETHEREUM_ROOT_SAFE));
+        assert_eq!(
+            state.resources[1],
+            governance_timelock(ETHEREUM_TIMELOCK, ETHEREUM_ROOT_SAFE)
+        );
+        assert_eq!(
+            state.resources[8],
+            resource(
+                "orchestrator-beacon",
+                ResourceKind::BeaconImplementation {
+                    beacon: ORCHESTRATOR_BEACON.to_string(),
+                    implementation: "0x1c3a4D12F88Bd39303Bb8510C6c1fa8Ad37A4b72".to_string(),
+                },
+                &[("beaconCodehash", ORCHESTRATOR_BEACON_HASH)],
+            )
+        );
+        assert_eq!(
+            state.resources[9],
+            resource(
+                "orchestrator-beacon.owner",
+                ResourceKind::Owner {
+                    target: ORCHESTRATOR_BEACON.to_string(),
+                    owner: ETHEREUM_TIMELOCK.to_string(),
+                },
+                &[],
+            )
+        );
+        assert_eq!(
+            state.resources[11],
+            resource(
+                "st0x.orchestrator-beacon.v2",
+                ResourceKind::RegistryBinding {
+                    registry: REGISTRY.to_string(),
+                    authority: AUTHORITY.to_string(),
+                    name: "st0x.orchestrator-beacon.v2".to_string(),
+                    value_type: "address".to_string(),
+                    value: "0x000000000000000000000000b9dcd744b0413dff0edc70a5b229c7aa03734613"
+                        .to_string(),
+                },
+                &[],
+            )
+        );
+        assert_eq!(
+            state.resources[16],
+            resource(
+                "orchestrator.MINT",
+                ResourceKind::RoleSet {
+                    target: ORCHESTRATOR.to_string(),
+                    role: "MINT".to_string(),
+                    role_hash: "0xfdf81848136595c31bb5f76217767372bc4bf906663038eb38381131ea27ecba"
+                        .to_string(),
+                    members: list(&["0x3d0CD66EFA66c05d86c3d4316B03eAE87ab9E8aE"]),
+                },
+                &[],
+            )
+        );
+    }
+}
