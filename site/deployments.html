@@ -192,6 +192,18 @@
   .own-status-notonchain { color: var(--crit); border-color: var(--crit); }
   .own-row.own-other { background: var(--debt-bg); }
   .own-status-unknown, .own-cert-unknown { color: var(--crit); border-color: var(--crit); font-style: italic; }
+  .decl-empty { color: var(--ink-3); padding: 12px 4px; line-height: 1.6; }
+  .decl-meta { margin: 0 0 9px; }
+  .decl-grouphead { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; font-weight: 650;
+                    color: var(--ink-3); margin-top: 4px; }
+  .bcn-key.decl-key { width: auto; min-width: 110px; }
+  .decl-list { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 3px 10px; min-width: 0; }
+  .decl-pair { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px; }
+  .decl-status-ok { color: var(--clean); border-color: var(--clean); }
+  .decl-status-drift { color: var(--crit); border-color: var(--crit); }
+  .decl-status-unread { color: var(--debt); border-color: var(--debt-border); background: var(--debt-bg); }
+  .decl-status-unknown { color: var(--ink-3); border-color: var(--border); font-style: italic; }
+  .own-row.decl-row-drift, .own-row.decl-row-unread { background: var(--debt-bg); }
   .own-cert-current { color: var(--clean); border-color: var(--clean); }
   .own-cert-expired { color: var(--crit); border-color: var(--crit); background: var(--debt-bg); }
   .vault-clean { margin: 6px 0 14px; font-size: 12.5px; color: var(--ink-3); }
@@ -3448,6 +3460,104 @@ function renderDeployments(document, $, data, io) {
       sink.append(table);
     }
   };
+  const renderDeclared = (files) => {
+    sink.append(el("h2", null, "Declared state"));
+    sink.append(el("div", "own-sub", "Each repo's generated expected-state file, checked against the chain."));
+    if (!Array.isArray(files) || files.length === 0) {
+      sink.append(el("div", "decl-empty", "No scanned repo publishes an expected-state file."));
+      return;
+    }
+    const isAddress = (v) => typeof v === "string" && /^0x[0-9a-fA-F]{40}$/.test(v);
+    const valueNode = (v, network) => {
+      if (isAddress(v)) return addrNode("own-addr", v, network);
+      if (Array.isArray(v)) {
+        const list = el("span", "decl-list");
+        if (v.length === 0) list.append(el("span", "own-note", "none"));
+        for (const item of v) list.append(valueNode(item, network));
+        return list;
+      }
+      if (v && typeof v === "object") {
+        const pairs = el("span", "decl-list");
+        const entries = Object.entries(v);
+        if (entries.length === 0) pairs.append(el("span", "own-note", "none"));
+        for (const [k, inner] of entries) {
+          const pair = el("span", "decl-pair");
+          pair.append(el("span", "bcn-key decl-key", k), valueNode(inner, network));
+          pairs.append(pair);
+        }
+        return pairs;
+      }
+      return el("span", "own-addr", v === null || v === undefined ? "none" : String(v));
+    };
+    const liveNode = (v, network) => {
+      const keyed = v && typeof v === "object" && !Array.isArray(v);
+      if (keyed && "unread" in v) return el("span", "own-addr own-missing", `unread: ${v.unread}`);
+      if (keyed && "read" in v) return valueNode(v.read, network);
+      return valueNode(v, network);
+    };
+    const line = (key, ...nodes) => {
+      const l = el("div", "bcn-line");
+      l.append(el("span", "bcn-key decl-key", key), ...nodes);
+      return l;
+    };
+    const fields = (obj, node, network) =>
+      obj && typeof obj === "object" ? Object.entries(obj).map(([k, v]) => line(k, node(v, network))) : [];
+    const group = (detail, title, lines) => {
+      if (lines.length === 0) return;
+      detail.append(el("div", "decl-grouphead", title), ...lines);
+    };
+    for (const f of files) {
+      const grp = el("div", "own-group");
+      const head = el("div", "own-grouphead");
+      head.append(link("", `${f.org}/${f.repo}`, `https://github.com/${f.org}/${f.repo}`));
+      grp.append(head);
+      const meta = el("div", "own-ac decl-meta");
+      meta.append(el("span", "own-addr", String(f.source)));
+      if (f.chainId === null || f.chainId === undefined) {
+        meta.append(el("span", "own-note", "chain not read"));
+      } else {
+        meta.append(el("span", "own-note", `chain ${f.chainId}`));
+        meta.append(el("span", "own-net", f.network || "not a scanned chain"));
+      }
+      if (f.rootSafe) meta.append(el("span", "own-note", "root Safe"), valueNode(f.rootSafe, f.network));
+      grp.append(meta);
+      if (f.error) {
+        const banner = el("div", "own-verify own-verify-error");
+        banner.append(el("span", "own-verify-msg", `Not read: ${f.error.reason}`));
+        const parse = f.error.parse;
+        if (parse) {
+          const at = [parse.reason, parse.section, parse.resourceIndex, parse.field];
+          banner.append(
+            el("span", "own-verify-src", at.filter((p) => p !== null && p !== undefined).join(" · ")),
+          );
+        }
+        if (f.error.message) banner.append(el("span", "own-verify-src", f.error.message));
+        grp.append(banner);
+      }
+      const extra = el("div", "bcn-detail");
+      group(extra, "unknown fields", fields(f.unknownFields, valueNode, f.network));
+      grp.append(extra);
+      const resources = Array.isArray(f.resources) ? f.resources : [];
+      if (resources.length === 0 && !f.error) {
+        grp.append(el("div", "decl-empty", "This file declares no resources."));
+      }
+      const table = el("div", "own-table");
+      for (const r of resources) {
+        const cls = ["ok", "drift", "unread"].includes(r.status) ? r.status : "unknown";
+        const row = el("div", `own-row decl-row-${cls}`);
+        const rc = el("div", "own-rc");
+        rc.append(el("div", "own-role", r.label), el("div", "own-note", r.kind));
+        const detail = el("div", "bcn-detail");
+        group(detail, "declared", fields(r.declared, valueNode, f.network));
+        group(detail, "unknown fields", fields(r.unknownFields, valueNode, f.network));
+        group(detail, "live", fields(r.live, liveNode, f.network));
+        row.append(rc, detail, el("span", `own-status decl-status-${cls}`, r.status));
+        table.append(row);
+      }
+      if (resources.length > 0) grp.append(table);
+      sink.append(grp);
+    }
+  };
   const owners = data.deploymentOwners;
   sink.append(el("h2", null, "Known owners"));
   if (!owners || !Array.isArray(owners.groups) || owners.groups.length === 0) {
@@ -3470,6 +3580,7 @@ function renderDeployments(document, $, data, io) {
     renderCodeTokens(data.deploymentCodeTokens);
     renderV2(data.deploymentV2);
     renderVerification(data.deploymentVerification);
+    renderDeclared(data.declaredState);
     sink = panels.migrations;
     renderMigrations(data.deploymentMigrations, data.deploymentRbac && data.deploymentRbac.addressNames);
     sink = panels.rbac;
@@ -3528,6 +3639,7 @@ function renderDeployments(document, $, data, io) {
   renderCodeTokens(data.deploymentCodeTokens);
   renderV2(data.deploymentV2);
   renderVerification(data.deploymentVerification);
+  renderDeclared(data.declaredState);
   sink = panels.migrations;
   renderMigrations(data.deploymentMigrations, data.deploymentRbac && data.deploymentRbac.addressNames);
   sink = panels.rbac;
