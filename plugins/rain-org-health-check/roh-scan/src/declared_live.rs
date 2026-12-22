@@ -522,7 +522,7 @@ mod tests {
     #[test]
     fn a_declared_zero_fallback_handler_has_no_code_hash_on_any_chain() {
         for chain in Chain::ALL {
-            assert_eq!(handler_code_hash(rpc_session(*chain), ZERO), Ok(None));
+            assert_eq!(handler_code_hash(rpc_session(chain), ZERO), Ok(None));
         }
     }
 
