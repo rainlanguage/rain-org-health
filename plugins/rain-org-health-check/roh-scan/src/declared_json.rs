@@ -1,5 +1,7 @@
 //! The `declaredState` section of `health.json`: every checked expected-state file as JSON.
+
 use serde_json::{json, Value};
+
 use crate::declared::{DeclaredError, Resource, ResourceKind, Section};
 use crate::declared_check::{
     Bound, FieldDrift, Live, Note, Read, ResourceStatus, RoleHolders, UnreadReason,
@@ -7,6 +9,7 @@ use crate::declared_check::{
 use crate::declared_live::{CheckedFile, CheckedResource};
 use crate::declared_source::DeclaredFileError;
 use crate::Chain;
+
 fn unread_reason(reason: UnreadReason) -> &'static str {
     match reason {
         UnreadReason::NoChain => "no-chain",
@@ -15,6 +18,7 @@ fn unread_reason(reason: UnreadReason) -> &'static str {
         UnreadReason::Undecodable => "undecodable",
     }
 }
+
 fn status_name(status: &ResourceStatus) -> &'static str {
     match status {
         ResourceStatus::Ok => "ok",
@@ -24,6 +28,7 @@ fn status_name(status: &ResourceStatus) -> &'static str {
         ResourceStatus::UnknownKind => "unknown-kind",
     }
 }
+
 fn parse_error_json(error: &DeclaredError) -> Value {
     let (reason, section, field) = match error {
         DeclaredError::Empty => ("empty", None, None),
@@ -43,6 +48,7 @@ fn parse_error_json(error: &DeclaredError) -> Value {
         "field": field,
     })
 }
+
 fn file_error_json(error: &DeclaredFileError) -> Value {
     let (reason, parse) = match error {
         DeclaredFileError::DirectoryUnlisted => ("directory-unlisted", Value::Null),
@@ -56,6 +62,7 @@ fn file_error_json(error: &DeclaredFileError) -> Value {
         "message": error.to_string(),
     })
 }
+
 fn declared_json(kind: &ResourceKind) -> Value {
     match kind {
         ResourceKind::Owner { target, owner } | ResourceKind::TwoStepOwner { target, owner } => {
@@ -143,27 +150,32 @@ fn declared_json(kind: &ResourceKind) -> Value {
         ResourceKind::Unknown { .. } => json!({}),
     }
 }
+
 fn read_json<T>(read: &Read<T>, value: impl Fn(&T) -> Value) -> Value {
     match read {
         Ok(read) => json!({ "read": value(read) }),
         Err(reason) => json!({ "unread": unread_reason(*reason) }),
     }
 }
+
 fn plain<T: Clone + Into<Value>>(read: &Read<T>) -> Value {
     read_json(read, |value| value.clone().into())
 }
+
 fn binding_json(bound: &Option<Bound>) -> Value {
     match bound {
         None => Value::Null,
         Some(bound) => json!({ "value": bound.value, "typeHash": bound.type_hash }),
     }
 }
+
 fn holders_json(holders: &RoleHolders) -> Value {
     match holders {
         RoleHolders::Whole(members) => json!({ "enumerated": true, "members": members }),
         RoleHolders::DeclaredHeld(held) => json!({ "enumerated": false, "declaredHeld": held }),
     }
 }
+
 fn live_json(live: &Live) -> Value {
     match live {
         Live::Owner { owner } => json!({ "owner": plain(owner) }),
@@ -218,6 +230,7 @@ fn live_json(live: &Live) -> Value {
         Live::Unknown => json!({}),
     }
 }
+
 fn drift_json(drift: &FieldDrift) -> Value {
     json!({
         "field": drift.field,
@@ -225,6 +238,7 @@ fn drift_json(drift: &FieldDrift) -> Value {
         "live": drift.live,
     })
 }
+
 fn note_json(note: &Note) -> Value {
     match note {
         Note::PendingOwner(account) => json!({ "note": "pending-owner", "account": account }),
@@ -233,6 +247,7 @@ fn note_json(note: &Note) -> Value {
         }
     }
 }
+
 fn resource_json(resource: &Resource, checked: &CheckedResource) -> Value {
     let status = &checked.checked.status;
     let drift: Vec<Value> = match status {
@@ -256,6 +271,7 @@ fn resource_json(resource: &Resource, checked: &CheckedResource) -> Value {
         "notes": notes,
     })
 }
+
 fn file_json(checked: &CheckedFile) -> Value {
     let file = &checked.file;
     let state = file.state.as_ref().ok();
@@ -282,15 +298,18 @@ fn file_json(checked: &CheckedFile) -> Value {
         "resources": resources,
     })
 }
+
 pub(crate) fn document(files: &[CheckedFile]) -> Value {
     Value::Array(files.iter().map(file_json).collect())
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::declared;
     use crate::declared_check::check;
     use crate::declared_source::DeclaredFile;
+
     const EVERY_KIND: &str = include_str!("../testdata/declared-state-every-kind.json");
     const BEACON_CODEHASH: &str =
         "0x00000000000000000000000000000000000000000000000000000000000000bc";
@@ -307,6 +326,7 @@ mod tests {
     const IMPLEMENTATION: &str = "0x000000000000000000000000000000000000001a";
     const ZERO: &str = "0x0000000000000000000000000000000000000000";
     const CODEHASH: &str = "0x421683f821a0574472445355be6d2b769119e8515f8376a1d7878523dfdecf7b";
+
     fn file(path: &str, state: Result<declared::DeclaredState, DeclaredFileError>) -> DeclaredFile {
         DeclaredFile {
             org: "some-org".to_string(),
@@ -315,6 +335,7 @@ mod tests {
             state,
         }
     }
+
     fn checked_file(body: &str, chain: Option<Chain>, lives: Vec<Live>) -> CheckedFile {
         let state = declared::parse(body).unwrap();
         assert_eq!(state.resources.len(), lives.len());
@@ -333,18 +354,22 @@ mod tests {
             resources,
         }
     }
+
     fn every_kind_resource(index: usize, live: Live) -> Value {
         let state = declared::parse(EVERY_KIND).unwrap();
         let resource = &state.resources[index];
         let checked = check(&resource.kind, &live);
         resource_json(resource, &CheckedResource { live, checked })
     }
+
     fn text(value: &str) -> Read<String> {
         Ok(value.to_string())
     }
+
     fn list(entries: &[&str]) -> Vec<String> {
         entries.iter().map(|entry| entry.to_string()).collect()
     }
+
     #[test]
     fn an_ok_a_drifted_an_unread_and_an_unknown_kind_resource_are_this_json() {
         let body = format!(
@@ -450,6 +475,7 @@ mod tests {
         let files = [checked_file(&body, Some(Chain::Base), lives)];
         assert_eq!(document(&files).to_string(), expected.to_string());
     }
+
     #[test]
     fn a_file_that_failed_to_parse_is_an_entry_with_its_typed_error() {
         let mut document_value: Value = serde_json::from_str(EVERY_KIND).unwrap();
@@ -486,6 +512,7 @@ mod tests {
         }]);
         assert_eq!(document(&files).to_string(), expected.to_string());
     }
+
     #[test]
     fn every_file_error_has_its_own_reason_parse_detail_and_message() {
         let no_parse = |reason: &str, message: &str| json!({ "reason": reason, "parse": null, "message": message });
@@ -587,6 +614,7 @@ mod tests {
             .to_string()
         );
     }
+
     #[test]
     fn every_unread_reason_has_its_own_name() {
         let names = [
@@ -601,6 +629,7 @@ mod tests {
             assert_eq!(resource["live"], json!({ "owner": { "unread": name } }));
         }
     }
+
     #[test]
     fn a_pending_owner_is_a_note_naming_the_account() {
         let live = Live::TwoStepOwner {
@@ -614,6 +643,7 @@ mod tests {
             json!([{ "note": "pending-owner", "account": A }]).to_string()
         );
     }
+
     #[test]
     fn a_binding_is_its_value_and_type_hash_or_null_when_unbound() {
         let word = format!("0x{}d0", "00".repeat(31));
@@ -636,6 +666,7 @@ mod tests {
             json!([{ "field": "value", "declared": word, "live": "unbound" }]).to_string()
         );
     }
+
     #[test]
     fn role_holders_say_whether_the_set_was_enumerated() {
         let whole = Live::RoleSet {
@@ -665,6 +696,7 @@ mod tests {
             json!([{ "note": "undeclared-holders-not-checked", "account": null }]).to_string()
         );
     }
+
     #[test]
     fn clone_safe_policy_and_timelock_reads_are_plain_values() {
         let clone = every_kind_resource(
@@ -729,6 +761,7 @@ mod tests {
             json!([{ "field": "proposers", "declared": A, "live": "absent" }]).to_string()
         );
     }
+
     #[test]
     fn a_resource_not_read_whole_and_not_drifted_has_the_status_partial() {
         let not_checked = json!([{ "note": "undeclared-holders-not-checked", "account": null }]);
@@ -755,6 +788,7 @@ mod tests {
             assert_eq!(resource["notes"].to_string(), not_checked.to_string());
         }
     }
+
     #[test]
     fn a_drifted_resource_not_read_whole_has_the_status_drift_and_keeps_its_note() {
         let not_checked = json!([{ "note": "undeclared-holders-not-checked", "account": null }]);
@@ -791,6 +825,7 @@ mod tests {
         );
         assert_eq!(timelock["notes"].to_string(), not_checked.to_string());
     }
+
     #[test]
     fn a_drifted_set_is_one_drift_entry_per_member_missing_ones_then_undeclared_ones() {
         let emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
@@ -843,6 +878,7 @@ mod tests {
         );
         assert_eq!(safe["notes"], json!([]));
     }
+
     #[test]
     fn every_declared_field_of_every_kind_is_echoed_as_the_file_wrote_it() {
         let emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
@@ -861,6 +897,7 @@ mod tests {
             assert_eq!(declared_json(&resource.kind), json["declared"]);
         }
     }
+
     #[test]
     fn unknown_fields_of_the_file_and_of_a_resource_are_carried_raw() {
         let mut emitted: Value = serde_json::from_str(EVERY_KIND).unwrap();
@@ -879,11 +916,13 @@ mod tests {
         );
         assert_eq!(entry["resources"][1]["unknownFields"], json!({}));
     }
+
     #[test]
     fn no_files_is_an_empty_array() {
         assert_eq!(document(&[]).to_string(), "[]");
     }
 }
+
 #[cfg(test)]
 mod generated_output_tests {
     use super::*;
@@ -891,6 +930,7 @@ mod generated_output_tests {
     use crate::declared_check::check;
     use crate::declared_check::generated_output_tests::matching;
     use crate::declared_source::DeclaredFile;
+
     /// rain.deploy's generator output over st0x.deploy's production state, byte for byte.
     const BASE: &str =
         include_str!("../testdata/st0x-deploy-base-8453-generated-expected-state.json");
@@ -901,7 +941,13 @@ mod generated_output_tests {
         include_str!("../testdata/salt-deploy-ethereum-1-generated-expected-state.json");
     const SALT_DOCUMENT: &str =
         include_str!("../testdata/salt-deploy-ethereum-1-declared-state-document.json");
-    fn file_the_chain_matches(generated: &str, repo: &str, path: &str, chain: Chain) -> CheckedFile {
+
+    fn file_the_chain_matches(
+        generated: &str,
+        repo: &str,
+        path: &str,
+        chain: Chain,
+    ) -> CheckedFile {
         let state = declared::parse(generated).unwrap();
         let resources = state
             .resources
@@ -925,6 +971,7 @@ mod generated_output_tests {
             resources,
         }
     }
+
     #[test]
     fn the_base_generated_file_the_chain_matches_is_written_as_the_document_the_page_test_renders()
     {
@@ -939,6 +986,7 @@ mod generated_output_tests {
             BASE_DOCUMENT
         );
     }
+
     #[test]
     fn the_salt_generated_file_the_chain_matches_is_written_as_the_document_the_page_test_renders()
     {
