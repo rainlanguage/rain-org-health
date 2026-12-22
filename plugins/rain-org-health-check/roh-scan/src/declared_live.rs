@@ -27,18 +27,22 @@ pub(crate) struct CheckedFile {
 
 type Call = (String, String);
 
-fn answering_chain_ids() -> Vec<(Chain, u64)> {
+fn asked_chain_ids() -> Vec<(Chain, Option<u64>)> {
     Chain::ALL
         .iter()
-        .filter_map(|chain| eth_chain_id(rpc_session(*chain)).map(|id| (*chain, id)))
+        .map(|chain| (*chain, eth_chain_id(rpc_session(*chain))))
         .collect()
 }
 
-fn chain_of(chain_ids: &[(Chain, u64)], chain_id: u64) -> Option<Chain> {
-    chain_ids
-        .iter()
-        .find(|(_, id)| *id == chain_id)
-        .map(|(chain, _)| *chain)
+fn chain_of(chain_ids: &[(Chain, Option<u64>)], chain_id: u64) -> Read<Chain> {
+    let answering = chain_ids.iter().find(|(_, id)| *id == Some(chain_id));
+    if let Some((chain, _)) = answering {
+        return Ok(*chain);
+    }
+    if chain_ids.iter().any(|(_, id)| id.is_none()) {
+        return Err(UnreadReason::RpcFailed);
+    }
+    Err(UnreadReason::NoChain)
 }
 
 fn call(to: &str, data: Option<String>) -> Option<Call> {
@@ -337,28 +341,27 @@ fn live_of(session: Session, kind: &ResourceKind) -> Live {
     }
 }
 
-fn check_resource(chain: Option<Chain>, kind: &ResourceKind) -> CheckedResource {
+fn check_resource(chain: Read<Chain>, kind: &ResourceKind) -> CheckedResource {
     let live = match chain {
-        Some(chain) => live_of(rpc_session(chain), kind),
-        None => unread(kind, UnreadReason::NoChain),
+        Ok(chain) => live_of(rpc_session(chain), kind),
+        Err(reason) => unread(kind, reason),
     };
     let checked = check(kind, &live);
     CheckedResource { live, checked }
 }
 
-fn check_file(chain_ids: &[(Chain, u64)], file: DeclaredFile) -> CheckedFile {
-    let chain = file
-        .state
-        .as_ref()
-        .ok()
-        .and_then(|state| chain_of(chain_ids, state.chain_id));
-    let resources = match &file.state {
-        Err(_) => Vec::new(),
-        Ok(state) => state
-            .resources
-            .iter()
-            .map(|resource| check_resource(chain, &resource.kind))
-            .collect(),
+fn check_file(chain_ids: &[(Chain, Option<u64>)], file: DeclaredFile) -> CheckedFile {
+    let (chain, resources) = match &file.state {
+        Err(_) => (None, Vec::new()),
+        Ok(state) => {
+            let chain = chain_of(chain_ids, state.chain_id);
+            let resources = state
+                .resources
+                .iter()
+                .map(|resource| check_resource(chain, &resource.kind))
+                .collect();
+            (chain.ok(), resources)
+        }
     };
     CheckedFile {
         file,
@@ -369,7 +372,7 @@ fn check_file(chain_ids: &[(Chain, u64)], file: DeclaredFile) -> CheckedFile {
 
 pub(crate) fn check_files(files: Vec<DeclaredFile>) -> Vec<CheckedFile> {
     let chain_ids = if files.iter().any(|file| file.state.is_ok()) {
-        answering_chain_ids()
+        asked_chain_ids()
     } else {
         Vec::new()
     };
