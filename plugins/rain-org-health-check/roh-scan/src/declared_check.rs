@@ -998,7 +998,9 @@ mod tests {
         let delay = timelock_live(Ok(0), Ok(&[true, true]), Ok(&[true]), Ok(&[true]));
         assert_eq!(
             check(&timelock(), &delay),
-            not_read_whole(ResourceStatus::Drift(vec![drift("minDelay", "172800", "0")]))
+            not_read_whole(ResourceStatus::Drift(vec![drift(
+                "minDelay", "172800", "0"
+            )]))
         );
         let proposers = timelock_live(Ok(172800), Ok(&[true, false]), Ok(&[true]), Ok(&[true]));
         assert_eq!(
@@ -1017,7 +1019,11 @@ mod tests {
         let cancellers = timelock_live(Ok(172800), Ok(&[true, true]), Ok(&[true]), Ok(&[false]));
         assert_eq!(
             check(&timelock(), &cancellers),
-            not_read_whole(ResourceStatus::Drift(vec![drift("cancellers", C, "absent")]))
+            not_read_whole(ResourceStatus::Drift(vec![drift(
+                "cancellers",
+                C,
+                "absent"
+            )]))
         );
     }
 
