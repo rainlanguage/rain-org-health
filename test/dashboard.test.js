@@ -15837,7 +15837,7 @@ Deno.test("hostile input: a declared label, kind, status, field name and value, 
 const DECL_BASE_DOCUMENT =
   "../plugins/rain-org-health-check/roh-scan/testdata/st0x-deploy-base-8453-declared-state-document.json";
 
-Deno.test("deployments: every line of the generated Base file is one key node and one value node, a code hash the reader does not know included", () => {
+Deno.test("deployments: every line of the generated Base file is one key node and one value node, each code hash a declared line and a live line and none an unknown field", () => {
   const declaredState = JSON.parse(
     Deno.readTextFileSync(new URL(DECL_BASE_DOCUMENT, import.meta.url)),
   );
@@ -15885,38 +15885,76 @@ Deno.test("deployments: every line of the generated Base file is one key node an
     }
   });
   const lines = collect(sec, "decl-line");
-  assert(lines.length === 159, "lines of the 28 rows, got " + lines.length);
+  assert(lines.length === 165, "lines of the 28 rows, got " + lines.length);
+  assertJson(
+    [...new Set(collect(sec, "decl-grouphead").map((h) => h.textContent))],
+    ["declared", "live", "notes"],
+    "the groups shown",
+  );
+  const groupsOf = (name) =>
+    rows.flatMap((row) => {
+      const under = [];
+      let title = null;
+      for (const c of row.children[1].children) {
+        if (c.className === "decl-grouphead") title = c.textContent;
+        else if (c.children[0].textContent === name) under.push(title);
+      }
+      return under;
+    });
   const valuesUnder = (name) =>
     lines.filter((l) => l.children[0].textContent === name).map((l) =>
       l.children[1].children.map((n) => [n.tagName, n.className, n.textContent])
     );
   const hash = (text) => [["span", "own-addr", text]];
+  const declaredThenLive = (...hashes) => hashes.flatMap((h) => [hash(h), hash(h)]);
   const beaconHash =
     "0x8e95867e52db417944afd90f3b6c3c980962831e8a944e7f6958ba8f8cc10630";
   assertJson(
+    groupsOf("fallbackHandlerCodehash"),
+    ["declared", "live"],
+    "the fallback handler code hash groups",
+  );
+  assertJson(
     valuesUnder("fallbackHandlerCodehash"),
-    [hash(
+    declaredThenLive(
       "0x7c6007a5d711cea8dfd5d91f5940ec29c7f200fe511eb1fc1397b367af3c42f9",
-    )],
-    "the fallback handler code hash line",
+    ),
+    "the fallback handler code hash lines",
+  );
+  assertJson(
+    groupsOf("codehash"),
+    ["declared", "live"],
+    "the timelock code hash groups",
   );
   assertJson(
     valuesUnder("codehash"),
-    [hash(
+    declaredThenLive(
       "0xb6234401d5b271d66957815831adcde1e66f80a4c7a9d01881c7eecb70e96993",
-    )],
-    "the timelock code hash line",
+    ),
+    "the timelock code hash lines",
+  );
+  assertJson(
+    groupsOf("beaconCodehash"),
+    [
+      "declared",
+      "live",
+      "declared",
+      "live",
+      "declared",
+      "live",
+      "declared",
+      "live",
+    ],
+    "the beacon code hash groups",
   );
   assertJson(
     valuesUnder("beaconCodehash"),
-    [
-      hash(beaconHash),
-      hash(beaconHash),
-      hash(beaconHash),
-      hash(
-        "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
-      ),
-    ],
+    declaredThenLive(
+      beaconHash,
+      beaconHash,
+      beaconHash,
+      "0x448cd06335de9e79ecdc51aa7c6647926860a1976f407de6f79f363b85ccaf2b",
+    ),
     "the beacon code hash lines",
   );
   assertJson(
@@ -15926,5 +15964,45 @@ Deno.test("deployments: every line of the generated Base file is one key node an
     ],
     [13, 15],
     "ok and partial rows",
+  );
+});
+
+const DECL_SALT_DOCUMENT =
+  "../plugins/rain-org-health-check/roh-scan/testdata/salt-deploy-ethereum-1-declared-state-document.json";
+
+Deno.test("deployments: the code resource of the generated salt file is an ok row with its declared target and code hash and its live code hash", () => {
+  const declaredState = JSON.parse(
+    Deno.readTextFileSync(new URL(DECL_SALT_DOCUMENT, import.meta.url)),
+  );
+  const rows = collect(declaredSection({ declaredState }), "own-row");
+  assert(rows.length === 19, "one row per resource, got " + rows.length);
+  const codeRows = rows.filter((row) =>
+    row.children[0].children[1].textContent === "code"
+  );
+  assert(codeRows.length === 1, "one code row, got " + codeRows.length);
+  const [row] = codeRows;
+  const [rc, detail, pill] = row.children;
+  assert(row.className === "own-row decl-row-ok", row.className);
+  assertJson(
+    declaredShown(rc),
+    ["authoriser-clone.code", "code"],
+    "label then kind",
+  );
+  assert(
+    pill.className === "own-status decl-status-ok" && pill.textContent === "ok",
+    pill.className + " " + pill.textContent,
+  );
+  const codehash =
+    "0x27a1d2ba57971448796408b5c292bdecff7b30ec23e3a65835127a2b745f893e";
+  assertJson(
+    declaredGroups(detail),
+    {
+      declared: [
+        ["target", ["0x26E49563Ef2B3156bE7880984F21c72e0282A693"]],
+        ["codehash", [codehash]],
+      ],
+      live: [["codehash", [codehash]]],
+    },
+    "code row",
   );
 });
