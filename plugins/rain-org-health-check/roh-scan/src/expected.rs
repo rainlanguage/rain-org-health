@@ -2666,7 +2666,8 @@ mod tests {
             declared_addresses("<html>", "base"),
             Err(ExpectedError::NotJson)
         ));
-        let other_version = json!({ "version": SCHEMA_VERSION + 1, "chains": { "8453": { "network": "base" } } });
+        let other_version =
+            json!({ "version": SCHEMA_VERSION + 1, "chains": { "8453": { "network": "base" } } });
         assert!(matches!(
             declared_addresses(&other_version.to_string(), "base"),
             Err(ExpectedError::UnsupportedVersion(_))
