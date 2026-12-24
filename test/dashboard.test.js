@@ -8873,6 +8873,15 @@ const RBAC_URL = "https://q.example/subgraphs/st0x-rbac-mainnet/prod/gn";
 // The indexed block's time; `now` defaults to 12s later — a current index.
 const RBAC_TS = 1791883787;
 
+// The scan's `declared` table: `list` on every chain `networks` names.
+const declaredOn = (networks, list) =>
+  Object.fromEntries(
+    (Array.isArray(networks) ? networks : [])
+      .filter((n) => n && typeof n === "object" && typeof n.chain === "string")
+      .map((n) => [n.chain, list]),
+  );
+const RBAC_DECLARED = [RBAC_TL, RBAC_AUTH];
+
 function rbacData(networks, extra = {}) {
   return {
     ...grantsData(),
@@ -8882,6 +8891,7 @@ function rbacData(networks, extra = {}) {
       tag: "prod",
       subgraph: "st0x-rbac",
       networks,
+      declared: declaredOn(networks, RBAC_DECLARED),
       roleNames: {
         [ROLE_IDS.DEPOSIT]: "DEPOSIT",
         [ROLE_IDS.DEPOSIT_ADMIN]: "DEPOSIT_ADMIN",
@@ -11671,6 +11681,7 @@ const regDoc = (networks, extra = {}) => ({
   tag: "prod",
   subgraph: "rain-deploy-registry",
   networks,
+  declared: declaredOn(networks, [REG_ROOT]),
   ...extra,
 });
 const regRbacNet = (net) =>
