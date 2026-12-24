@@ -2321,7 +2321,7 @@ mod tests {
 
     /// Discovery that finds exactly the pinned set.
     fn build_pinned(chains: &[PrivilegedChain], read: ReadVaults) -> serde_json::Value {
-        let discover = |network: &str| {
+        let discover = |network: &str, _: &[String]| {
             Ok(Discovered {
                 vaults: chains
                     .iter()
@@ -2341,58 +2341,121 @@ mod tests {
         })
     }
 
+    fn listed(chain: &serde_json::Value) -> Vec<&str> {
+        chain["vaults"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|row| row["vault"].as_str().unwrap())
+            .collect()
+    }
+
+    fn asked_of(network: &str, vaults: [&str; 2]) -> (String, Vec<String>) {
+        (network.to_string(), vaults.map(String::from).to_vec())
+    }
+
     #[test]
-    fn a_vault_on_chain_but_not_pinned_is_read_and_marked() {
+    fn rows_are_exactly_the_chains_pinned_vaults_in_order() {
+        let mut chains = privileged_chains();
+        chains[0].receipt_vaults = vec!["0xbbb".into(), "0xaaa".into()];
         let asked = std::cell::RefCell::new(Vec::new());
         let read = |network: &str, vs: &[String]| {
             asked.borrow_mut().push((network.to_string(), vs.to_vec()));
             vs.iter().map(|_| owned(BASE_SAFE, true)).collect()
         };
-        let discover = |network: &str| match network {
+        let discover = |network: &str, _: &[String]| match network {
             "base" => found(&["0xaaa", "0xbbb", "0xeee"]),
             _ => found(&["0xccc", "0xddd"]),
         };
-        let out = build_vault_owners(Ok(&privileged_chains()), &discover, &read);
+        let out = build_vault_owners(Ok(&chains), &discover, &read);
         assert_eq!(
-            asked.into_inner()[0].1,
-            ["0xaaa", "0xbbb", "0xeee"].map(String::from)
+            asked.into_inner(),
+            [
+                asked_of("base", ["0xbbb", "0xaaa"]),
+                asked_of("ethereum", ["0xccc", "0xddd"]),
+            ]
         );
         let base = &out["chains"][0];
-        assert_eq!(base["vaults"][2]["vault"], "0xeee");
-        assert_eq!(base["vaults"][2]["pinned"], false);
-        assert_eq!(base["vaults"][2]["onChain"], true);
-        assert_eq!(base["vaults"][2]["label"], "safe");
-        assert_eq!(base["vaults"][2]["certificationExpired"], true);
-        assert_eq!(base["vaults"][0]["pinned"], true);
+        assert_eq!(listed(base), ["0xbbb", "0xaaa"]);
+        assert_eq!(listed(&out["chains"][1]), ["0xccc", "0xddd"]);
         assert_eq!(base["vaults"][0]["onChain"], true);
-        assert_eq!(base["counts"]["notPinned"], 1);
+        assert_eq!(base["vaults"][0]["label"], "safe");
+        assert_eq!(base["vaults"][0]["certificationExpired"], true);
         assert_eq!(base["counts"]["notOnChain"], 0);
-        assert_eq!(base["discoveredCount"], 3);
-        assert_eq!(base["discoveredAtBlock"], 42);
-        assert_eq!(out["chains"][1]["counts"]["notPinned"], 0);
     }
 
     #[test]
-    fn a_pinned_vault_not_found_on_chain_is_marked() {
+    fn discovery_is_asked_about_each_chains_pinned_vaults() {
+        let asked = std::cell::RefCell::new(Vec::new());
         let read = |_: &str, vs: &[String]| vec![owned(BASE_TIMELOCK, false); vs.len()];
-        let discover = |network: &str| match network {
+        let discover = |network: &str, vs: &[String]| {
+            asked.borrow_mut().push((network.to_string(), vs.to_vec()));
+            found(&[])
+        };
+        build_vault_owners(Ok(&privileged_chains()), &discover, &read);
+        assert_eq!(
+            asked.into_inner(),
+            [
+                asked_of("base", ["0xaaa", "0xbbb"]),
+                asked_of("ethereum", ["0xccc", "0xddd"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_pinned_vault_the_index_does_not_hold_is_marked_not_on_chain() {
+        let read = |_: &str, vs: &[String]| vec![owned(BASE_TIMELOCK, false); vs.len()];
+        let discover = |network: &str, _: &[String]| match network {
             "base" => found(&["0xaaa"]),
             _ => found(&["0xccc", "0xddd"]),
         };
         let out = build_vault_owners(Ok(&privileged_chains()), &discover, &read);
         let base = &out["chains"][0];
-        assert_eq!(base["vaults"].as_array().map(Vec::len), Some(2));
-        assert_eq!(base["vaults"][1]["vault"], "0xbbb");
-        assert_eq!(base["vaults"][1]["pinned"], true);
+        assert_eq!(listed(base), ["0xaaa", "0xbbb"]);
+        assert_eq!(base["vaults"][0]["onChain"], true);
         assert_eq!(base["vaults"][1]["onChain"], false);
         assert_eq!(base["counts"]["notOnChain"], 1);
-        assert_eq!(base["counts"]["notPinned"], 0);
+        assert_eq!(base["discoveredCount"], 1);
+        assert_eq!(base["discoveredAtBlock"], 42);
+        assert_eq!(out["chains"][1]["counts"]["notOnChain"], 0);
+    }
+
+    #[test]
+    fn a_pinned_vault_is_matched_to_the_index_whatever_its_case() {
+        let mut chains = privileged_chains();
+        chains[0].receipt_vaults = vec!["0xAbC".into(), "0xDEF".into()];
+        let read = |_: &str, vs: &[String]| vec![owned(BASE_TIMELOCK, false); vs.len()];
+        let discover = |network: &str, _: &[String]| match network {
+            "base" => found(&["0xabc"]),
+            _ => found(&["0xccc", "0xddd"]),
+        };
+        let out = build_vault_owners(Ok(&chains), &discover, &read);
+        let base = &out["chains"][0];
+        assert_eq!(base["vaults"][0]["onChain"], true);
+        assert_eq!(base["vaults"][1]["onChain"], false);
+        assert_eq!(base["counts"]["notOnChain"], 1);
+    }
+
+    #[test]
+    fn no_row_says_pinned_and_no_count_says_not_pinned() {
+        let read = |_: &str, vs: &[String]| vec![owned(BASE_TIMELOCK, false); vs.len()];
+        let out = build_pinned(&privileged_chains(), &read);
+        let chains = out["chains"].as_array().unwrap();
+        assert_eq!(chains.len(), 2);
+        for chain in chains {
+            assert!(chain["counts"].get("notPinned").is_none(), "{chain}");
+            let rows = chain["vaults"].as_array().unwrap();
+            assert_eq!(rows.len(), 2);
+            for row in rows {
+                assert!(row.get("pinned").is_none(), "{row}");
+            }
+        }
     }
 
     #[test]
     fn a_failed_discovery_is_an_error_and_on_chain_is_unknown() {
         let read = |_: &str, vs: &[String]| vec![owned(BASE_TIMELOCK, false); vs.len()];
-        let discover = |network: &str| match network {
+        let discover = |network: &str, _: &[String]| match network {
             "base" => Err(DiscoveryError::Unreachable),
             _ => found(&["0xccc", "0xddd"]),
         };
@@ -2514,7 +2577,7 @@ mod tests {
     #[test]
     fn an_unreadable_source_is_an_error_document() {
         let read = |_: &str, vs: &[String]| vec![VaultRead::default(); vs.len()];
-        let out = build_vault_owners(Err(&PrivilegedError::Empty), &|_| unreachable!(), &read);
+        let out = build_vault_owners(Err(&PrivilegedError::Empty), &|_, _| unreachable!(), &read);
         assert_eq!(out["error"], PrivilegedError::Empty.to_string());
         assert_eq!(out["chains"], serde_json::json!([]));
     }
