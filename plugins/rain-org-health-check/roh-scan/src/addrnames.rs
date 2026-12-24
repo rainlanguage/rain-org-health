@@ -295,10 +295,8 @@ pub fn declared(
 ) -> Option<Value> {
     let mut out = Map::new();
     for c in chains {
-        let mut set: std::collections::BTreeSet<String> = stated(c)?
-            .into_iter()
-            .map(|a| a.to_lowercase())
-            .collect();
+        let mut set: std::collections::BTreeSet<String> =
+            stated(c)?.into_iter().map(|a| a.to_lowercase()).collect();
         if let Some(table) = map.get(c).and_then(Value::as_object) {
             set.extend(table.keys().map(|a| a.to_lowercase()));
         }
