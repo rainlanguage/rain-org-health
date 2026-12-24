@@ -1546,7 +1546,7 @@ function renderDeployments(document, $, data, io) {
   const rbacRead = async (url, names, declared) => {
     const out = await rbacMeta(url);
     if (typeof out.indexedBlock !== "number") return out;
-    if (declared === null) return { ...out, state: "error", detail: `${UNDECLARED}, so nothing is read from its index` };
+    if (declared === null) return { ...out, state: "undeclared" };
     const block = out.indexedBlock;
     const own = idList(declared);
     try {
@@ -1946,6 +1946,10 @@ function renderDeployments(document, $, data, io) {
           `No readable answer — the endpoint is down, or nothing is published at ${published} ` +
           `(Ormi answers that without CORS headers, so a browser cannot tell the two apart). ` +
           `No history is shown, which is not the same as no changes.`;
+        break;
+      case "undeclared":
+        cls = "drift";
+        msg = `Not read — ${UNDECLARED}. The index is at ${atText}. No history is shown, which is not the same as no changes.`;
         break;
       case "error":
         cls = "drift";
