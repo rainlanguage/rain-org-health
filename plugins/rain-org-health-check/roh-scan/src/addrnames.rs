@@ -732,4 +732,45 @@ mod tests {
         assert!(names(&map, "ethereum", B).is_empty());
         assert_eq!(names(&map, "base", C), vec![".receiptVaults"]);
     }
+
+    fn hex20(byte: &str) -> String {
+        format!("0x{}", byte.repeat(20))
+    }
+
+    #[test]
+    fn declared_is_each_chains_named_and_stated_addresses_lowercased_ascending_once() {
+        let (named_upper, named) = (hex20("BB"), hex20("aa"));
+        let eth_named = hex20("cc");
+        let map = serde_json::json!({
+            "base": { named_upper: [], named: [] },
+            "ethereum": { eth_named: [] },
+        });
+        let stated = |chain: &str| {
+            Some(match chain {
+                "base" => vec![hex20("AA"), hex20("11"), hex20("bb"), hex20("11")],
+                "hyperevm" => vec![hex20("DD")],
+                _ => Vec::new(),
+            })
+        };
+        assert_eq!(
+            declared(&map, &chains(), &stated),
+            Some(serde_json::json!({
+                "base": [hex20("11"), hex20("aa"), hex20("bb")],
+                "ethereum": [hex20("cc")],
+                "hyperevm": [hex20("dd")],
+            }))
+        );
+    }
+
+    #[test]
+    fn declared_is_none_as_soon_as_one_chain_cannot_be_stated() {
+        let map = serde_json::json!({ "base": { hex20("aa"): [] } });
+        let asked = std::cell::RefCell::new(Vec::new());
+        let stated = |chain: &str| {
+            asked.borrow_mut().push(chain.to_string());
+            (chain != "ethereum").then(Vec::new)
+        };
+        assert_eq!(declared(&map, &chains(), &stated), None);
+        assert_eq!(asked.into_inner(), ["base", "ethereum"]);
+    }
 }

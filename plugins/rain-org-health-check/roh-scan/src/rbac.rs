@@ -935,4 +935,17 @@ forge-std = "1.9.7"
             );
         }
     }
+
+    #[test]
+    fn registry_doc_carries_the_declared_addresses_only_when_the_rbac_doc_has_them() {
+        let fetch = |_: &str, _: &str, _: &str| String::new();
+        let declared = json!({
+            "base": ["0x48ba1371a78e6cc54157c63721756ab444510db3"],
+            "ethereum": [],
+        });
+        let with = build_registry(&json!({ "declared": declared.clone() }), fetch);
+        assert_eq!(with["declared"], declared);
+        let without = build_registry(&json!({ "addressNames": {} }), fetch);
+        assert!(without.get("declared").is_none(), "{without}");
+    }
 }
