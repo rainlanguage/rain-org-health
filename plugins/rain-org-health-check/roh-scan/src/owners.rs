@@ -658,13 +658,13 @@ impl VaultOwner {
     }
 }
 
-/// Asks for one chain's receipt vaults as the chain itself records them.
-pub type DiscoverVaults<'a> = &'a dyn Fn(&str) -> Result<Discovered, DiscoveryError>;
+/// Asks which of one chain's pinned receipt vaults the chain itself records.
+pub type DiscoverVaults<'a> = &'a dyn Fn(&str, &[String]) -> Result<Discovered, DiscoveryError>;
 
 /// `owner()` and `isCertificationExpired()` of every receipt vault on each
 /// chain st0x.deploy publishes in `privileged-addresses.json`: the vaults it
-/// pins plus every one discovered on-chain, labelled against that chain's Safe
-/// and timelock, with each vault marked pinned or not and found on-chain or not.
+/// pins, labelled against that chain's Safe and timelock, with each vault
+/// marked found on-chain or not.
 ///
 /// Always a document: an unreadable source is `error` with no chains, a chain
 /// listing no vaults carries its own `error`, and a failed discovery carries
@@ -690,18 +690,10 @@ pub fn build_vault_owners(
         let (mut safe, mut timelock, mut other, mut unknown, mut unpinned) =
             (0usize, 0usize, 0usize, 0usize, 0usize);
         let (mut expired, mut cert_unknown) = (0usize, 0usize);
-        let (mut not_pinned, mut not_on_chain) = (0usize, 0usize);
-        let discovered = discover(&chain.network);
-        let mut vaults = chain.receipt_vaults.clone();
-        if let Ok(d) = &discovered {
-            vaults.extend(
-                d.vaults
-                    .iter()
-                    .filter(|v| !chain.receipt_vaults.contains(v))
-                    .cloned(),
-            );
-        }
-        let answers = read(&chain.network, &vaults);
+        let mut not_on_chain = 0usize;
+        let vaults = &chain.receipt_vaults;
+        let discovered = discover(&chain.network, vaults);
+        let answers = read(&chain.network, vaults);
         let mut vault_rows: Vec<serde_json::Value> = Vec::new();
         for (i, vault) in vaults.iter().enumerate() {
             // A short answer leaves the tail unread rather than shifting slots.
@@ -725,11 +717,10 @@ pub fn build_vault_owners(
                 Some(false) => {}
                 None => cert_unknown += 1,
             }
-            let pinned = i < chain.receipt_vaults.len();
-            let on_chain = discovered.as_ref().ok().map(|d| d.vaults.contains(vault));
-            if !pinned {
-                not_pinned += 1;
-            }
+            let on_chain = discovered
+                .as_ref()
+                .ok()
+                .map(|d| d.vaults.iter().any(|v| v.eq_ignore_ascii_case(vault)));
             if on_chain == Some(false) {
                 not_on_chain += 1;
             }
@@ -738,7 +729,6 @@ pub fn build_vault_owners(
                 "owner": answer.owner,
                 "label": label.token(),
                 "certificationExpired": answer.certification_expired,
-                "pinned": pinned,
                 "onChain": on_chain,
             }));
         }
@@ -756,7 +746,6 @@ pub fn build_vault_owners(
                 "unpinned": unpinned,
                 "certificationExpired": expired,
                 "certificationUnknown": cert_unknown,
-                "notPinned": not_pinned,
                 "notOnChain": not_on_chain,
             },
         });

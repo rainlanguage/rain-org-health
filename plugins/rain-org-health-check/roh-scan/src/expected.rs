@@ -289,6 +289,30 @@ impl ChainFields<'_> {
     }
 }
 
+/// Every non-zero address stated anywhere in `network`'s chain entry,
+/// lowercased and ascending.
+pub fn declared_addresses(body: &str, network: &str) -> Result<Vec<String>, ExpectedError> {
+    fn walk(v: &serde_json::Value, out: &mut std::collections::BTreeSet<String>) {
+        match v {
+            serde_json::Value::String(s) if is_address(s) && !is_zero(s) => {
+                out.insert(s.to_lowercase());
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            serde_json::Value::Object(o) => o.values().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    let chains = chain_entries(body, "chains")?;
+    let mut out = std::collections::BTreeSet::new();
+    for c in chains
+        .values()
+        .filter(|c| c["network"].as_str() == Some(network))
+    {
+        walk(c, &mut out);
+    }
+    Ok(out.into_iter().collect())
+}
+
 /// Parse the file. Base first, then by chain id.
 ///
 /// Every expected value must be a non-zero address: a zero expectation would

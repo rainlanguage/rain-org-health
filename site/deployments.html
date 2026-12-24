@@ -188,7 +188,6 @@
      move by. Amber, like every other rollout state on this site — red here
      would report a chain the rollout has not reached as a fault. */
   .own-status-unpinned { color: var(--debt); border-color: var(--debt-border); background: var(--debt-bg); }
-  .own-status-notpinned { color: var(--debt); border-color: var(--debt-border); background: var(--debt-bg); }
   .own-status-notonchain { color: var(--crit); border-color: var(--crit); }
   .own-row.own-other { background: var(--debt-bg); }
   .own-status-unknown, .own-cert-unknown { color: var(--crit); border-color: var(--crit); font-style: italic; }
@@ -868,7 +867,6 @@ function renderDeployments(document, $, data, io) {
     const notTimelock = known.filter((x) => x.label !== "timelock" && x.label !== "unknown");
     const expired = known.filter((x) => x.certificationExpired === true);
     const certUnread = known.filter((x) => typeof x.certificationExpired !== "boolean");
-    const notPinned = known.filter((x) => x.pinned === false);
     const notOnChain = known.filter((x) => x.onChain === false);
     const errors = [];
     if (typeof c.error === "string" && c.error) errors.push(c.error);
@@ -895,10 +893,7 @@ function renderDeployments(document, $, data, io) {
     if (expired.length > 0) {
       warnings.push(`${expired.length} with expired certification`);
     }
-    if (notPinned.length > 0) {
-      warnings.push(`${notPinned.length} on-chain but not pinned in privileged-addresses.json`);
-    }
-    return { rowsIn, known, n, notPinned, notOnChain, errors, warnings };
+    return { rowsIn, known, n, notOnChain, errors, warnings };
   };
 
   const renderVaultOwners = (v) => {
@@ -916,9 +911,8 @@ function renderDeployments(document, $, data, io) {
     const sub = el("div", "own-sub");
     sub.append(
       `Every receipt vault in st0x.deploy's ${typeof v.source === "string" ? v.source : "privileged-addresses.json"}, ` +
-        `plus every one its vault deployer's Deployment events record on-chain (via st0x.deploy's subgraph), ` +
         `read live per chain: owner() against THAT chain's timelock, and isCertificationExpired(). ` +
-        `"not pinned" is on-chain but missing from the file; "not on-chain" is in the file but was never deployed by the deployer. ` +
+        `"not on-chain" is in the file but st0x.deploy's subgraph holds no deployment of it. ` +
         `"safe" is the chain's token-owner Safe; "other" is an owner that is neither pin; ` +
         `"unpinned" means the chain has no timelock pinned to compare against; ` +
         `"unknown" means the read failed, never that the vault has not moved.`,
@@ -947,7 +941,7 @@ function renderDeployments(document, $, data, io) {
           null,
           `${net} — ${r.n("timelock")} timelock, ${r.n("safe")} safe, ${r.n("other")} other, ` +
             `${r.n("unpinned")} unpinned, ${r.n("unknown")} unknown of ${r.rowsIn.length}` +
-            ` — ${r.notPinned.length} not pinned, ${r.notOnChain.length} not on-chain`,
+            ` — ${r.notOnChain.length} not on-chain`,
         ),
       );
       // The chain's own pins, so an `other` owner can be told from this chain
@@ -981,14 +975,12 @@ function renderDeployments(document, $, data, io) {
           ? ["current", "cert current"]
           : ["unknown", "cert unknown"];
         pills.append(el("span", `own-status own-cert-${cert[0]}`, cert[1]));
-        if (x.pinned === false) pills.append(el("span", "own-status own-status-notpinned", "not pinned"));
         if (x.onChain === false) pills.append(el("span", "own-status own-status-notonchain", "not on-chain"));
         rr.append(pills);
         return rr;
       };
       const clean = (x) =>
-        x.label === "timelock" && x.certificationExpired === false &&
-        x.pinned !== false && x.onChain !== false;
+        x.label === "timelock" && x.certificationExpired === false && x.onChain !== false;
       const flagged = r.known.filter((x) => !clean(x));
       if (flagged.length > 0) {
         const tbl = el("div", "own-table");
@@ -1440,6 +1432,40 @@ function renderDeployments(document, $, data, io) {
     }
     throw new Error(`${entity}: more than ${RBAC_PAGE * RBAC_MAX_PAGES} rows; not shown short`);
   };
+  // The addresses the deploy repo declares for a chain, as the scan lists
+  // them, or null where it lists none. The deployers, factories and
+  // registries behind the indexes are open to any caller, so a read of the
+  // deploy repo's own state asks for these by address and nothing else. Each
+  // goes into a query, so only a 20-byte hex address passes.
+  const ADDRESS = /^0x[0-9a-fA-F]{40}$/;
+  const declaredFor = (table, chain) => {
+    if (!table || typeof table !== "object" || typeof chain !== "string") return null;
+    const list = Object.prototype.hasOwnProperty.call(table, chain) ? table[chain] : null;
+    if (!Array.isArray(list)) return null;
+    const out = [...new Set(list.filter((a) => typeof a === "string" && ADDRESS.test(a)).map((a) => a.toLowerCase()))];
+    return out.length > 0 ? out : null;
+  };
+  const idList = (ids) => `[${ids.map((a) => `"${a}"`).join(", ")}]`;
+  const UNDECLARED = "the scan lists no declared addresses for this network";
+  // Contracts an index holds that the deploy repo does not declare. Anyone
+  // can add to this list, so it is read one page at a time, on request, and
+  // nothing else on the page waits on it or counts it. Never throws.
+  const UNDECLARED_PAGE = 100;
+  const undeclaredRead = async (url, block, declared, after) => {
+    const a = await rbacAsk(
+      url,
+      `{ page: contracts(first: ${UNDECLARED_PAGE}, orderBy: id, orderDirection: asc, block: {number: ${block}}, ` +
+        `where: {id_gt: "${after}", id_not_in: ${idList(declared)}}) { id kind owner firstIndexedBlock } }`,
+    );
+    if (a.missing) return { error: "the subgraph vanished mid-read" };
+    if (a.unreachable) return { error: "no readable answer" };
+    if (a.error) return { error: a.error };
+    const page = a.data.page;
+    if (!Array.isArray(page) || page.some((r) => !r || typeof r !== "object" || typeof r.id !== "string" || !ADDRESS.test(r.id))) {
+      return { error: "the response carried no contract rows" };
+    }
+    return { rows: page, more: page.length === UNDECLARED_PAGE };
+  };
   // graph-node BigInt / Int arrive as strings or numbers.
   const rbacNum = (v) => {
     const x = typeof v === "string" && v !== "" ? Number(v) : v;
@@ -1515,19 +1541,28 @@ function renderDeployments(document, $, data, io) {
     return out;
   };
   // Read one network's index: its position, then every role, current holder
-  // and grant/revoke at that position. Never throws; every failure is a state.
-  const rbacRead = async (url, names) => {
+  // and grant/revoke on a declared contract at that position. Never throws;
+  // every failure is a state.
+  const rbacRead = async (url, names, declared) => {
     const out = await rbacMeta(url);
     if (typeof out.indexedBlock !== "number") return out;
+    if (declared === null) return { ...out, state: "error", detail: `${UNDECLARED}, so nothing is read from its index` };
     const block = out.indexedBlock;
+    const own = idList(declared);
     try {
       const [roles, holders, grants] = await Promise.all([
-        rbacReadAll(url, "roles", "", "role admin contract { id kind firstIndexedBlock }", block),
-        rbacReadAll(url, "roleHolders", ", held: true", "account grantedAtBlock grantedAtTimestamp role { id }", block),
+        rbacReadAll(url, "roles", `, contract_in: ${own}`, "role admin contract { id kind firstIndexedBlock }", block),
+        rbacReadAll(
+          url,
+          "roleHolders",
+          `, held: true, role_: {contract_in: ${own}}`,
+          "account grantedAtBlock grantedAtTimestamp role { id }",
+          block,
+        ),
         rbacReadAll(
           url,
           "roleGrants",
-          "",
+          `, role_: {contract_in: ${own}}`,
           "account granted sender blockNumber blockTimestamp transactionHash logIndex role { id }",
           block,
         ),
@@ -1539,7 +1574,7 @@ function renderDeployments(document, $, data, io) {
       out.state = "error";
       out.detail = e instanceof Error ? e.message : String(e);
     }
-    out.timelock = await tlRead(url, block, out.contracts, names);
+    out.timelock = await tlRead(url, block, out.contracts, names, own);
     return out;
   };
   // One network's index position and state. Never throws: a failure is a
@@ -1643,8 +1678,9 @@ function renderDeployments(document, $, data, io) {
   // not an error and not "no operations". Never throws.
   //
   // `contracts` is the role read's grouping (absent when it failed), used with
-  // `Contract.owner` to say which call targets the timelock governs.
-  const tlRead = async (url, block, contracts, names) => {
+  // `Contract.owner` to say which call targets the timelock governs. `own` is
+  // the declared addresses as a list literal.
+  const tlRead = async (url, block, contracts, names, own) => {
     const probe = await rbacAsk(url, '{ t: __type(name: "TimelockOperation") { name } }');
     if (probe.missing) return { state: "error", detail: "the subgraph vanished mid-read" };
     if (probe.unreachable) return { state: "error", detail: "no readable answer to the schema probe" };
@@ -1656,7 +1692,7 @@ function renderDeployments(document, $, data, io) {
     let all, ops, calls;
     try {
       [all, ops, calls] = await Promise.all([
-        rbacReadAll(url, "contracts", "", "kind owner", block),
+        rbacReadAll(url, "contracts", `, id_in: ${own}`, "kind owner", block),
         rbacReadAll(
           url,
           "timelockOperations",
@@ -2566,7 +2602,8 @@ function renderDeployments(document, $, data, io) {
     sub.append(link("", `${r.org}/${r.repo}`, `https://github.com/${r.org}/${r.repo}/tree/main/subgraph`));
     sub.append(
       `'s RBAC subgraph as this page loads, one index per network at its "${r.tag}" tag. Roles are named where ` +
-        `the deploy repo spells out the hash's preimage, and shown as the raw id otherwise.`,
+        `the deploy repo spells out the hash's preimage, and shown as the raw id otherwise. Only contracts the deploy ` +
+        `repo declares are read; what else an index holds is listed under Historical.`,
     );
     sink.append(sub);
     const heldSub = el("div", "own-sub");
@@ -2663,6 +2700,66 @@ function renderDeployments(document, $, data, io) {
       net.check = idealCheck(net, ideal);
       rbacBody(net.slot, net.res, net.chain, net.endpoint, net.published, net.pins, net.check);
     };
+    panels.historical.append(el("h2", null, "Indexed but not declared — per network"));
+    const strayNote = el("div", "own-sub");
+    strayNote.append(
+      "Every contract an index holds that the deploy repo does not declare. The deployers and clone factories behind the " +
+        "indexes are open to any caller, so anyone can add to this list; nothing else on this page reads it. " +
+        `Read ${UNDECLARED_PAGE} at a time.`,
+    );
+    panels.historical.append(strayNote);
+    // One network's list: its first page once the index position is known,
+    // then a page per press. Returns a promise for the page being read.
+    const undeclaredShow = (net) => {
+      const say = (text) => net.undeclaredSlot.replaceChildren(el("div", "rbac-empty", text));
+      if (net.res.state === "loading") return say("Reading the index…");
+      if (net.declared === null) return say(`Nothing is listed — ${UNDECLARED}, so nothing can be called undeclared.`);
+      if (typeof net.res.indexedBlock !== "number") return say("Nothing is listed — the index could not be read.");
+      const block = net.res.indexedBlock;
+      const status = el("div", "own-groupnote");
+      const table = el("div", "own-table");
+      const next = el("button", "subnav-btn", `Next ${UNDECLARED_PAGE}`);
+      next.type = "button";
+      next.hidden = true;
+      let after = "0x";
+      let shown = 0;
+      const row = (c) => {
+        const rr = el("div", "own-row");
+        const id = el("div", "own-role");
+        id.append(addrNode("own-addr", c.id, net.chain));
+        const ac = el("div", "own-ac");
+        if (typeof c.owner === "string" && ADDRESS.test(c.owner)) ac.append("owner ", addrNode("own-addr", c.owner, net.chain));
+        else ac.append(el("span", "own-addr own-missing", "no owner indexed"));
+        const pills = el("div", "own-prov");
+        pills.append(el("span", "own-status", typeof c.kind === "string" ? kindLabel(c.kind) : "unknown kind"));
+        const at = rbacNum(c.firstIndexedBlock);
+        if (at !== null) pills.append(el("span", "own-note", `indexed from block ${at}`));
+        rr.append(id, ac, pills);
+        return rr;
+      };
+      const load = async () => {
+        next.disabled = true;
+        status.textContent = "Reading…";
+        const res = await undeclaredRead(net.endpoint, block, net.declared, after);
+        next.disabled = false;
+        if (res.error) {
+          status.textContent = `Not read — ${res.error}. ${shown} shown so far, which is not the whole list.`;
+          next.hidden = false;
+          return;
+        }
+        for (const c of res.rows) table.append(row(c));
+        shown += res.rows.length;
+        if (res.rows.length > 0) after = res.rows[res.rows.length - 1].id;
+        next.hidden = !res.more;
+        status.textContent =
+          shown === 0
+            ? `None at block ${block}: every contract this index holds is declared.`
+            : `${shown} shown at block ${block}${res.more ? ", and there are more" : ", which is all of them"}.`;
+      };
+      next.addEventListener("click", load);
+      net.undeclaredSlot.replaceChildren(status, table, next);
+      return load();
+    };
     const reads = [];
     for (const n of nets) {
       if (!n || typeof n !== "object") continue;
@@ -2673,24 +2770,30 @@ function renderDeployments(document, $, data, io) {
         title,
         chain,
         pins: pinsFor(chain),
+        declared: declaredFor(r.declared, chain),
         slot: el("div", "rbac-net"),
+        undeclaredSlot: el("div", "rbac-net"),
         endpoint: typeof n.endpoint === "string" && n.endpoint.startsWith("https://") ? n.endpoint : null,
         published: `${r.subgraph}-${n.network}/${r.tag}`,
         res: { state: "loading" },
       };
       sink.append(net.slot);
+      panels.historical.append(el("h3", "tok-h3", title), net.undeclaredSlot);
       heldNets.push(net);
       if (!net.endpoint) {
         net.res = { state: "error", detail: "the scan gave no https endpoint for this network" };
         draw(net);
+        undeclaredShow(net);
         continue;
       }
       draw(net);
+      undeclaredShow(net);
       reads.push(
-        rbacRead(net.endpoint, names).then((res) => {
+        rbacRead(net.endpoint, names, net.declared).then((res) => {
           net.res = res;
           draw(net);
           showHeld();
+          return undeclaredShow(net);
         }),
       );
     }
@@ -2799,7 +2902,7 @@ function renderDeployments(document, $, data, io) {
         return { why: `the RBAC index read failed: ${why}` };
       }
       const expected = new Map();
-      for (const c of await rbacReadAll(rbac.endpoint, "contracts", "", "kind", m.indexedBlock)) {
+      for (const c of await rbacReadAll(rbac.endpoint, "contracts", `, id_in: ${idList(rbac.declared)}`, "kind", m.indexedBlock)) {
         if (Object.prototype.hasOwnProperty.call(REG_EXPECTED, c.kind)) expected.set(regLow(c.id), c.kind);
       }
       return { expected };
@@ -2807,10 +2910,14 @@ function renderDeployments(document, $, data, io) {
       return { why: `the RBAC index read failed: ${e instanceof Error ? e.message : String(e)}` };
     }
   };
-  const regRead = async (url, genesis, declared, config, heads, rbac) => {
+  // `own` is the addresses the deploy repo declares on the network: only what
+  // one of them wrote, or delegated, is read.
+  const regRead = async (url, genesis, declared, config, heads, rbac, own) => {
     const out = await rbacMeta(url);
     if (typeof out.indexedBlock !== "number") return out;
+    if (own === null) return { ...out, undeclared: true };
     const block = out.indexedBlock;
+    const by = idList(own);
     const probe = await rbacAsk(url, `{ ${REG_TYPES.map((t, i) => `t${i}: __type(name: "${t}") { name }`).join(" ")} }`);
     const fail = (detail) => ({ ...out, state: "error", detail });
     if (probe.missing) return fail("the subgraph vanished mid-read");
@@ -2832,42 +2939,42 @@ function renderDeployments(document, $, data, io) {
         rbacReadAll(
           url,
           "registryDelegates",
-          "",
+          `, account_in: ${by}`,
           "registry { id kind } account scope delegate approved approvedAtBlock approvedAtTimestamp revokedAtBlock revokedAtTimestamp",
           block,
         ),
         rbacReadAll(
           url,
           "registryDelegateChanges",
-          "",
+          `, registryDelegate_: {account_in: ${by}}`,
           "registryDelegate { registry { id kind } account scope delegate } approved blockNumber blockTimestamp transactionHash transactionFrom logIndex",
           block,
         ),
         rbacReadAll(
           url,
           "configBindings",
-          "",
+          `, authority_in: ${by}`,
           "registry { id kind } authority name value valueType valueTypeHash status sender boundAtBlock boundAtTimestamp registerCount metas { verified nameString }",
           block,
         ),
         rbacReadAll(
           url,
           "configRegisters",
-          "",
+          `, binding_: {authority_in: ${by}}`,
           "binding { registry { id } authority name } sender value valueType valueTypeHash status blockNumber blockTimestamp transactionHash logIndex",
           block,
         ),
         rbacReadAll(
           url,
           "migrationLines",
-          "",
+          `, writer_in: ${by}`,
           "registry { id kind } writer namespace head recordCount headRecord { id }",
           block,
         ),
         rbacReadAll(
           url,
           "migrationRecords",
-          "",
+          `, line_: {writer_in: ${by}}`,
           "line { id namespace } index migration appliedOnto appliedAt sender blockNumber blockTimestamp transactionHash logIndex metas { verified namespaceString migrationString }",
           block,
         ),
@@ -2875,14 +2982,14 @@ function renderDeployments(document, $, data, io) {
         rbacReadAll(
           url,
           "registryUnscopedDelegates",
-          "",
+          `, account_in: ${by}`,
           "registry { id kind } account delegate approved approvedAtBlock approvedAtTimestamp revokedAtBlock revokedAtTimestamp",
           block,
         ),
         rbacReadAll(
           url,
           "registryUnscopedDelegateChanges",
-          "",
+          `, registryUnscopedDelegate_: {account_in: ${by}}`,
           "registryUnscopedDelegate { registry { id kind } account delegate } approved blockNumber blockTimestamp transactionHash transactionFrom logIndex",
           block,
         ),
@@ -2964,6 +3071,10 @@ function renderDeployments(document, $, data, io) {
   const regBody = (slot, n, chain, endpoint, published, pins, base) => {
     const labels = { ...base, ...(n && n.preimages) };
     slot.replaceChildren(rbacBanner(n, endpoint, published));
+    if (n.undeclared) {
+      slot.append(el("div", "rbac-empty", "The deploy repo declares no addresses on this network, so nothing is read from its registries."));
+      return;
+    }
     if (n.absent) {
       slot.append(el("div", "rbac-empty", "This version of the index does not read the registries; nothing is shown for them."));
       return;
@@ -3221,7 +3332,8 @@ function renderDeployments(document, $, data, io) {
       `'s subgraph as this page loads, at its "${r.tag}" tag: every delegate approval in the ConfigRegistry and ` +
         "MigrationRegistry, every config binding and the writes behind it, and every migration line, checked record by record. A name, " +
         "namespace or migration is labelled where the index verified its preimage from the write's MetaV1_2, and shown as the raw hash otherwise. " +
-        "A delegate is recognised as a token-owner Safe or governance timelock from the RBAC index for the same network.",
+        "A delegate is recognised as a token-owner Safe or governance timelock from the RBAC index for the same network. " +
+        "The registries are open to any writer: only what an address the deploy repo declares wrote or delegated is read.",
     );
     sink.append(sub);
     const rbacFor = (network) => {
@@ -3230,7 +3342,9 @@ function renderDeployments(document, $, data, io) {
       const m = (Array.isArray(rbac.networks) ? rbac.networks : []).find((x) => x && typeof x === "object" && x.network === network);
       if (!m) return { why: "the RBAC subgraph does not index this network" };
       if (typeof m.endpoint !== "string" || !m.endpoint.startsWith("https://")) return { why: "the scan gave no https endpoint for the RBAC index" };
-      return { endpoint: m.endpoint };
+      const own = declaredFor(rbac.declared, typeof m.chain === "string" ? m.chain : null);
+      if (own === null) return { why: UNDECLARED };
+      return { endpoint: m.endpoint, declared: own };
     };
     const nets = Array.isArray(r.networks) ? r.networks : [];
     if (nets.length === 0) return off("the subgraph declares no networks");
@@ -3285,6 +3399,7 @@ function renderDeployments(document, $, data, io) {
           configBy.get(n.network) ?? null,
           headsBy.get(chain) ?? new Map(),
           rbacFor(n.network),
+          declaredFor(r.declared, chain),
         ).then((res) => regBody(slot, res, chain, endpoint, published, pins, labels)),
       );
     }

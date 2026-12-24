@@ -285,6 +285,31 @@ pub fn add_privileged(map: &mut Value, body: &str, chains: &[String]) {
     }
 }
 
+/// Every address the deploy repo declares on each chain: the named ones plus
+/// what `stated` reads for the chain, lowercased and ascending. `None` when
+/// `stated` cannot read a chain, so a partial set is never taken for the whole.
+pub fn declared(
+    map: &Value,
+    chains: &[String],
+    stated: &dyn Fn(&str) -> Option<Vec<String>>,
+) -> Option<Value> {
+    let mut out = Map::new();
+    for c in chains {
+        let mut set: std::collections::BTreeSet<String> = stated(c)?
+            .into_iter()
+            .map(|a| a.to_lowercase())
+            .collect();
+        if let Some(table) = map.get(c).and_then(Value::as_object) {
+            set.extend(table.keys().map(|a| a.to_lowercase()));
+        }
+        out.insert(
+            c.clone(),
+            Value::from(set.into_iter().collect::<Vec<String>>()),
+        );
+    }
+    Some(Value::Object(out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

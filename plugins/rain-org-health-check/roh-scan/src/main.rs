@@ -3111,6 +3111,12 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
             if listed_all && !chain_names.is_empty() {
                 let (mut map, unread) = addrnames::build_address_names(&sources, &chain_names);
                 addrnames::add_privileged(&mut map, &privileged_body, &chain_names);
+                // What the page may read from the index as the deploy repo's own.
+                if let Some(declared) = addrnames::declared(&map, &chain_names, &|c| {
+                    expected::declared_addresses(&expected_body, c).ok()
+                }) {
+                    doc["declared"] = declared;
+                }
                 doc["addressNames"] = map;
                 doc["addressNamesUnread"] = serde_json::Value::from(unread);
             }
@@ -3190,13 +3196,13 @@ fn run_scan(json_flag: Option<String>, repos_arg: Vec<String>) {
                     })
                     .collect()
             };
-            let discover = |chain: &str| {
+            let discover = |chain: &str, vaults: &[String]| {
                 let url = vaultdiscovery::endpoint(
                     subgraph.as_ref(),
                     subgraph_networks.as_deref(),
                     chain,
                 )?;
-                vaultdiscovery::discover(&|body| post_json(&url, body))
+                vaultdiscovery::discover(&|body| post_json(&url, body), vaults)
             };
             owners::build_vault_owners(privileged.as_deref(), &discover, &read)
         };

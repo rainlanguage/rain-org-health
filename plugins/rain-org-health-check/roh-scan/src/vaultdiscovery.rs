@@ -1,6 +1,7 @@
-//! The receipt vaults each chain actually has: every `Deployment` the vault
-//! deployer emitted, as st0x.deploy's subgraph indexes them (`Contract` entities
-//! of kind `RECEIPT_VAULT`). Located through `rbac`'s `SubgraphSource`.
+//! Which of a chain's pinned receipt vaults st0x.deploy's subgraph has indexed
+//! (`Contract` entities of kind `RECEIPT_VAULT`). Only pinned addresses are
+//! asked for: the vault deployer is open to any caller, so the index's full
+//! list has no bound. Located through `rbac`'s `SubgraphSource`.
 
 use crate::rbac;
 use serde_json::Value;
@@ -73,11 +74,17 @@ pub fn endpoint(
     Ok(rbac::endpoint(src, network))
 }
 
-/// One page of vaults after `after`, at `block` once the first page has fixed it.
-pub fn page_query(after: &str, block: Option<u64>) -> String {
+/// Which of `ids` the index holds as receipt vaults, at `block` once the first
+/// query has fixed it. At most [`PAGE`] ids, so one answer holds them all.
+pub fn held_query(ids: &[String], block: Option<u64>) -> String {
     let at = block.map_or(String::new(), |b| format!("block:{{number:{b}}},"));
+    let list = ids
+        .iter()
+        .map(|i| format!("\"{i}\""))
+        .collect::<Vec<_>>()
+        .join(",");
     let query = format!(
-        "{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,{at}where:{{kind:RECEIPT_VAULT,id_gt:\"{after}\"}}){{id}} _meta({at}){{block{{number}} hasIndexingErrors}}}}"
+        "{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,{at}where:{{kind:RECEIPT_VAULT,id_in:[{list}]}}){{id}} _meta({at}){{block{{number}} hasIndexingErrors}}}}"
     )
     .replace("_meta()", "_meta");
     serde_json::json!({ "query": query }).to_string()
@@ -125,32 +132,41 @@ pub fn parse_page(body: &[u8]) -> Result<(Vec<String>, u64), DiscoveryError> {
     Ok((ids, block))
 }
 
-/// Every vault, paging by id at one block. `post` sends a query body.
-pub fn discover(post: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Discovered, DiscoveryError> {
+/// The vaults among `ids` that the index holds, asked [`PAGE`] ids at a time at
+/// one block. `post` sends a query body.
+pub fn discover(
+    post: &dyn Fn(&str) -> Option<Vec<u8>>,
+    ids: &[String],
+) -> Result<Discovered, DiscoveryError> {
+    let asked: Vec<String> = ids
+        .iter()
+        .filter(|i| is_address(i))
+        .map(|i| i.to_lowercase())
+        .collect();
+    // Nothing pinned still asks once, for the index's block and state.
+    let nothing: &[String] = &[];
+    let chunks: Vec<&[String]> = if asked.is_empty() {
+        vec![nothing]
+    } else {
+        asked.chunks(PAGE).collect()
+    };
     let mut vaults: Vec<String> = Vec::new();
     let mut block: Option<u64> = None;
-    loop {
-        let after = vaults.last().map_or("0x", String::as_str);
-        let body = post(&page_query(after, block)).ok_or(DiscoveryError::Unreachable)?;
-        let (ids, at) = parse_page(&body)?;
-        if block.is_some_and(|b| b != at) {
+    for chunk in chunks {
+        let body = post(&held_query(chunk, block)).ok_or(DiscoveryError::Unreachable)?;
+        let (found, at) = parse_page(&body)?;
+        // One block throughout, and only vaults that were asked for.
+        if block.is_some_and(|b| b != at) || found.iter().any(|v| !chunk.contains(v)) {
             return Err(DiscoveryError::Malformed);
         }
-        // Ascending and strictly after the cursor, or paging could loop or skip.
-        let ascending = ids.windows(2).all(|w| w[0] < w[1])
-            && ids
-                .first()
-                .is_none_or(|f| vaults.last().is_none_or(|l| f > l));
-        if !ascending {
-            return Err(DiscoveryError::Malformed);
-        }
-        let full = ids.len() == PAGE;
-        vaults.extend(ids);
+        vaults.extend(found);
         block = Some(at);
-        if !full {
-            return Ok(Discovered { vaults, block: at });
-        }
     }
+    vaults.sort();
+    vaults.dedup();
+    block
+        .map(|block| Discovered { vaults, block })
+        .ok_or(DiscoveryError::Malformed)
 }
 
 #[cfg(test)]
