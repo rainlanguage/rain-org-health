@@ -8090,38 +8090,39 @@ const vrow = (vault, owner, label, certificationExpired) => ({
   owner,
   label,
   certificationExpired,
-  pinned: true,
   onChain: true,
 });
 
-Deno.test("deployments: an on-chain vault missing from the file is a warning with its pill", () => {
-  const box = deploymentsBox(vaultsDoc([
-    vaultChainRow("bsc", ETH_SAFE, ETH_TL, [
-      vrow("0xaaa", ETH_TL, "timelock", false),
-      { ...vrow("0xbbb", ETH_TL, "timelock", false), pinned: false },
-    ]),
-  ]));
+Deno.test("deployments: the vault section never calls a vault not pinned", () => {
+  const plain = [
+    vrow("0xaaa", ETH_TL, "timelock", false),
+    vrow("0xbbb", ETH_TL, "timelock", false),
+  ];
+  const stale = [plain[0], { ...plain[1], pinned: false }];
+  const render = (rows) =>
+    deploymentsBox(vaultsDoc([vaultChainRow("bsc", ETH_SAFE, ETH_TL, rows)]));
+  const banners = (box) =>
+    ["ok", "drift", "error"].map((c) => collect(box, "own-verify-" + c).length)
+      .join("/");
+  const box = render(stale);
   const t = textOf(box);
+  assert(!/not pinned/i.test(t), "no not-pinned text, got: " + t);
   assert(
-    t.includes("bsc: 1 on-chain but not pinned in privileged-addresses.json"),
-    "the warning names the chain and count, got: " + t,
+    collect(box, "own-status-notpinned").length === 0,
+    "no not-pinned pill",
   );
-  assert(collect(box, "own-verify-drift").length >= 1, "warning banner");
-  assert(collect(box, "own-verify-ok").length === 0, "never the ok banner");
-  assert(collect(box, "own-verify-error").length === 0, "not an error");
-  const pills = collect(box, "own-status-notpinned");
   assert(
-    pills.length === 1 && pills[0].textContent === "not pinned",
-    "one not-pinned pill",
+    banners(box) === banners(render(plain)),
+    "no banner comes of it: " + banners(box),
   );
   const folded = collect(box, "vault-clean").map(textOf).join("|");
   assert(
-    !folded.includes("0xbbb") && folded.includes("0xaaa"),
-    "an unpinned vault is not folded as clean, got: " + folded,
+    folded.includes("0xaaa") && folded.includes("0xbbb"),
+    "both fold as clean, got: " + folded,
   );
   assert(
-    t.includes("1 not pinned, 0 not on-chain"),
-    "counted in the chain heading, got: " + t,
+    t.includes(" — 0 not on-chain") && !t.includes("not pinned,"),
+    "the chain heading counts not on-chain only, got: " + t,
   );
 });
 
@@ -8901,6 +8902,8 @@ function rbacData(networks, extra = {}) {
     },
   };
 }
+const UNDECLARED_BANNER =
+  "Not read — the scan lists no declared addresses for this network. The index is at block 900";
 const rbacNet = (over = {}) => ({
   network: "mainnet",
   chain: "ethereum",
@@ -9244,7 +9247,10 @@ Deno.test("deployments: every entity read is pinned to the indexed block, holder
   // The schema probe is a question about the version, not the history, so
   // it is the one read with no block.
   const reads = qs.filter((q) => !q.includes("_meta") && !q.includes("__type"));
-  assert(reads.length === 3, "three entity reads, got " + reads.length);
+  assert(
+    reads.length === 4,
+    "three role reads and the undeclared list, got " + reads.length,
+  );
   for (const q of reads) {
     assert(q.includes("block: {number: 900}"), "unpinned read: " + q);
   }
@@ -9254,7 +9260,7 @@ Deno.test("deployments: every entity read is pinned to the indexed block, holder
   const tq = t.seen
     .map((s) => JSON.parse(s.init.body).query)
     .filter((q) => !q.includes("_meta") && !q.includes("__type"));
-  assert(tq.length === 6, "six entity reads, got " + tq.length);
+  assert(tq.length === 7, "seven entity reads, got " + tq.length);
   for (const e of ["contracts(", "timelockOperations(", "timelockCalls("]) {
     const q = tq.find((x) => x.includes(e));
     assert(
@@ -9535,9 +9541,7 @@ Deno.test("deployments: an absent or unreadable role-history location says so", 
   );
 });
 
-Deno.test("deployments: networks read independently, unnamed chains stay unlinked", async () => {
-  // One network down does not take the others with it, and a network with no
-  // chain mapping shows its addresses as text rather than a wrong-chain link.
+Deno.test("deployments: networks read independently, and one with no chain has no declared addresses to read", async () => {
   const f = fakeSubgraph();
   const io = {
     now: f.io.now,
@@ -9546,22 +9550,37 @@ Deno.test("deployments: networks read independently, unnamed chains stay unlinke
         ? Promise.reject(new TypeError("Failed to fetch"))
         : f.io.fetch(url, init),
   };
+  const unmapped = "https://q.example/subgraphs/st0x-rbac-arbitrum-one/prod/gn";
   const { box, done } = deploymentsRender(
     rbacData([
       rbacNet({ network: "base", chain: "base", endpoint: "https://down/gn" }),
-      rbacNet({ network: "arbitrum-one", chain: null }),
+      rbacNet(),
+      rbacNet({ network: "arbitrum-one", chain: null, endpoint: unmapped }),
     ]),
     io,
   );
   await done;
   const p = collect(box, "tabpanel").find((x) => x.dataset.tab === "rbac");
   const banners = rbacBanners(p);
-  assert(banners.length === 2, "one banner each");
+  assert(banners.length === 3, "one banner each");
   assert(textOf(banners[0]).includes("No readable answer"), "first down");
   assert(collect(banners[1].parent, "rbac-chg").length === 3, "second read");
   assert(textOf(p).includes("arbitrum-one"), "unmapped network titled by name");
-  const auth = collect(p, "own-addr").find((a) => a.textContent === RBAC_AUTH);
-  assert(auth && auth.tagName === "span", "unlinked on an unknown chain");
+  assert(
+    textOf(banners[2]).includes(UNDECLARED_BANNER),
+    "third not read: " + textOf(banners[2]),
+  );
+  assert(
+    collect(banners[2].parent, "rbac-chg").length === 0,
+    "no history for a network with no chain",
+  );
+  const asked = f.seen.filter((x) => x.url === unmapped).map((x) =>
+    JSON.parse(x.init.body).query
+  );
+  assert(
+    asked.length > 0 && asked.every((q) => q.includes("_meta")),
+    "only its position is asked: " + asked.join(" | "),
+  );
 });
 
 Deno.test("deployments: role-change strings land as text", async () => {
@@ -9736,22 +9755,33 @@ Deno.test("deployments: no pin table marks nothing unrecognised and says names a
   );
 });
 
-Deno.test("deployments: a network with no chain is not looked up in the pin table", async () => {
-  const p = await rbacPanelLive(
-    fakeSubgraph(),
-    rbacData([rbacNet({ network: "arbitrum-one", chain: null })], {
-      addressNames: RBAC_PINS,
-    }),
-  );
-  assert(collect(p, "rbac-who").length > 0, "addresses rendered");
-  assert(
-    collect(p, "rbac-unknown").length === 0,
-    "nothing marked on an unknown chain",
-  );
-  assert(
-    collect(p, "rbac-name").length === 0,
-    "nothing named on an unknown chain",
-  );
+Deno.test("deployments: a network with no declared addresses is its own state, and no role or contract read is sent", async () => {
+  const cases = {
+    "no declared table": { declared: undefined },
+    "a table that is not an object": { declared: "ethereum" },
+    "no entry for the chain": { declared: { base: RBAC_DECLARED } },
+    "an empty list": { declared: { ethereum: [] } },
+    "a non-array": { declared: { ethereum: RBAC_TL } },
+  };
+  for (const [label, extra] of Object.entries(cases)) {
+    const f = fakeSubgraph({ schema: TL_SCHEMA });
+    const p = await rbacPanelLive(f, rbacData([rbacNet()], extra));
+    const asked = f.seen.map((x) => JSON.parse(x.init.body).query);
+    assert(
+      asked.length > 0 && asked.every((q) => q.includes("_meta")),
+      label + ": only the position is asked: " + asked.join(" | "),
+    );
+    const banners = rbacBanners(p);
+    assert(
+      banners.length === 1 && textOf(banners[0]).includes(UNDECLARED_BANNER),
+      label + ": " + banners.map(textOf).join(" | "),
+    );
+    assert(
+      !/error/.test(banners[0].className),
+      label + ": not an error: " + banners[0].className,
+    );
+    assert(collect(p, "rbac-chg").length === 0, label + ": no history rows");
+  }
 });
 
 Deno.test("deployments: unread pin sources are named, and inherited keys are not pins", async () => {
@@ -13842,7 +13872,7 @@ Deno.test("root registry: an absent, unreadable or empty registry location says 
     const t = textOf(await regRender(f, data));
     assert(f.seen.length === 0, "nothing read: " + f.seen.length);
     assert(
-      !regQueries(f.rbac).some((q) => q.includes("page: contracts(")),
+      regKindReads(f.rbac).length === 0,
       "no delegate recognised for a registry never read",
     );
     assert(t.includes("Read live from") === located, t);
@@ -13886,7 +13916,7 @@ Deno.test("root registry: a network the scan gives no https endpoint is an error
     assert(!textOf(p).includes("Reading the index"), textOf(p));
     assert(f.seen.length === 0, "never read: " + f.seen.length);
     assert(
-      !regQueries(f.rbac).some((q) => q.includes("page: contracts(")),
+      regKindReads(f.rbac).length === 0,
       "no delegate recognised for it",
     );
   }
@@ -14068,7 +14098,7 @@ Deno.test("root registry: a registry subgraph published nowhere names the regist
     regErr(p),
   );
   assert(
-    !regQueries(f.rbac).some((q) => q.includes("page: contracts(")),
+    regKindReads(f.rbac).length === 0,
     regQueries(f.rbac).join(" | "),
   );
   assert(collect(p, "reg-delegate").length === 0, textOf(p));
@@ -14084,10 +14114,13 @@ const REG_ENTITIES = [
   "registryUnscopedDelegates",
   "registryUnscopedDelegateChanges",
 ];
+// The recognition read asks for contracts by id; the undeclared list is the
+// one contracts read that excludes ids.
 const regKindReads = (g) =>
-  g.seen.filter((s) =>
-    JSON.parse(s.init.body).query.includes("page: contracts(")
-  );
+  g.seen.filter((s) => {
+    const q = JSON.parse(s.init.body).query;
+    return q.includes("page: contracts(") && !q.includes("id_not_in");
+  });
 
 Deno.test("root registry: registry rows come from the registry index and delegate kinds from the RBAC index at its own block", async () => {
   const f = regFake();
@@ -14878,4 +14911,451 @@ Deno.test("worklist: the page bootstrap renders the worklist from the fetched sn
   const boot = pageScript("pipeline.html").split("Promise.all([")[1] || "";
   assert(/renderKpis\(hq, parseHistory\(histText\)\);/.test(boot), "bootstrap calls renderKpis with the parsed rollup");
   assert(/renderWorklist\(hq, Date\.now\(\)\);/.test(boot), "bootstrap calls renderWorklist(hq, Date.now())");
+});
+
+// ---- deployments.html: only declared addresses are read from an index ----
+
+const DECLARED_BASE_URL = "https://q.example/subgraphs/st0x-rbac-base/prod/gn";
+const sentTo = (f, url) =>
+  f.seen.filter((x) => x.url === url).map((x) => JSON.parse(x.init.body).query);
+const pageReads = (qs, entity) => qs.filter((q) => q.includes(`page: ${entity}(`));
+
+Deno.test("deployments: every role read carries its own chain's declared contracts, and only addresses reach a query", async () => {
+  const baseOwn = "0x" + "d4".repeat(20);
+  const f = fakeSubgraph();
+  const grant = f.rows.roleGrants[0];
+  f.rows.roleGrants = Array.from({ length: 1001 }, (_, i) => ({
+    ...grant,
+    id: "g" + String(i).padStart(6, "0"),
+  }));
+  await rbacPanelLive(
+    f,
+    rbacData(
+      [
+        rbacNet(),
+        rbacNet({ network: "base", chain: "base", endpoint: DECLARED_BASE_URL }),
+      ],
+      {
+        declared: {
+          ethereum: [
+            "0x" + RBAC_TL.slice(2).toUpperCase(),
+            'x"]}) { id } }',
+            '0x"}' + "a".repeat(38),
+            RBAC_AUTH,
+            RBAC_TL,
+            "0X" + RBAC_AUTH.slice(2),
+            RBAC_AUTH.slice(2),
+            "0x12",
+            7,
+            null,
+            [RBAC_AUTH],
+          ],
+          base: [baseOwn],
+          bsc: ["0x" + "e5".repeat(20)],
+        },
+      },
+    ),
+  );
+  const lists = {
+    [RBAC_URL]: `["${RBAC_TL}", "${RBAC_AUTH}"]`,
+    [DECLARED_BASE_URL]: `["${baseOwn}"]`,
+  };
+  for (const [url, own] of Object.entries(lists)) {
+    const qs = sentTo(f, url);
+    for (
+      const [entity, filter, pages] of [
+        ["roles", `contract_in: ${own}`, 1],
+        ["roleHolders", `held: true, role_: {contract_in: ${own}}`, 1],
+        ["roleGrants", `role_: {contract_in: ${own}}`, 2],
+      ]
+    ) {
+      const reads = pageReads(qs, entity);
+      assert(
+        reads.length === pages &&
+          reads.every((q) => q.includes(`, ${filter}})`)),
+        `${url} ${entity}: ` + reads.join(" | "),
+      );
+    }
+    for (const q of qs) {
+      for (const m of q.matchAll(/_in: (\[[^\]]*\])/g)) {
+        assert(m[1] === own, `${url}: only its declared addresses: ` + q);
+      }
+    }
+  }
+});
+
+Deno.test("deployments: the timelock panel asks for the declared contracts by id", async () => {
+  const f = fakeSubgraph({ schema: TL_SCHEMA });
+  await rbacPanelLive(f);
+  const reads = pageReads(sentTo(f, RBAC_URL), "contracts").filter((q) =>
+    !q.includes("id_not_in")
+  );
+  assert(
+    reads.length === 1 &&
+      reads[0].includes(`, id_in: ["${RBAC_TL}", "${RBAC_AUTH}"]})`),
+    reads.join(" | "),
+  );
+});
+
+Deno.test("root registry: every entity read asks only for what a declared address wrote or delegated, and recognition for declared contracts", async () => {
+  const f = regFake();
+  await regPanel(f);
+  const by = `["${REG_ROOT}"]`;
+  const filters = {
+    registryDelegates: `account_in: ${by}`,
+    registryDelegateChanges: `registryDelegate_: {account_in: ${by}}`,
+    configBindings: `authority_in: ${by}`,
+    configRegisters: `binding_: {authority_in: ${by}}`,
+    migrationLines: `writer_in: ${by}`,
+    migrationRecords: `line_: {writer_in: ${by}}`,
+    registryUnscopedDelegates: `account_in: ${by}`,
+    registryUnscopedDelegateChanges:
+      `registryUnscopedDelegate_: {account_in: ${by}}`,
+  };
+  assert(
+    Object.keys(filters).join() === REG_ENTITIES.join(),
+    "the eight entity reads",
+  );
+  const qs = regQueries(f);
+  for (const [entity, filter] of Object.entries(filters)) {
+    const reads = pageReads(qs, entity);
+    assert(
+      reads.length > 0 && reads.every((q) => q.includes(`, ${filter}})`)),
+      entity + ": " + reads.join(" | "),
+    );
+  }
+  const kinds = regKindReads(f.rbac).map((x) => JSON.parse(x.init.body).query);
+  assert(
+    kinds.length === 1 &&
+      kinds[0].includes(`, id_in: ["${RBAC_TL}", "${RBAC_AUTH}"]})`),
+    kinds.join(" | "),
+  );
+});
+
+Deno.test("root registry: a network the deploy repo declares no addresses on has no entity read, and says so", async () => {
+  const cases = [
+    undefined,
+    {},
+    { base: [] },
+    { base: REG_ROOT },
+    { ethereum: [REG_ROOT] },
+  ];
+  for (const declared of cases) {
+    const label = JSON.stringify(declared) + ": ";
+    const f = regFake();
+    const p = await regPanel(f, { declared });
+    const qs = regQueries(f);
+    assert(
+      qs.length > 0 && qs.every((q) => q.includes("_meta")),
+      label + qs.join(" | "),
+    );
+    const notes = collect(collect(p, "rbac-net")[0], "rbac-empty").map((n) =>
+      n.textContent
+    );
+    assert(
+      notes.join(" | ") ===
+        "The deploy repo declares no addresses on this network, so nothing is read from its registries.",
+      label + notes.join(" | "),
+    );
+  }
+});
+
+Deno.test("root registry: an RBAC network with no declared addresses leaves every delegate not checked, with the reason", async () => {
+  const why = "the scan lists no declared addresses for this network";
+  for (const declared of [undefined, {}, { base: [] }, { base: RBAC_TL }]) {
+    const { f } = await regUnchecked(why, (_f, data) => {
+      data.deploymentRbac.declared = declared;
+    });
+    assert(
+      regKindReads(f.rbac).length === 0,
+      JSON.stringify(declared) + ": no recognition read",
+    );
+  }
+});
+
+// ---- deployments.html: Historical — indexed but not declared ----
+
+const STRAY_A = "0x" + "a1".repeat(20);
+const STRAY_B = "0x" + "b2".repeat(20);
+const STRAY_OWNER = "0x" + "c3".repeat(20);
+const stray = (id, over = {}) => ({
+  id,
+  kind: "AUTHORIZER",
+  owner: STRAY_OWNER,
+  firstIndexedBlock: "17",
+  ...over,
+});
+const strayIds = (n) =>
+  Array.from({ length: n }, (_, i) => "0x" + String(i).padStart(40, "0"));
+const strayReads = (f, url = RBAC_URL) =>
+  sentTo(f, url).filter((q) => q.includes("id_not_in"));
+const straySlots = (box) => {
+  const kids = collect(box, "tabpanel").find((p) =>
+    p.dataset.tab === "historical"
+  ).children;
+  const at = kids.findIndex((k) =>
+    k.tagName === "h2" &&
+    k.textContent === "Indexed but not declared — per network"
+  );
+  assert(at >= 0, "the list has its heading");
+  const rest = kids.slice(at + 1);
+  const end = rest.findIndex((k) => k.tagName === "h2");
+  return (end < 0 ? rest : rest.slice(0, end)).filter((k) =>
+    k.className === "rbac-net"
+  );
+};
+async function strayRender(f, data = rbacData([rbacNet()])) {
+  const { box, done } = deploymentsRender(data, f.io);
+  await done;
+  return straySlots(box);
+}
+const strayRows = (slot) => collect(slot, "own-row");
+const strayShown = (slot) =>
+  strayRows(slot).map((r) => collect(r, "own-addr")[0].textContent);
+const strayStatus = (slot) => collect(slot, "own-groupnote")[0].textContent;
+const strayNext = (slot) =>
+  collect(slot, "subnav-btn").find((b) => b.textContent === "Next 100");
+const strayPress = async (slot) => {
+  strayNext(slot).click();
+  await new Promise((r) => setTimeout(r, 0));
+};
+const tagsUnder = (n) => [
+  n.tagName,
+  ...(n.children || []).flatMap(tagsUnder),
+];
+
+Deno.test("deployments: each network's undeclared contracts are asked for once, at its indexed block, past its declared addresses", async () => {
+  const baseOwn = "0x" + "d4".repeat(20);
+  const f = fakeSubgraph();
+  f.rows.contracts = [stray(STRAY_A)];
+  const slots = await strayRender(
+    f,
+    rbacData(
+      [
+        rbacNet(),
+        rbacNet({ network: "base", chain: "base", endpoint: DECLARED_BASE_URL }),
+      ],
+      { declared: { ethereum: RBAC_DECLARED, base: [baseOwn] } },
+    ),
+  );
+  assert(slots.length === 2, "one list per network, got " + slots.length);
+  const lists = {
+    [RBAC_URL]: `["${RBAC_TL}", "${RBAC_AUTH}"]`,
+    [DECLARED_BASE_URL]: `["${baseOwn}"]`,
+  };
+  for (const [url, own] of Object.entries(lists)) {
+    const reads = strayReads(f, url);
+    assert(
+      reads.length === 1 &&
+        reads[0].includes(
+          `page: contracts(first: 100, orderBy: id, orderDirection: asc, block: {number: 900}, where: {id_gt: "0x", id_not_in: ${own}})`,
+        ),
+      url + ": " + reads.join(" | "),
+    );
+  }
+});
+
+Deno.test("deployments: an undeclared contract shows its address, kind, owner and first indexed block, index strings as text", async () => {
+  const f = fakeSubgraph();
+  f.rows.contracts = [
+    stray(STRAY_A),
+    stray(STRAY_B, {
+      kind: XSS_IMG,
+      owner: XSS_SCRIPT,
+      firstIndexedBlock: XSS_SVG,
+    }),
+  ];
+  const [slot] = await strayRender(f);
+  const [a, b] = strayRows(slot);
+  assert(strayRows(slot).length === 2, "two rows: " + textOf(slot));
+  assert(
+    collect(a, "own-addr").map((n) => n.textContent).join() ===
+      [STRAY_A, STRAY_OWNER].join(),
+    "address then owner: " + textOf(a),
+  );
+  assert(
+    collect(a, "own-status").map((n) => n.textContent).join() === "Authoriser",
+    "kind: " + textOf(a),
+  );
+  assert(
+    collect(a, "own-note").map((n) => n.textContent).join() ===
+      "indexed from block 17",
+    "first indexed block: " + textOf(a),
+  );
+  assert(
+    collect(b, "own-status")[0].textContent === XSS_IMG,
+    "kind payload rendered as text: " + textOf(b),
+  );
+  assert(
+    !textOf(b).includes(XSS_SCRIPT) && !textOf(b).includes(XSS_SVG),
+    "an owner or block that is not one is not shown: " + textOf(b),
+  );
+  const tags = tagsUnder(slot);
+  assert(
+    !["img", "script", "svg"].some((t) => tags.includes(t)),
+    "no element made from a payload: " + tags.join(),
+  );
+});
+
+Deno.test("deployments: an undeclared row whose id is not an address fails that page and renders no row", async () => {
+  const bad = [
+    { ...stray(STRAY_B), id: "0xnope" },
+    { ...stray(STRAY_B), id: XSS_IMG },
+    { ...stray(STRAY_B), id: 7 },
+    { ...stray(STRAY_B), id: null },
+    null,
+    "0x" + "b2".repeat(20),
+  ];
+  for (const row of bad) {
+    const f = fakeSubgraph();
+    f.raw.contracts = { data: { page: [stray(STRAY_A), row] } };
+    const [slot] = await strayRender(f);
+    const label = JSON.stringify(row) + ": ";
+    assert(strayRows(slot).length === 0, label + "no row: " + textOf(slot));
+    assert(
+      strayStatus(slot) ===
+        "Not read — the response carried no contract rows. 0 shown so far, which is not the whole list.",
+      label + strayStatus(slot),
+    );
+  }
+  const f = fakeSubgraph();
+  f.raw.contracts = { data: { page: null } };
+  const [slot] = await strayRender(f);
+  assert(strayRows(slot).length === 0, "no page: " + textOf(slot));
+  assert(strayStatus(slot).startsWith("Not read — "), strayStatus(slot));
+});
+
+Deno.test("deployments: an undeclared contract's owner that is not an address is shown as no owner, never linked", async () => {
+  const owners = [null, undefined, 7, "0x12", XSS_SCRIPT, "javascript:alert(1)"];
+  const f = fakeSubgraph();
+  f.rows.contracts = [
+    stray(STRAY_A),
+    ...owners.map((owner, i) => stray(strayIds(owners.length)[i], { owner })),
+  ];
+  const [slot] = await strayRender(f);
+  const rows = strayRows(slot);
+  assert(rows.length === owners.length + 1, "every row: " + textOf(slot));
+  const owned = rows.find((r) =>
+    collect(r, "own-addr")[0].textContent === STRAY_A
+  );
+  assert(
+    textOf(collect(owned, "own-ac")[0]) === "owner " + STRAY_OWNER,
+    "an address owner is shown: " + textOf(owned),
+  );
+  for (const r of rows.filter((x) => x !== owned)) {
+    const cell = collect(r, "own-ac")[0];
+    assert(textOf(cell) === "no owner indexed", textOf(r));
+    assert(collect(cell, "own-missing").length === 1, textOf(r));
+    assert(!tagsUnder(cell).includes("a"), "never linked: " + textOf(r));
+  }
+});
+
+Deno.test("deployments: a full page of undeclared contracts offers the next, which reads on from the last id and appends", async () => {
+  const ids = strayIds(130);
+  const f = fakeSubgraph();
+  f.rows.contracts = ids.map((id) => stray(id));
+  const [slot] = await strayRender(f);
+  assert(
+    strayShown(slot).join() === ids.slice(0, 100).join(),
+    "the first hundred",
+  );
+  assert(strayNext(slot).hidden === false, "Next 100 is offered");
+  assert(
+    strayStatus(slot) === "100 shown at block 900, and there are more.",
+    strayStatus(slot),
+  );
+  assert(strayReads(f).length === 1, "nothing read until asked");
+  await strayPress(slot);
+  const reads = strayReads(f);
+  assert(
+    reads.length === 2 &&
+      reads[1].includes(
+        `block: {number: 900}, where: {id_gt: "${ids[99]}", id_not_in: ["${RBAC_TL}", "${RBAC_AUTH}"]})`,
+      ),
+    reads.join(" | "),
+  );
+  assert(strayShown(slot).join() === ids.join(), "appended in order");
+  assert(strayNext(slot).hidden === true, "a short page hides the button");
+  assert(
+    strayStatus(slot) === "130 shown at block 900, which is all of them.",
+    strayStatus(slot),
+  );
+});
+
+Deno.test("deployments: an index holding nothing undeclared says there are none", async () => {
+  const f = fakeSubgraph();
+  const [slot] = await strayRender(f);
+  assert(strayRows(slot).length === 0, "no rows");
+  assert(strayNext(slot).hidden === true, "no button");
+  assert(
+    strayStatus(slot) ===
+      "None at block 900: every contract this index holds is declared.",
+    strayStatus(slot),
+  );
+});
+
+Deno.test("deployments: a failed undeclared page keeps the rows shown, says the list is not whole, and can be retried", async () => {
+  const ids = strayIds(130);
+  const f = fakeSubgraph();
+  f.rows.contracts = ids.map((id) => stray(id));
+  const [slot] = await strayRender(f);
+  f.raw.contracts = { errors: [{ message: "boom" }] };
+  await strayPress(slot);
+  assert(
+    strayShown(slot).join() === ids.slice(0, 100).join(),
+    "the rows already shown stay",
+  );
+  const status = strayStatus(slot);
+  assert(
+    status.startsWith("Not read — ") &&
+      status.endsWith(" 100 shown so far, which is not the whole list."),
+    status,
+  );
+  const next = strayNext(slot);
+  assert(next.hidden === false && next.disabled === false, "left to retry");
+  delete f.raw.contracts;
+  await strayPress(slot);
+  const reads = strayReads(f);
+  assert(
+    reads.length === 3 && reads[2] === reads[1],
+    "the retry asks for the same page: " + reads.join(" | "),
+  );
+  assert(strayShown(slot).join() === ids.join(), "the rest, once");
+  assert(
+    strayStatus(slot) === "130 shown at block 900, which is all of them.",
+    strayStatus(slot),
+  );
+});
+
+Deno.test("deployments: with no declared addresses or no readable index, the undeclared list sends no query and says why", async () => {
+  const said = (slot) =>
+    collect(slot, "rbac-empty").map((n) => n.textContent).join(" | ");
+  const f = fakeSubgraph();
+  f.rows.contracts = [stray(STRAY_A)];
+  const [undeclared] = await strayRender(
+    f,
+    rbacData([rbacNet()], { declared: undefined }),
+  );
+  assert(strayReads(f).length === 0, "no declared list: no query");
+  assert(
+    said(undeclared) ===
+      "Nothing is listed — the scan lists no declared addresses for this network, so nothing can be called undeclared.",
+    said(undeclared),
+  );
+  assert(strayRows(undeclared).length === 0, "no rows");
+
+  const unreadable = "Nothing is listed — the index could not be read.";
+  const g = fakeSubgraph({ meta: null });
+  g.rows.contracts = [stray(STRAY_A)];
+  const [down] = await strayRender(g);
+  assert(strayReads(g).length === 0, "unreadable index: no query");
+  assert(said(down) === unreadable, said(down));
+
+  const h = fakeSubgraph();
+  const [noEndpoint] = await strayRender(
+    h,
+    rbacData([rbacNet({ endpoint: "http://q.example/gn" })]),
+  );
+  assert(h.seen.length === 0, "no endpoint: nothing sent");
+  assert(said(noEndpoint) === unreadable, said(noEndpoint));
 });
