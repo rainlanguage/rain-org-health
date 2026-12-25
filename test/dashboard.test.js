@@ -15655,6 +15655,60 @@ Deno.test("root registry: a failed request for the declared contracts past the t
   assert(textOf(p) === textOf(single), textOf(p) + " vs " + textOf(single));
 });
 
+Deno.test("root registry: delegations read in two requests are listed in the order one request returns them", async () => {
+  const late = "0x" + "ee".repeat(20);
+  const render = async (declared) => {
+    const f = regFake();
+    const [d] = f.rows.registryDelegates;
+    f.rows.registryDelegates = [
+      { ...d, id: "d1", account: late, scope: REG_NS_B },
+      { ...d, id: "d2", account: REG_ROOT, scope: REG_NS },
+    ];
+    const held = heldBy(REG_ROOT);
+    f.answer = (entity, q) => {
+      if (entity !== "registryDelegates") return held(entity, q);
+      const named = /_in: \[([^\]]*)\]/.exec(q)[1];
+      const cursor = /id_gt: "([^"]*)"/.exec(q)[1];
+      return {
+        data: {
+          page: f.rows.registryDelegates
+            .filter((r) => r.id > cursor && named.includes(`"${r.account}"`))
+            .sort((a, b) => (a.id < b.id ? -1 : 1)),
+        },
+      };
+    };
+    const p = await regPanel(f, { declared: { base: declared } });
+    return {
+      asked: inLists(pageReads(regQueries(f), "registryDelegates")),
+      rows: collect(regGroup(p, "Delegations in force"), "reg-delegate").map(
+        (r) => textOf(r),
+      ),
+    };
+  };
+  const one = await render([REG_ROOT, ...manyDeclared(998), late]);
+  const two = await render([REG_ROOT, ...manyDeclared(999), late]);
+  assert(
+    one.asked.length === 1 && one.asked[0].length === 1000,
+    "a thousand declared is one request: " + sizes(one.asked),
+  );
+  assert(
+    two.asked.length === 2 && two.asked[0].includes(REG_ROOT) &&
+      two.asked[1].join() === late,
+    "the smaller id's account is asked for in the second request: " +
+      sizes(two.asked),
+  );
+  assert(
+    one.rows.length === 2 && one.rows[0].includes(REG_NS_B) &&
+      !one.rows[0].includes(REG_NS) && one.rows[1].includes(REG_NS) &&
+      !one.rows[1].includes(REG_NS_B),
+    "one request lists the smaller id first: " + one.rows.join(" | "),
+  );
+  assert(
+    two.rows.join(" | ") === one.rows.join(" | "),
+    two.rows.join(" | ") + " vs " + one.rows.join(" | "),
+  );
+});
+
 // ---- deployments.html: the undeclared list pages every contract ----
 
 const strayHigh = (n) =>
