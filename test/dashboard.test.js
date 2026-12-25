@@ -15581,6 +15581,43 @@ Deno.test("root registry: a failed request for the declared addresses past the t
   );
 });
 
+Deno.test("deployments: a failed request for the declared contracts past the thousandth fails the timelock read as a failed single read does", async () => {
+  const boom = { errors: [{ message: "boom" }] };
+  const errors = (p) =>
+    collect(p, "tl-error").map((b) => b.className + " " + textOf(b)).join(
+      " | ",
+    );
+  const single = await rbacPanelLive(tlFake({ raw: { contracts: boom } }));
+  const held = heldBy(RBAC_AUTH);
+  const f = tlFake({
+    answer: (e, q) =>
+      e === "contracts" && held(e, q) !== undefined ? boom : held(e, q),
+  });
+  const p = await rbacPanelLive(
+    f,
+    rbacData([rbacNet()], {
+      declared: { ethereum: [...RBAC_DECLARED, ...manyDeclared(999)] },
+    }),
+  );
+  assert(
+    pageReads(sentTo(f, RBAC_URL), "contracts").filter((q) =>
+      q.includes("_in:")
+    ).length === 2,
+    "the failure is the second request's",
+  );
+  assert(
+    collect(single, "tl-error").length === 1 &&
+      errors(single).includes("contracts: boom"),
+    "a failed single read is the timelock error state: " + textOf(single),
+  );
+  assert(errors(p) === errors(single), errors(p) + " vs " + errors(single));
+  assert(textOf(p) === textOf(single), textOf(p) + " vs " + textOf(single));
+  assert(
+    pendingCards(p).length === 0 && historyRows(p).length === 0,
+    "no partial timelock rows",
+  );
+});
+
 // ---- deployments.html: the undeclared list pages every contract ----
 
 const strayHigh = (n) =>
