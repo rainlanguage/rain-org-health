@@ -289,6 +289,30 @@ impl ChainFields<'_> {
     }
 }
 
+/// Every non-zero address stated anywhere in `network`'s chain entry,
+/// lowercased and ascending.
+pub fn declared_addresses(body: &str, network: &str) -> Result<Vec<String>, ExpectedError> {
+    fn walk(v: &serde_json::Value, out: &mut std::collections::BTreeSet<String>) {
+        match v {
+            serde_json::Value::String(s) if is_address(s) && !is_zero(s) => {
+                out.insert(s.to_lowercase());
+            }
+            serde_json::Value::Array(a) => a.iter().for_each(|x| walk(x, out)),
+            serde_json::Value::Object(o) => o.values().for_each(|x| walk(x, out)),
+            _ => {}
+        }
+    }
+    let chains = chain_entries(body, "chains")?;
+    let mut out = std::collections::BTreeSet::new();
+    for c in chains
+        .values()
+        .filter(|c| c["network"].as_str() == Some(network))
+    {
+        walk(c, &mut out);
+    }
+    Ok(out.into_iter().collect())
+}
+
 /// Parse the file. Base first, then by chain id.
 ///
 /// Every expected value must be a non-zero address: a zero expectation would
@@ -2556,5 +2580,102 @@ mod tests {
         assert_eq!(base.deployments[0].code.address, V2_RECEIPT);
         assert_eq!(base.deployments[0].code.codehash, V2_RECEIPT_HASH);
         assert_eq!(base.beacons, v2_base_beacons());
+    }
+
+    fn declared_body() -> String {
+        json!({
+            "version": SCHEMA_VERSION,
+            "chains": {
+                "8453": {
+                    "network": "base",
+                    "timelock": BASE_TIMELOCK,
+                    "safe": {
+                        "address": BASE_SAFE,
+                        "owners": [SAFE_OWNERS[1], SAFE_OWNERS[0], BASE_SAFE.to_lowercase()],
+                    },
+                    "beacons": [
+                        { "beacon": BASE_DEPLOYER, "codehash": SAFE_PROXY_HASHES[0], "unset": ZERO },
+                        [[{ "nested": [DEPLOYER] }]],
+                    ],
+                    "threshold": 3,
+                    "short": "0x1234",
+                    "flag": true,
+                    "nothing": null,
+                },
+                "1": {
+                    "network": "ethereum",
+                    "timelock": ETH_TIMELOCK,
+                    "safe": ETH_SAFE,
+                },
+            },
+        })
+        .to_string()
+    }
+
+    fn lowercased_ascending(addresses: &[&str]) -> Vec<String> {
+        let mut out: Vec<String> = addresses.iter().map(|a| a.to_lowercase()).collect();
+        out.sort();
+        out
+    }
+
+    #[test]
+    fn declared_addresses_are_every_non_zero_address_under_the_networks_chain_entry() {
+        assert_eq!(
+            declared_addresses(&declared_body(), "base").unwrap(),
+            lowercased_ascending(&[
+                BASE_TIMELOCK,
+                BASE_SAFE,
+                SAFE_OWNERS[0],
+                SAFE_OWNERS[1],
+                BASE_DEPLOYER,
+                DEPLOYER,
+            ])
+        );
+        assert_eq!(
+            declared_addresses(&declared_body(), "ethereum").unwrap(),
+            lowercased_ascending(&[ETH_TIMELOCK, ETH_SAFE])
+        );
+    }
+
+    #[test]
+    fn declared_addresses_of_a_network_the_file_does_not_have_are_empty() {
+        assert_eq!(
+            declared_addresses(&declared_body(), "bsc").unwrap(),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
+    fn declared_addresses_of_the_published_file_are_lowercased_ascending_and_never_zero() {
+        let base = declared_addresses(FIXTURE, "base").unwrap();
+        assert!(!base.is_empty());
+        assert!(base.windows(2).all(|w| w[0] < w[1]), "{base:?}");
+        for a in &base {
+            assert!(is_address(a) && !is_zero(a), "{a}");
+            assert_eq!(a, &a.to_lowercase());
+        }
+    }
+
+    #[test]
+    fn declared_addresses_of_an_unreadable_body_are_an_error() {
+        assert!(matches!(
+            declared_addresses("", "base"),
+            Err(ExpectedError::Empty)
+        ));
+        assert!(matches!(
+            declared_addresses("<html>", "base"),
+            Err(ExpectedError::NotJson)
+        ));
+        let other_version =
+            json!({ "version": SCHEMA_VERSION + 1, "chains": { "8453": { "network": "base" } } });
+        assert!(matches!(
+            declared_addresses(&other_version.to_string(), "base"),
+            Err(ExpectedError::UnsupportedVersion(_))
+        ));
+        let no_chains = json!({ "version": SCHEMA_VERSION, "chains": {} });
+        assert!(matches!(
+            declared_addresses(&no_chains.to_string(), "base"),
+            Err(ExpectedError::NoChains)
+        ));
     }
 }

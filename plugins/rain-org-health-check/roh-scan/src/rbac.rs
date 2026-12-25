@@ -220,7 +220,8 @@ pub const REGISTRY_ORG: &str = "rainlanguage";
 pub const REGISTRY_REPO: &str = "rain.deploy";
 
 /// The `deploymentRegistry` document: [`build_location`] for the registry repo,
-/// its config registries, and the address names `rbac_doc` holds.
+/// its config registries, and the address names and declared addresses
+/// `rbac_doc` holds.
 pub fn build_registry(rbac_doc: &Value, fetch: impl Fn(&str, &str, &str) -> String) -> Value {
     let workflow_src = fetch(
         REGISTRY_ORG,
@@ -235,8 +236,10 @@ pub fn build_registry(rbac_doc: &Value, fetch: impl Fn(&str, &str, &str) -> Stri
         parse_networks(&networks_src).as_deref(),
     );
     doc["configRegistries"] = Value::Object(config_registries(&networks_src));
-    if let Some(names) = rbac_doc.get("addressNames") {
-        doc["addressNames"] = names.clone();
+    for key in ["addressNames", "declared"] {
+        if let Some(v) = rbac_doc.get(key) {
+            doc[key] = v.clone();
+        }
     }
     doc
 }
@@ -931,5 +934,18 @@ forge-std = "1.9.7"
                 "{foundry:?}"
             );
         }
+    }
+
+    #[test]
+    fn registry_doc_carries_the_declared_addresses_only_when_the_rbac_doc_has_them() {
+        let fetch = |_: &str, _: &str, _: &str| String::new();
+        let declared = json!({
+            "base": ["0x48ba1371a78e6cc54157c63721756ab444510db3"],
+            "ethereum": [],
+        });
+        let with = build_registry(&json!({ "declared": declared.clone() }), fetch);
+        assert_eq!(with["declared"], declared);
+        let without = build_registry(&json!({ "addressNames": {} }), fetch);
+        assert!(without.get("declared").is_none(), "{without}");
     }
 }

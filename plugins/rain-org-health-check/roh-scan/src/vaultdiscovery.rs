@@ -1,6 +1,7 @@
-//! The receipt vaults each chain actually has: every `Deployment` the vault
-//! deployer emitted, as st0x.deploy's subgraph indexes them (`Contract` entities
-//! of kind `RECEIPT_VAULT`). Located through `rbac`'s `SubgraphSource`.
+//! Which of a chain's pinned receipt vaults st0x.deploy's subgraph has indexed
+//! (`Contract` entities of kind `RECEIPT_VAULT`). Only pinned addresses are
+//! asked for: the vault deployer is open to any caller, so the index's full
+//! list has no bound. Located through `rbac`'s `SubgraphSource`.
 
 use crate::rbac;
 use serde_json::Value;
@@ -73,11 +74,17 @@ pub fn endpoint(
     Ok(rbac::endpoint(src, network))
 }
 
-/// One page of vaults after `after`, at `block` once the first page has fixed it.
-pub fn page_query(after: &str, block: Option<u64>) -> String {
+/// Which of `ids` the index holds as receipt vaults, at `block` once the first
+/// query has fixed it. At most [`PAGE`] ids, so one answer holds them all.
+pub fn held_query(ids: &[String], block: Option<u64>) -> String {
     let at = block.map_or(String::new(), |b| format!("block:{{number:{b}}},"));
+    let list = ids
+        .iter()
+        .map(|i| format!("\"{i}\""))
+        .collect::<Vec<_>>()
+        .join(",");
     let query = format!(
-        "{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,{at}where:{{kind:RECEIPT_VAULT,id_gt:\"{after}\"}}){{id}} _meta({at}){{block{{number}} hasIndexingErrors}}}}"
+        "{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,{at}where:{{kind:RECEIPT_VAULT,id_in:[{list}]}}){{id}} _meta({at}){{block{{number}} hasIndexingErrors}}}}"
     )
     .replace("_meta()", "_meta");
     serde_json::json!({ "query": query }).to_string()
@@ -125,32 +132,41 @@ pub fn parse_page(body: &[u8]) -> Result<(Vec<String>, u64), DiscoveryError> {
     Ok((ids, block))
 }
 
-/// Every vault, paging by id at one block. `post` sends a query body.
-pub fn discover(post: &dyn Fn(&str) -> Option<Vec<u8>>) -> Result<Discovered, DiscoveryError> {
+/// The vaults among `ids` that the index holds, asked [`PAGE`] ids at a time at
+/// one block. `post` sends a query body.
+pub fn discover(
+    post: &dyn Fn(&str) -> Option<Vec<u8>>,
+    ids: &[String],
+) -> Result<Discovered, DiscoveryError> {
+    let asked: Vec<String> = ids
+        .iter()
+        .filter(|i| is_address(i))
+        .map(|i| i.to_lowercase())
+        .collect();
+    // Nothing pinned still asks once, for the index's block and state.
+    let nothing: &[String] = &[];
+    let chunks: Vec<&[String]> = if asked.is_empty() {
+        vec![nothing]
+    } else {
+        asked.chunks(PAGE).collect()
+    };
     let mut vaults: Vec<String> = Vec::new();
     let mut block: Option<u64> = None;
-    loop {
-        let after = vaults.last().map_or("0x", String::as_str);
-        let body = post(&page_query(after, block)).ok_or(DiscoveryError::Unreachable)?;
-        let (ids, at) = parse_page(&body)?;
-        if block.is_some_and(|b| b != at) {
+    for chunk in chunks {
+        let body = post(&held_query(chunk, block)).ok_or(DiscoveryError::Unreachable)?;
+        let (found, at) = parse_page(&body)?;
+        // One block throughout, and only vaults that were asked for.
+        if block.is_some_and(|b| b != at) || found.iter().any(|v| !chunk.contains(v)) {
             return Err(DiscoveryError::Malformed);
         }
-        // Ascending and strictly after the cursor, or paging could loop or skip.
-        let ascending = ids.windows(2).all(|w| w[0] < w[1])
-            && ids
-                .first()
-                .is_none_or(|f| vaults.last().is_none_or(|l| f > l));
-        if !ascending {
-            return Err(DiscoveryError::Malformed);
-        }
-        let full = ids.len() == PAGE;
-        vaults.extend(ids);
+        vaults.extend(found);
         block = Some(at);
-        if !full {
-            return Ok(Discovered { vaults, block: at });
-        }
     }
+    vaults.sort();
+    vaults.dedup();
+    block
+        .map(|block| Discovered { vaults, block })
+        .ok_or(DiscoveryError::Malformed)
 }
 
 #[cfg(test)]
@@ -215,110 +231,220 @@ mod tests {
         }
     }
 
-    #[test]
-    fn a_page_query_asks_ascending_ids_after_the_cursor() {
-        let q = |after, block| {
-            serde_json::from_str::<Value>(&page_query(after, block)).unwrap()["query"]
-                .as_str()
-                .unwrap()
-                .to_string()
-        };
-        assert_eq!(
-            q("0x", None),
-            format!("{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,where:{{kind:RECEIPT_VAULT,id_gt:\"0x\"}}){{id}} _meta{{block{{number}} hasIndexingErrors}}}}")
-        );
-        assert_eq!(
-            q("0xab", Some(9)),
-            format!("{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,block:{{number:9}},where:{{kind:RECEIPT_VAULT,id_gt:\"0xab\"}}){{id}} _meta(block:{{number:9}},){{block{{number}} hasIndexingErrors}}}}")
-        );
+    fn upper(a: &str) -> String {
+        format!("0x{}", a[2..].to_uppercase())
+    }
+
+    fn sent(body: &str) -> String {
+        serde_json::from_str::<Value>(body).unwrap()["query"]
+            .as_str()
+            .unwrap()
+            .to_string()
+    }
+
+    fn answers(body: &'static [u8]) -> impl Fn(&str) -> Option<Vec<u8>> {
+        move |_| Some(body.to_vec())
     }
 
     #[test]
-    fn a_repeated_id_within_or_across_pages_fails_the_discovery() {
-        let dup = |_: &str| Some(page(&[addr(1), addr(1)], 5));
-        assert_eq!(discover(&dup), Err(DiscoveryError::Malformed));
+    fn a_held_query_asks_for_receipt_vaults_among_the_given_ids() {
+        assert_eq!(
+            sent(&held_query(&[addr(1), addr(2)], None)),
+            format!("{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,where:{{kind:RECEIPT_VAULT,id_in:[\"{}\",\"{}\"]}}){{id}} _meta{{block{{number}} hasIndexingErrors}}}}", addr(1), addr(2))
+        );
+        assert_eq!(
+            sent(&held_query(&[addr(1)], Some(9))),
+            format!("{{contracts(first:{PAGE},orderBy:id,orderDirection:asc,block:{{number:9}},where:{{kind:RECEIPT_VAULT,id_in:[\"{}\"]}}){{id}} _meta(block:{{number:9}},){{block{{number}} hasIndexingErrors}}}}", addr(1))
+        );
+        assert!(sent(&held_query(&[], None)).contains("where:{kind:RECEIPT_VAULT,id_in:[]}"));
+    }
 
-        let full: Vec<String> = (1..=PAGE).map(addr).collect();
-        let calls = RefCell::new(0);
-        let overlaps = |_: &str| {
-            *calls.borrow_mut() += 1;
-            Some(if *calls.borrow() == 1 {
-                page(&full, 5)
-            } else {
-                page(&[full[PAGE - 1].clone(), addr(PAGE + 1)], 5)
+    #[test]
+    fn the_asked_vaults_the_index_holds_come_back_lowercased_and_ascending_with_the_block() {
+        let (a, b, c) = (addr(0xa), addr(0xb), addr(0xc));
+        let post = |_: &str| Some(page(&[upper(&c), a.clone()], 77));
+        assert_eq!(
+            discover(&post, &[c.clone(), b, a.clone()]),
+            Ok(Discovered {
+                vaults: vec![a.clone(), c.clone()],
+                block: 77
             })
-        };
-        assert_eq!(discover(&overlaps), Err(DiscoveryError::Malformed));
+        );
     }
 
     #[test]
-    fn a_full_page_is_followed_at_the_same_block_from_the_last_id() {
-        let all: Vec<String> = (1..=PAGE + 3).map(addr).collect();
+    fn a_vault_the_index_repeats_in_one_answer_is_returned_once() {
+        let post = |_: &str| Some(page(&[addr(1), addr(1)], 5));
+        assert_eq!(
+            discover(&post, &[addr(1)]),
+            Ok(Discovered {
+                vaults: vec![addr(1)],
+                block: 5
+            })
+        );
+    }
+
+    #[test]
+    fn ids_are_asked_a_page_at_a_time_the_second_at_the_firsts_block() {
+        let ids: Vec<String> = (1..=PAGE + 1).map(addr).collect();
         let asked = RefCell::new(Vec::new());
         let post = |q: &str| {
-            asked.borrow_mut().push(q.to_string());
+            asked.borrow_mut().push(sent(q));
             Some(if asked.borrow().len() == 1 {
-                page(&all[..PAGE], 77)
+                page(&ids[..PAGE], 77)
             } else {
-                page(&all[PAGE..], 77)
+                page(&ids[PAGE..], 77)
             })
         };
-        let got = discover(&post).expect("discovers");
         assert_eq!(
-            got,
-            Discovered {
-                vaults: all.clone(),
+            discover(&post, &ids),
+            Ok(Discovered {
+                vaults: ids.clone(),
                 block: 77
-            }
+            })
         );
         let asked = asked.into_inner();
         assert_eq!(asked.len(), 2);
-        assert!(asked[0].contains(r#"id_gt:\"0x\""#), "{}", asked[0]);
-        assert!(!asked[0].contains("block:"), "{}", asked[0]);
-        assert!(
-            asked[1].contains(&format!(r#"id_gt:\"{}\""#, all[PAGE - 1])),
-            "{}",
-            asked[1]
-        );
-        assert!(asked[1].contains("block:{number:77}"), "{}", asked[1]);
+        assert_eq!(asked[0], sent(&held_query(&ids[..PAGE], None)));
+        assert_eq!(asked[1], sent(&held_query(&ids[PAGE..], Some(77))));
     }
 
     #[test]
-    fn a_failed_or_inconsistent_page_fails_the_whole_discovery() {
-        let full: Vec<String> = (1..=PAGE).map(addr).collect();
-        let calls = RefCell::new(0);
-        let unreachable_second = |_: &str| {
-            *calls.borrow_mut() += 1;
-            (*calls.borrow() == 1).then(|| page(&full, 5))
-        };
+    fn an_answer_naming_a_vault_that_was_not_asked_for_fails_the_discovery() {
+        let stray = |_: &str| Some(page(&[addr(1), addr(9)], 5));
         assert_eq!(
-            discover(&unreachable_second),
-            Err(DiscoveryError::Unreachable)
+            discover(&stray, &[addr(1), addr(2)]),
+            Err(DiscoveryError::Malformed)
         );
 
+        let unasked = |_: &str| Some(page(&[addr(9)], 5));
+        assert_eq!(discover(&unasked, &[]), Err(DiscoveryError::Malformed));
+
+        let ids: Vec<String> = (1..=PAGE + 1).map(addr).collect();
+        let calls = RefCell::new(0);
+        let from_the_first_chunk = |_: &str| {
+            *calls.borrow_mut() += 1;
+            Some(if *calls.borrow() == 1 {
+                page(&ids[..PAGE], 5)
+            } else {
+                page(&ids[..1], 5)
+            })
+        };
+        assert_eq!(
+            discover(&from_the_first_chunk, &ids),
+            Err(DiscoveryError::Malformed)
+        );
+    }
+
+    #[test]
+    fn a_second_chunk_answered_at_another_block_fails_the_discovery() {
+        let ids: Vec<String> = (1..=PAGE + 1).map(addr).collect();
         let calls = RefCell::new(0);
         let moved_block = |_: &str| {
             *calls.borrow_mut() += 1;
-            Some(page(
-                if *calls.borrow() == 1 {
-                    &full
-                } else {
-                    &full[..0]
-                },
-                *calls.borrow() as u64,
-            ))
+            Some(if *calls.borrow() == 1 {
+                page(&ids[..PAGE], 5)
+            } else {
+                page(&ids[PAGE..], 6)
+            })
         };
-        assert_eq!(discover(&moved_block), Err(DiscoveryError::Malformed));
+        assert_eq!(discover(&moved_block, &ids), Err(DiscoveryError::Malformed));
+    }
 
+    #[test]
+    fn no_ids_still_asks_once_and_returns_an_empty_list_with_the_block() {
+        let asked = RefCell::new(Vec::new());
+        let post = |q: &str| {
+            asked.borrow_mut().push(sent(q));
+            Some(page(&[], 33))
+        };
+        assert_eq!(
+            discover(&post, &[]),
+            Ok(Discovered {
+                vaults: vec![],
+                block: 33
+            })
+        );
+        assert_eq!(asked.into_inner(), [sent(&held_query(&[], None))]);
+    }
+
+    #[test]
+    fn an_id_that_is_not_an_address_is_never_sent_and_the_rest_are_sent_lowercased() {
+        let vault = addr(0xabc);
+        let ids = [
+            "0xaaa".to_string(),
+            upper(&vault),
+            format!("0x{}", "g".repeat(40)),
+            format!("00{}", "a".repeat(40)),
+            format!("0x\"{}", "a".repeat(39)),
+            r#"0x"]}){id} x:contracts(where:{id_in:["#.to_string(),
+        ];
+        let asked = RefCell::new(Vec::new());
+        let post = |q: &str| {
+            asked.borrow_mut().push(sent(q));
+            Some(page(std::slice::from_ref(&vault), 8))
+        };
+        assert_eq!(
+            discover(&post, &ids),
+            Ok(Discovered {
+                vaults: vec![vault.clone()],
+                block: 8
+            })
+        );
+        assert_eq!(
+            asked.into_inner(),
+            [sent(&held_query(std::slice::from_ref(&vault), None))]
+        );
+
+        let asked = RefCell::new(Vec::new());
+        let post = |q: &str| {
+            asked.borrow_mut().push(sent(q));
+            Some(page(&[], 8))
+        };
+        assert_eq!(
+            discover(&post, &ids[..1]),
+            Ok(Discovered {
+                vaults: vec![],
+                block: 8
+            })
+        );
+        assert_eq!(asked.into_inner(), [sent(&held_query(&[], None))]);
+    }
+
+    #[test]
+    fn an_unreachable_or_unusable_answer_fails_the_discovery_with_its_own_error() {
+        let ids = [addr(1)];
+        assert_eq!(discover(&|_| None, &ids), Err(DiscoveryError::Unreachable));
+        assert_eq!(
+            discover(&answers(b"<html>"), &ids),
+            Err(DiscoveryError::NotJson)
+        );
+        assert_eq!(
+            discover(&answers(br#"{"errors":[{"message":"bad block"}]}"#), &ids),
+            Err(DiscoveryError::Graphql("bad block".into()))
+        );
+        assert_eq!(
+            discover(
+                &answers(br#"{"data":{"contracts":[],"_meta":{"block":{"number":1},"hasIndexingErrors":true}}}"#),
+                &ids
+            ),
+            Err(DiscoveryError::IndexingErrors)
+        );
+        assert_eq!(
+            discover(&answers(br#"{"data":{"contracts":[]}}"#), &ids),
+            Err(DiscoveryError::Malformed)
+        );
+
+        let many: Vec<String> = (1..=PAGE + 1).map(addr).collect();
         let calls = RefCell::new(0);
-        let repeats = |_: &str| {
+        let unreachable_second = |_: &str| {
             *calls.borrow_mut() += 1;
-            (*calls.borrow() <= 2).then(|| page(&full, 5))
+            (*calls.borrow() == 1).then(|| page(&many[..PAGE], 5))
         };
-        assert_eq!(discover(&repeats), Err(DiscoveryError::Malformed));
-
-        let unordered = |_: &str| Some(page(&[addr(2), addr(1)], 5));
-        assert_eq!(discover(&unordered), Err(DiscoveryError::Malformed));
+        assert_eq!(
+            discover(&unreachable_second, &many),
+            Err(DiscoveryError::Unreachable)
+        );
     }
 
     #[test]

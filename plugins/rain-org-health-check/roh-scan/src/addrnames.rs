@@ -285,6 +285,29 @@ pub fn add_privileged(map: &mut Value, body: &str, chains: &[String]) {
     }
 }
 
+/// Every address the deploy repo declares on each chain: the named ones plus
+/// what `stated` reads for the chain, lowercased and ascending. `None` when
+/// `stated` cannot read a chain, so a partial set is never taken for the whole.
+pub fn declared(
+    map: &Value,
+    chains: &[String],
+    stated: &dyn Fn(&str) -> Option<Vec<String>>,
+) -> Option<Value> {
+    let mut out = Map::new();
+    for c in chains {
+        let mut set: std::collections::BTreeSet<String> =
+            stated(c)?.into_iter().map(|a| a.to_lowercase()).collect();
+        if let Some(table) = map.get(c).and_then(Value::as_object) {
+            set.extend(table.keys().map(|a| a.to_lowercase()));
+        }
+        out.insert(
+            c.clone(),
+            Value::from(set.into_iter().collect::<Vec<String>>()),
+        );
+    }
+    Some(Value::Object(out))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -708,5 +731,46 @@ mod tests {
         assert_eq!(names(&map, "base", B), vec![".safe"]);
         assert!(names(&map, "ethereum", B).is_empty());
         assert_eq!(names(&map, "base", C), vec![".receiptVaults"]);
+    }
+
+    fn hex20(byte: &str) -> String {
+        format!("0x{}", byte.repeat(20))
+    }
+
+    #[test]
+    fn declared_is_each_chains_named_and_stated_addresses_lowercased_ascending_once() {
+        let (named_upper, named) = (hex20("BB"), hex20("aa"));
+        let eth_named = hex20("cc");
+        let map = serde_json::json!({
+            "base": { named_upper: [], named: [] },
+            "ethereum": { eth_named: [] },
+        });
+        let stated = |chain: &str| {
+            Some(match chain {
+                "base" => vec![hex20("AA"), hex20("11"), hex20("bb"), hex20("11")],
+                "hyperevm" => vec![hex20("DD")],
+                _ => Vec::new(),
+            })
+        };
+        assert_eq!(
+            declared(&map, &chains(), &stated),
+            Some(serde_json::json!({
+                "base": [hex20("11"), hex20("aa"), hex20("bb")],
+                "ethereum": [hex20("cc")],
+                "hyperevm": [hex20("dd")],
+            }))
+        );
+    }
+
+    #[test]
+    fn declared_is_none_as_soon_as_one_chain_cannot_be_stated() {
+        let map = serde_json::json!({ "base": { hex20("aa"): [] } });
+        let asked = std::cell::RefCell::new(Vec::new());
+        let stated = |chain: &str| {
+            asked.borrow_mut().push(chain.to_string());
+            (chain != "ethereum").then(Vec::new)
+        };
+        assert_eq!(declared(&map, &chains(), &stated), None);
+        assert_eq!(asked.into_inner(), ["base", "ethereum"]);
     }
 }
