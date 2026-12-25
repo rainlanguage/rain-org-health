@@ -1447,24 +1447,53 @@ function renderDeployments(document, $, data, io) {
   };
   const idList = (ids) => `[${ids.map((a) => `"${a}"`).join(", ")}]`;
   const UNDECLARED = "the scan lists no declared addresses for this network";
+  // Every row of `entity` that `where` ties to one of `own`, asked
+  // DECLARED_CHUNK addresses at a time so no request grows with the declared
+  // list, and in id order as one read would return them. Throws as
+  // `rbacReadAll` does.
+  const DECLARED_CHUNK = 1000;
+  const rbacReadFor = async (url, entity, own, where, fields, block) => {
+    const rows = [];
+    for (let i = 0; i < own.length; i += DECLARED_CHUNK) {
+      rows.push(...(await rbacReadAll(url, entity, where(idList(own.slice(i, i + DECLARED_CHUNK))), fields, block)));
+    }
+    return own.length > DECLARED_CHUNK ? rows.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0)) : rows;
+  };
   // Contracts an index holds that the deploy repo does not declare. Anyone
   // can add to this list, so it is read one page at a time, on request, and
-  // nothing else on the page waits on it or counts it. Never throws.
+  // nothing else on the page waits on it or counts it. Every contract is
+  // paged and the declared ones (`declared`, a Set) are passed over here, so
+  // no request carries the declared list. Never throws.
   const UNDECLARED_PAGE = 100;
   const undeclaredRead = async (url, block, declared, after) => {
-    const a = await rbacAsk(
-      url,
-      `{ page: contracts(first: ${UNDECLARED_PAGE}, orderBy: id, orderDirection: asc, block: {number: ${block}}, ` +
-        `where: {id_gt: "${after}", id_not_in: ${idList(declared)}}) { id kind owner firstIndexedBlock } }`,
-    );
-    if (a.missing) return { error: "the subgraph vanished mid-read" };
-    if (a.unreachable) return { error: "no readable answer" };
-    if (a.error) return { error: a.error };
-    const page = a.data.page;
-    if (!Array.isArray(page) || page.some((r) => !r || typeof r !== "object" || typeof r.id !== "string" || !ADDRESS.test(r.id))) {
-      return { error: "the response carried no contract rows" };
+    const rows = [];
+    let cursor = after;
+    // Ids must ascend, so each declared address is passed over once and the
+    // requests one page takes are bounded by the declared list.
+    for (;;) {
+      const a = await rbacAsk(
+        url,
+        `{ page: contracts(first: ${UNDECLARED_PAGE}, orderBy: id, orderDirection: asc, block: {number: ${block}}, ` +
+          `where: {id_gt: "${cursor}"}) { id kind owner firstIndexedBlock } }`,
+      );
+      if (a.missing) return { error: "the subgraph vanished mid-read" };
+      if (a.unreachable) return { error: "no readable answer" };
+      if (a.error) return { error: a.error };
+      const page = a.data.page;
+      if (!Array.isArray(page) || page.some((r) => !r || typeof r !== "object" || typeof r.id !== "string" || !ADDRESS.test(r.id))) {
+        return { error: "the response carried no contract rows" };
+      }
+      const whole = page.length < UNDECLARED_PAGE;
+      for (const [i, r] of page.entries()) {
+        const id = r.id.toLowerCase();
+        if (id <= cursor) return { error: "the response's rows were out of order" };
+        cursor = id;
+        if (declared.has(id)) continue;
+        rows.push(r);
+        if (rows.length === UNDECLARED_PAGE) return { rows, after: cursor, more: !(whole && i === page.length - 1) };
+      }
+      if (whole) return { rows, after: cursor, more: false };
     }
-    return { rows: page, more: page.length === UNDECLARED_PAGE };
   };
   // graph-node BigInt / Int arrive as strings or numbers.
   const rbacNum = (v) => {
@@ -1548,21 +1577,29 @@ function renderDeployments(document, $, data, io) {
     if (typeof out.indexedBlock !== "number") return out;
     if (declared === null) return { ...out, state: "undeclared" };
     const block = out.indexedBlock;
-    const own = idList(declared);
     try {
       const [roles, holders, grants] = await Promise.all([
-        rbacReadAll(url, "roles", `, contract_in: ${own}`, "role admin contract { id kind firstIndexedBlock }", block),
-        rbacReadAll(
+        rbacReadFor(
+          url,
+          "roles",
+          declared,
+          (own) => `, contract_in: ${own}`,
+          "role admin contract { id kind firstIndexedBlock }",
+          block,
+        ),
+        rbacReadFor(
           url,
           "roleHolders",
-          `, held: true, role_: {contract_in: ${own}}`,
+          declared,
+          (own) => `, held: true, role_: {contract_in: ${own}}`,
           "account grantedAtBlock grantedAtTimestamp role { id }",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "roleGrants",
-          `, role_: {contract_in: ${own}}`,
+          declared,
+          (own) => `, role_: {contract_in: ${own}}`,
           "account granted sender blockNumber blockTimestamp transactionHash logIndex role { id }",
           block,
         ),
@@ -1574,7 +1611,7 @@ function renderDeployments(document, $, data, io) {
       out.state = "error";
       out.detail = e instanceof Error ? e.message : String(e);
     }
-    out.timelock = await tlRead(url, block, out.contracts, names, own);
+    out.timelock = await tlRead(url, block, out.contracts, names, declared);
     return out;
   };
   // One network's index position and state. Never throws: a failure is a
@@ -1679,7 +1716,7 @@ function renderDeployments(document, $, data, io) {
   //
   // `contracts` is the role read's grouping (absent when it failed), used with
   // `Contract.owner` to say which call targets the timelock governs. `own` is
-  // the declared addresses as a list literal.
+  // the declared addresses.
   const tlRead = async (url, block, contracts, names, own) => {
     const probe = await rbacAsk(url, '{ t: __type(name: "TimelockOperation") { name } }');
     if (probe.missing) return { state: "error", detail: "the subgraph vanished mid-read" };
@@ -1692,7 +1729,7 @@ function renderDeployments(document, $, data, io) {
     let all, ops, calls;
     try {
       [all, ops, calls] = await Promise.all([
-        rbacReadAll(url, "contracts", `, id_in: ${own}`, "kind owner", block),
+        rbacReadFor(url, "contracts", own, (ids) => `, id_in: ${ids}`, "kind owner", block),
         rbacReadAll(
           url,
           "timelockOperations",
@@ -2709,7 +2746,7 @@ function renderDeployments(document, $, data, io) {
     strayNote.append(
       "Every contract an index holds that the deploy repo does not declare. The deployers and clone factories behind the " +
         "indexes are open to any caller, so anyone can add to this list; nothing else on this page reads it. " +
-        `Read ${UNDECLARED_PAGE} at a time.`,
+        `Listed ${UNDECLARED_PAGE} at a time.`,
     );
     panels.historical.append(strayNote);
     // One network's list: its first page once the index position is known,
@@ -2725,6 +2762,7 @@ function renderDeployments(document, $, data, io) {
       const next = el("button", "subnav-btn", `Next ${UNDECLARED_PAGE}`);
       next.type = "button";
       next.hidden = true;
+      const own = new Set(net.declared);
       let after = "0x";
       let shown = 0;
       const row = (c) => {
@@ -2744,7 +2782,7 @@ function renderDeployments(document, $, data, io) {
       const load = async () => {
         next.disabled = true;
         status.textContent = "Reading…";
-        const res = await undeclaredRead(net.endpoint, block, net.declared, after);
+        const res = await undeclaredRead(net.endpoint, block, own, after);
         next.disabled = false;
         if (res.error) {
           status.textContent = `Not read — ${res.error}. ${shown} shown so far, which is not the whole list.`;
@@ -2753,7 +2791,7 @@ function renderDeployments(document, $, data, io) {
         }
         for (const c of res.rows) table.append(row(c));
         shown += res.rows.length;
-        if (res.rows.length > 0) after = res.rows[res.rows.length - 1].id;
+        after = res.after;
         next.hidden = !res.more;
         status.textContent =
           shown === 0
@@ -2906,7 +2944,7 @@ function renderDeployments(document, $, data, io) {
         return { why: `the RBAC index read failed: ${why}` };
       }
       const expected = new Map();
-      for (const c of await rbacReadAll(rbac.endpoint, "contracts", `, id_in: ${idList(rbac.declared)}`, "kind", m.indexedBlock)) {
+      for (const c of await rbacReadFor(rbac.endpoint, "contracts", rbac.declared, (ids) => `, id_in: ${ids}`, "kind", m.indexedBlock)) {
         if (Object.prototype.hasOwnProperty.call(REG_EXPECTED, c.kind)) expected.set(regLow(c.id), c.kind);
       }
       return { expected };
@@ -2921,7 +2959,6 @@ function renderDeployments(document, $, data, io) {
     if (typeof out.indexedBlock !== "number") return out;
     if (own === null) return { ...out, undeclared: true };
     const block = out.indexedBlock;
-    const by = idList(own);
     const probe = await rbacAsk(url, `{ ${REG_TYPES.map((t, i) => `t${i}: __type(name: "${t}") { name }`).join(" ")} }`);
     const fail = (detail) => ({ ...out, state: "error", detail });
     if (probe.missing) return fail("the subgraph vanished mid-read");
@@ -2940,60 +2977,68 @@ function renderDeployments(document, $, data, io) {
     const got = {};
     try {
       const [delegates, changes, bindings, registers, lines, records, recognised, unscoped, unscopedChanges] = await Promise.all([
-        rbacReadAll(
+        rbacReadFor(
           url,
           "registryDelegates",
-          `, account_in: ${by}`,
+          own,
+          (by) => `, account_in: ${by}`,
           "registry { id kind } account scope delegate approved approvedAtBlock approvedAtTimestamp revokedAtBlock revokedAtTimestamp",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "registryDelegateChanges",
-          `, registryDelegate_: {account_in: ${by}}`,
+          own,
+          (by) => `, registryDelegate_: {account_in: ${by}}`,
           "registryDelegate { registry { id kind } account scope delegate } approved blockNumber blockTimestamp transactionHash transactionFrom logIndex",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "configBindings",
-          `, authority_in: ${by}`,
+          own,
+          (by) => `, authority_in: ${by}`,
           "registry { id kind } authority name value valueType valueTypeHash status sender boundAtBlock boundAtTimestamp registerCount metas { verified nameString }",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "configRegisters",
-          `, binding_: {authority_in: ${by}}`,
+          own,
+          (by) => `, binding_: {authority_in: ${by}}`,
           "binding { registry { id } authority name } sender value valueType valueTypeHash status blockNumber blockTimestamp transactionHash logIndex",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "migrationLines",
-          `, writer_in: ${by}`,
+          own,
+          (by) => `, writer_in: ${by}`,
           "registry { id kind } writer namespace head recordCount headRecord { id }",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "migrationRecords",
-          `, line_: {writer_in: ${by}}`,
+          own,
+          (by) => `, line_: {writer_in: ${by}}`,
           "line { id namespace } index migration appliedOnto appliedAt sender blockNumber blockTimestamp transactionHash logIndex metas { verified namespaceString migrationString }",
           block,
         ),
         regRecognise(rbac),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "registryUnscopedDelegates",
-          `, account_in: ${by}`,
+          own,
+          (by) => `, account_in: ${by}`,
           "registry { id kind } account delegate approved approvedAtBlock approvedAtTimestamp revokedAtBlock revokedAtTimestamp",
           block,
         ),
-        rbacReadAll(
+        rbacReadFor(
           url,
           "registryUnscopedDelegateChanges",
-          `, registryUnscopedDelegate_: {account_in: ${by}}`,
+          own,
+          (by) => `, registryUnscopedDelegate_: {account_in: ${by}}`,
           "registryUnscopedDelegate { registry { id kind } account delegate } approved blockNumber blockTimestamp transactionHash transactionFrom logIndex",
           block,
         ),
