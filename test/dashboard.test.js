@@ -15618,6 +15618,43 @@ Deno.test("deployments: a failed request for the declared contracts past the tho
   );
 });
 
+Deno.test("root registry: a failed request for the declared contracts past the thousandth leaves delegates unchecked as a failed single recognition read does", async () => {
+  const boom = { errors: [{ message: "boom" }] };
+  const unchecked = (p) =>
+    collect(p, "reg-unchecked").map((c) => c.title).join(" | ");
+  const g = regFake();
+  g.rbac.raw.contracts = boom;
+  const single = await regPanel(g);
+  const held = heldBy(RBAC_AUTH);
+  const f = regFake();
+  f.rbac.answer = (e, q) =>
+    e === "contracts" && held(e, q) !== undefined ? boom : held(e, q);
+  const p = await regPanel(
+    f,
+    {},
+    regScan(),
+    REG_NET,
+    rbacData([regRbacNet(REG_NET)], {
+      declared: { base: [...RBAC_DECLARED, ...manyDeclared(999)] },
+    }).deploymentRbac,
+  );
+  assert(
+    regKindReads(g.rbac).length === 1 && regKindReads(f.rbac).length === 2,
+    "the failure is the second request's",
+  );
+  assert(
+    unchecked(single) ===
+      "Not checked against the RBAC index: the RBAC index read failed: contracts: boom.",
+    "a failed single recognition read leaves the delegate unchecked: " +
+      unchecked(single),
+  );
+  assert(
+    unchecked(p) === unchecked(single),
+    unchecked(p) + " vs " + unchecked(single),
+  );
+  assert(textOf(p) === textOf(single), textOf(p) + " vs " + textOf(single));
+});
+
 // ---- deployments.html: the undeclared list pages every contract ----
 
 const strayHigh = (n) =>
