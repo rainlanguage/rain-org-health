@@ -14114,12 +14114,13 @@ const REG_ENTITIES = [
   "registryUnscopedDelegates",
   "registryUnscopedDelegateChanges",
 ];
-// The recognition read asks for contracts by id; the undeclared list is the
-// one contracts read that excludes ids.
+// The undeclared list is the one contracts read that names no address.
+const undeclaredListRead = (q) =>
+  q.includes("page: contracts(") && !q.includes("_in:");
 const regKindReads = (g) =>
   g.seen.filter((s) => {
     const q = JSON.parse(s.init.body).query;
-    return q.includes("page: contracts(") && !q.includes("id_not_in");
+    return q.includes("page: contracts(") && !undeclaredListRead(q);
   });
 
 Deno.test("root registry: registry rows come from the registry index and delegate kinds from the RBAC index at its own block", async () => {
@@ -14988,7 +14989,7 @@ Deno.test("deployments: the timelock panel asks for the declared contracts by id
   const f = fakeSubgraph({ schema: TL_SCHEMA });
   await rbacPanelLive(f);
   const reads = pageReads(sentTo(f, RBAC_URL), "contracts").filter((q) =>
-    !q.includes("id_not_in")
+    !undeclaredListRead(q)
   );
   assert(
     reads.length === 1 &&
@@ -15088,7 +15089,7 @@ const stray = (id, over = {}) => ({
 const strayIds = (n) =>
   Array.from({ length: n }, (_, i) => "0x" + String(i).padStart(40, "0"));
 const strayReads = (f, url = RBAC_URL) =>
-  sentTo(f, url).filter((q) => q.includes("id_not_in"));
+  sentTo(f, url).filter(undeclaredListRead);
 const straySlots = (box) => {
   const kids = collect(box, "tabpanel").find((p) =>
     p.dataset.tab === "historical"
@@ -15124,7 +15125,7 @@ const tagsUnder = (n) => [
   ...(n.children || []).flatMap(tagsUnder),
 ];
 
-Deno.test("deployments: each network's undeclared contracts are asked for once, at its indexed block, past its declared addresses", async () => {
+Deno.test("deployments: each network's undeclared contracts are asked for once, at its indexed block, from the first id, naming no declared address", async () => {
   const baseOwn = "0x" + "d4".repeat(20);
   const f = fakeSubgraph();
   f.rows.contracts = [stray(STRAY_A)];
@@ -15139,17 +15140,12 @@ Deno.test("deployments: each network's undeclared contracts are asked for once, 
     ),
   );
   assert(slots.length === 2, "one list per network, got " + slots.length);
-  const lists = {
-    [RBAC_URL]: `["${RBAC_TL}", "${RBAC_AUTH}"]`,
-    [DECLARED_BASE_URL]: `["${baseOwn}"]`,
-  };
-  for (const [url, own] of Object.entries(lists)) {
-    const reads = strayReads(f, url);
+  for (const url of [RBAC_URL, DECLARED_BASE_URL]) {
+    const reads = pageReads(sentTo(f, url), "contracts");
     assert(
       reads.length === 1 &&
-        reads[0].includes(
-          `page: contracts(first: 100, orderBy: id, orderDirection: asc, block: {number: 900}, where: {id_gt: "0x", id_not_in: ${own}})`,
-        ),
+        reads[0] ===
+          `{ page: contracts(first: 100, orderBy: id, orderDirection: asc, block: {number: 900}, where: {id_gt: "0x"}) { id kind owner firstIndexedBlock } }`,
       url + ": " + reads.join(" | "),
     );
   }
@@ -15270,7 +15266,7 @@ Deno.test("deployments: a full page of undeclared contracts offers the next, whi
   assert(
     reads.length === 2 &&
       reads[1].includes(
-        `block: {number: 900}, where: {id_gt: "${ids[99]}", id_not_in: ["${RBAC_TL}", "${RBAC_AUTH}"]})`,
+        `block: {number: 900}, where: {id_gt: "${ids[99]}"})`,
       ),
     reads.join(" | "),
   );
