@@ -15548,6 +15548,39 @@ Deno.test("deployments: a failed request for the declared addresses past the tho
   }
 });
 
+Deno.test("root registry: a failed request for the declared addresses past the thousandth fails the registry read as a failed single read does", async () => {
+  const boom = { errors: [{ message: "boom" }] };
+  const banners = (p) =>
+    collect(p, "own-verify").map((b) => b.className + " " + textOf(b)).join(
+      " | ",
+    );
+  const single = await regPanel(regFake({ raw: { migrationLines: boom } }));
+  const held = heldBy(REG_ROOT);
+  const f = regFake({
+    answer: (e, q) =>
+      e === "migrationLines" && held(e, q) !== undefined ? boom : held(e, q),
+  });
+  const p = await regPanel(f, {
+    declared: { base: [REG_ROOT, ...manyDeclared(1000)] },
+  });
+  assert(
+    pageReads(regQueries(f), "migrationLines").length === 2,
+    "the failure is the second request's",
+  );
+  assert(
+    textOf(single).includes("migrationLines: boom") &&
+      !textOf(single).includes("Delegations in force"),
+    "a failed single read is the failed-read state: " + textOf(single),
+  );
+  assert(textOf(p) === textOf(single), textOf(p) + " vs " + textOf(single));
+  assert(banners(p) === banners(single), banners(p) + " vs " + banners(single));
+  assert(
+    collect(p, "reg-delegate").length === 0 &&
+      collect(p, "own-table").length === collect(single, "own-table").length,
+    "no partial rows",
+  );
+});
+
 // ---- deployments.html: the undeclared list pages every contract ----
 
 const strayHigh = (n) =>
